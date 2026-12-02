@@ -8,7 +8,7 @@ import {
   getDoithecaoCredentials,
 } from "@/lib/card-service";
 
-// GET: Lấy danh sách thẻ cào và cấu hình chiết khấu cho Admin
+// GET: Lấy danh sách thẻ cào, thuế và cấu hình chiết khấu cho Admin
 export async function GET(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     if (status && status !== "ALL") where.status = status;
     if (telco && telco !== "ALL") where.telco = telco;
 
-    const [cards, discounts, stats] = await Promise.all([
+    const [cards, discounts, stats, taxSetting] = await Promise.all([
       prisma.cardDeposit.findMany({
         where,
         include: {
@@ -47,15 +47,18 @@ export async function GET(req: NextRequest) {
         _count: { _all: true },
         _sum: { receivedAmount: true, declaredAmount: true },
       }),
+      prisma.websiteSetting.findUnique({ where: { key: "CARD_TAX_PERCENT" } }),
     ]);
 
     const creds = getDoithecaoCredentials();
+    const taxRate = Math.max(0, Math.min(50, parseFloat(taxSetting?.value || "0") || 0));
 
     return NextResponse.json({
       success: true,
       cards,
       discounts,
       stats,
+      taxRate,
       gatewayConfig: {
         partnerId: creds.partnerId,
         endpoint: creds.endpoint,
@@ -70,7 +73,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST: Admin duyệt thẻ, từ chối, kiểm tra lại từ Doithecao, hoặc đồng bộ phí
+// POST: Admin duyệt thẻ, từ chối, kiểm tra lại từ cổng, hoặc đồng bộ bảng giá + thuế
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
@@ -78,20 +81,58 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { cardId, action, realAmount, note } = await req.json();
+    const { cardId, action, realAmount, note, taxPercent } = await req.json();
 
-    // Đồng bộ toàn bộ bảng chiết khấu từ Doithecao.com (/chargingws/v2/getfee)
+    // Đồng bộ toàn bộ bảng giá & áp dụng mức thuế shop (%)
     if (action === "SYNC_FEES") {
+      const parsedTax =
+        taxPercent !== undefined && !isNaN(Number(taxPercent))
+          ? Math.max(0, Math.min(50, Number(taxPercent)))
+          : undefined;
+
+      if (parsedTax !== undefined) {
+        await prisma.websiteSetting.upsert({
+          where: { key: "CARD_TAX_PERCENT" },
+          update: {
+            value: String(parsedTax),
+            description: "Thuế / phụ phí dịch vụ thẻ cào (%)",
+          },
+          create: {
+            key: "CARD_TAX_PERCENT",
+            value: String(parsedTax),
+            description: "Thuế / phụ phí dịch vụ thẻ cào (%)",
+          },
+        });
+      }
+
+      const activeTax =
+        parsedTax !== undefined
+          ? parsedTax
+          : Math.max(
+              0,
+              Math.min(
+                50,
+                parseFloat(
+                  (
+                    await prisma.websiteSetting.findUnique({
+                      where: { key: "CARD_TAX_PERCENT" },
+                    })
+                  )?.value || "0"
+                ) || 0
+              )
+            );
+
       const liveFees = await fetchDoithecaoFees();
       if (!liveFees || liveFees.length === 0) {
         return NextResponse.json(
-          { error: "Không lấy được bảng phí từ Doithecao.com" },
+          { error: "Không lấy được bảng giá mới từ cổng gạch thẻ" },
           { status: 502 }
         );
       }
 
       const activePairs = new Set<string>();
       for (const item of liveFees) {
+        const effectiveDiscount = Math.min(95, Number((item.fees + activeTax).toFixed(2)));
         activePairs.add(`${item.telco}_${item.value}`);
         await prisma.cardDiscount.upsert({
           where: {
@@ -101,19 +142,18 @@ export async function POST(req: NextRequest) {
             },
           },
           update: {
-            discount: item.fees,
+            discount: effectiveDiscount,
             isActive: true,
           },
           create: {
             telco: item.telco,
             amount: item.value,
-            discount: item.fees,
+            discount: effectiveDiscount,
             isActive: true,
           },
         });
       }
 
-      // Tắt các cấu hình cũ không còn trong getfee của Doithecao (VD: VIETNAMOBILE, GATE)
       const allDb = await prisma.cardDiscount.findMany();
       for (const row of allDb) {
         if (!activePairs.has(`${row.telco}_${row.amount}`)) {
@@ -127,7 +167,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         syncedCount: liveFees.length,
-        message: `Đã đồng bộ ${liveFees.length} mức chiết khấu mới nhất từ Doithecao.com`,
+        taxRate: activeTax,
+        message: `Đã cập nhật ${liveFees.length} mức giá thẻ (thuế dịch vụ ${activeTax}%)`,
       });
     }
 
@@ -159,7 +200,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        message: checkRes?.message || "Thẻ vẫn đang chờ xử lý trên Doithecao",
+        message: checkRes?.message || "Thẻ vẫn đang chờ nhà mạng xử lý",
         gatewayResponse: checkRes,
       });
     }

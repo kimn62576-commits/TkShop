@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import {
-  AlertTriangle,
   CheckCircle2,
   XCircle,
   Clock,
@@ -10,8 +9,12 @@ import {
   Zap,
   ShieldAlert,
   Check,
+  TableProperties,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
+import TelcoIcon from "./TelcoIcon";
 
 interface TelcoItem {
   code: string;
@@ -20,15 +23,25 @@ interface TelcoItem {
   badge: string;
 }
 
+interface DiscountItem {
+  telco: string;
+  amount: number;
+  gatewayFee?: number;
+  shopTax?: number;
+  discount: number;
+  penalty?: number;
+  receivedAmount?: number;
+}
+
 const DEFAULT_TELCOS: TelcoItem[] = [
   { code: "VIETTEL", name: "Viettel", color: "from-red-600 to-rose-700", badge: "Viettel" },
-  { code: "VINAPHONE", name: "VinaPhone", color: "from-blue-600 to-sky-600", badge: "Vina" },
-  { code: "MOBIFONE", name: "MobiFone", color: "from-blue-700 to-indigo-700", badge: "Mobi" },
+  { code: "VINAPHONE", name: "VinaPhone", color: "from-blue-600 to-sky-600", badge: "VinaPhone" },
+  { code: "MOBIFONE", name: "MobiFone", color: "from-blue-700 to-indigo-700", badge: "MobiFone" },
   { code: "GARENA", name: "Thẻ Garena", color: "from-red-700 to-rose-900", badge: "Garena" },
   { code: "ZING", name: "Thẻ Zing (VNG)", color: "from-emerald-600 to-teal-700", badge: "Zing" },
   { code: "VCOIN", name: "Thẻ Vcoin (VTC)", color: "from-sky-600 to-indigo-700", badge: "Vcoin" },
   { code: "APPOTA", name: "Thẻ Appota", color: "from-emerald-600 to-green-700", badge: "Appota" },
-  { code: "VNMOBI", name: "Vietnamobile", color: "from-orange-500 to-amber-600", badge: "VNM" },
+  { code: "VNMOBI", name: "Vietnamobile", color: "from-orange-500 to-amber-600", badge: "Vietnamobile" },
   { code: "SCOIN", name: "Thẻ Scoin", color: "from-purple-600 to-fuchsia-700", badge: "Scoin" },
 ];
 
@@ -55,13 +68,16 @@ export default function CardDepositTab({
   const [selectedAmount, setSelectedAmount] = useState<number>(100000);
   const [pin, setPin] = useState<string>("");
   const [serial, setSerial] = useState<string>("");
-  const [discountRates, setDiscountRates] = useState<Record<string, number>>({});
+  const [discountMap, setDiscountMap] = useState<Record<string, DiscountItem>>({});
+  const [globalTaxRate, setGlobalTaxRate] = useState<number>(0);
+  const [ratesUpdatedAt, setRatesUpdatedAt] = useState<string | null>(null);
+  const [refreshingRates, setRefreshingRates] = useState<boolean>(false);
+  const [showRateTable, setShowRateTable] = useState<boolean>(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Lịch sử & theo dõi thẻ PENDING real-time
   const [history, setHistory] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const trackingRequestIdRef = useRef<string | null>(null);
@@ -72,8 +88,9 @@ export default function CardDepositTab({
   }, []);
 
   const fetchRates = async () => {
+    setRefreshingRates(true);
     try {
-      const res = await fetch("/api/cards/rates", { cache: "no-store" });
+      const res = await fetch(`/api/cards/rates?t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
       if (data.success) {
         if (Array.isArray(data.telcos) && data.telcos.length > 0) {
@@ -85,16 +102,24 @@ export default function CardDepositTab({
         if (data.amountsByTelco) {
           setAmountsByTelco(data.amountsByTelco);
         }
+        if (typeof data.taxRate === "number") {
+          setGlobalTaxRate(data.taxRate);
+        }
+        if (data.updatedAt) {
+          setRatesUpdatedAt(data.updatedAt);
+        }
         if (Array.isArray(data.discounts)) {
-          const rateMap: Record<string, number> = {};
-          data.discounts.forEach((d: any) => {
-            rateMap[`${d.telco}_${d.amount}`] = d.discount;
+          const map: Record<string, DiscountItem> = {};
+          data.discounts.forEach((d: DiscountItem) => {
+            map[`${d.telco}_${d.amount}`] = d;
           });
-          setDiscountRates(rateMap);
+          setDiscountMap(map);
         }
       }
     } catch (e) {
       console.error("Failed to load card rates:", e);
+    } finally {
+      setRefreshingRates(false);
     }
   };
 
@@ -108,7 +133,6 @@ export default function CardDepositTab({
         const list = data.cards || [];
         setHistory(list);
 
-        // Nếu thẻ đang theo dõi vừa hoàn tất hoặc thất bại -> bật thông báo & cập nhật ví ngay
         if (trackingRequestIdRef.current) {
           const tracked = list.find((c: any) => c.requestId === trackingRequestIdRef.current);
           if (tracked && tracked.status === "SUCCESS") {
@@ -119,7 +143,7 @@ export default function CardDepositTab({
               onFinishSuccess(
                 tracked.receivedAmount,
                 0,
-                `Thẻ ${tracked.telco} (${formatVND(tracked.realAmount || tracked.declaredAmount)}) đã gạch thành công! Đã cộng +${formatVND(tracked.receivedAmount)} vào ví.`
+                `Thẻ ${tracked.telco} (${formatVND(tracked.realAmount || tracked.declaredAmount)}) đã nạp thành công! Đã cộng +${formatVND(tracked.receivedAmount)} vào ví.`
               );
             } else if (onSuccess) {
               onSuccess();
@@ -142,7 +166,6 @@ export default function CardDepositTab({
     }
   };
 
-  // Tự động đồng bộ mỗi 3 giây khi đang có thẻ PENDING chờ nhà mạng
   const hasPending = history.some((c) => c.status === "PENDING");
   useEffect(() => {
     if (!hasPending) return;
@@ -152,13 +175,11 @@ export default function CardDepositTab({
     return () => clearInterval(interval);
   }, [hasPending]);
 
-  // Danh sách mệnh giá hợp lệ cho nhà mạng đang chọn
   const availableAmounts =
     amountsByTelco[selectedTelco] && amountsByTelco[selectedTelco].length > 0
       ? amountsByTelco[selectedTelco]
       : DEFAULT_AMOUNTS;
 
-  // Tự động chuyển sang mệnh giá hợp lệ nếu đổi nhà mạng không có mệnh giá cũ
   useEffect(() => {
     if (availableAmounts.length > 0 && !availableAmounts.includes(selectedAmount)) {
       const preferred = availableAmounts.includes(100000)
@@ -171,8 +192,14 @@ export default function CardDepositTab({
   }, [selectedTelco, availableAmounts, selectedAmount]);
 
   const currentKey = `${selectedTelco}_${selectedAmount}`;
-  const currentDiscount = discountRates[currentKey] !== undefined ? discountRates[currentKey] : 19.5;
-  const receivedAmount = Math.round(selectedAmount - (selectedAmount * currentDiscount) / 100);
+  const currentRateInfo = discountMap[currentKey];
+  const currentDiscount = currentRateInfo?.discount ?? 19.5;
+  const currentGatewayFee = currentRateInfo?.gatewayFee ?? currentDiscount;
+  const currentShopTax = currentRateInfo?.shopTax ?? globalTaxRate;
+  const currentPenalty = currentRateInfo?.penalty ?? 50;
+  const receivedAmount =
+    currentRateInfo?.receivedAmount ??
+    Math.round(selectedAmount - (selectedAmount * currentDiscount) / 100);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,7 +220,7 @@ export default function CardDepositTab({
       onStartProcessing(
         receivedAmount,
         0,
-        `Đang chuyển mã thẻ ${selectedTelco} mệnh giá ${formatVND(selectedAmount)} lên cổng Doithecao.com...`
+        `Đang chuyển mã thẻ ${selectedTelco} mệnh giá ${formatVND(selectedAmount)} lên hệ thống xử lý...`
       );
     }
 
@@ -228,12 +255,11 @@ export default function CardDepositTab({
           );
         }
       } else {
-        // Thẻ đang ở trạng thái PENDING (status 99 từ Doithecao.com) -> đóng màn chờ chắn toàn màn hình & bật polling 3s
         if (onStopProcessing) onStopProcessing();
         trackingRequestIdRef.current = data.deposit?.requestId || null;
         setSuccessMsg(
           data.message ||
-            "Thẻ đã gửi lên hệ thống Doithecao.com! Đang chờ nhà mạng duyệt (5-30 giây), hệ thống sẽ tự cộng tiền vào ví..."
+            "Thẻ đã được tiếp nhận! Đang chờ nhà mạng duyệt (5 - 30 giây), hệ thống sẽ tự cộng tiền vào ví..."
         );
         fetchHistory(true);
       }
@@ -250,67 +276,178 @@ export default function CardDepositTab({
   };
 
   return (
-    <div className="space-y-5">
-      {/* 01. BẢNG CHỌN NHÀ MẠNG */}
+    <div className="space-y-4">
+      {/* 01. BẢNG CHỌN NHÀ MẠNG CÓ ICON THƯƠNG HIỆU */}
       <div>
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-          1. Chọn nhà mạng / Loại thẻ
-        </label>
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-          {telcos.map((telco) => (
+        <div className="flex items-center justify-between mb-2">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            1. Chọn nhà mạng / Loại thẻ
+          </label>
+          <div className="flex items-center gap-2">
             <button
-              key={telco.code}
               type="button"
-              onClick={() => setSelectedTelco(telco.code)}
-              className={`p-2.5 rounded-xl border text-left transition-all relative overflow-hidden flex flex-col justify-between cursor-pointer ${
-                selectedTelco === telco.code
-                  ? "border-blue-600 bg-blue-50/80 shadow-xs ring-2 ring-blue-500/20"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-              }`}
+              onClick={fetchRates}
+              disabled={refreshingRates}
+              className="text-[11px] font-semibold text-slate-600 hover:text-blue-600 flex items-center gap-1 cursor-pointer transition-colors"
+              title="Cập nhật bảng giá & thuế mới nhất"
             >
-              <div className="flex items-center justify-between w-full">
-                <span className="text-xs font-black text-slate-800">{telco.badge}</span>
-                {selectedTelco === telco.code && <Check className="w-3.5 h-3.5 text-blue-600" />}
-              </div>
-              <span className="text-[10px] text-slate-500 mt-1 truncate">{telco.name}</span>
+              <RefreshCw className={`w-3 h-3 ${refreshingRates ? "animate-spin text-blue-600" : ""}`} />
+              <span>Cập nhật giá</span>
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setShowRateTable((v) => !v)}
+              className="text-[11px] font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-full flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <TableProperties className="w-3 h-3" />
+              <span>Bảng giá & Thuế</span>
+              {showRateTable ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {telcos.map((telco) => {
+            const isSelected = selectedTelco === telco.code;
+            return (
+              <button
+                key={telco.code}
+                type="button"
+                onClick={() => setSelectedTelco(telco.code)}
+                className={`p-2 rounded-xl border text-left transition-all relative flex items-center gap-2.5 cursor-pointer ${
+                  isSelected
+                    ? "border-blue-600 bg-blue-50/90 shadow-xs ring-2 ring-blue-500/20"
+                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                <TelcoIcon code={telco.code} size="md" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-black text-slate-800 truncate">{telco.badge}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />}
+                  </div>
+                  <span className="text-[10px] text-slate-500 block truncate">{telco.name}</span>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
+      {/* BẢNG GIÁ & THUẾ CHI TIẾT (CÓ THỂ ĐÓNG/MỞ) */}
+      {showRateTable && (
+        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 animate-in fade-in duration-150">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <TelcoIcon code={selectedTelco} size="sm" />
+              <div>
+                <div className="text-xs font-black text-slate-800">
+                  Bảng Giá & Thuế Thẻ {telcos.find((t) => t.code === selectedTelco)?.badge || selectedTelco}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  Cập nhật lúc:{" "}
+                  {ratesUpdatedAt
+                    ? new Date(ratesUpdatedAt).toLocaleTimeString("vi-VN")
+                    : "vừa xong"}
+                </div>
+              </div>
+            </div>
+
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+              {currentShopTax > 0
+                ? `Thuế DV: ${currentShopTax}%`
+                : "Miễn thuế dịch vụ (0%)"}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+            <table className="w-full text-left text-[11px]">
+              <thead className="bg-slate-100 text-slate-600 font-bold uppercase text-[10px]">
+                <tr>
+                  <th className="px-2.5 py-1.5">Mệnh giá</th>
+                  <th className="px-2.5 py-1.5 text-center">Phí thẻ</th>
+                  <th className="px-2.5 py-1.5 text-center">Thuế</th>
+                  <th className="px-2.5 py-1.5 text-center">Phạt sai MG</th>
+                  <th className="px-2.5 py-1.5 text-right">Thực nhận</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-mono">
+                {availableAmounts.map((amt) => {
+                  const item = discountMap[`${selectedTelco}_${amt}`];
+                  const disc = item?.discount ?? 19.5;
+                  const gwFee = item?.gatewayFee ?? disc;
+                  const sTax = item?.shopTax ?? globalTaxRate;
+                  const pen = item?.penalty ?? 50;
+                  const recv = item?.receivedAmount ?? Math.round(amt - (amt * disc) / 100);
+
+                  return (
+                    <tr
+                      key={amt}
+                      onClick={() => setSelectedAmount(amt)}
+                      className={`cursor-pointer hover:bg-blue-50/60 transition-colors ${
+                        selectedAmount === amt ? "bg-amber-50/70 font-bold" : ""
+                      }`}
+                    >
+                      <td className="px-2.5 py-1.5 text-slate-800 font-bold">{formatVND(amt)}</td>
+                      <td className="px-2.5 py-1.5 text-center text-rose-600">-{gwFee}%</td>
+                      <td className="px-2.5 py-1.5 text-center text-slate-600">
+                        {sTax > 0 ? `-${sTax}%` : "0%"}
+                      </td>
+                      <td className="px-2.5 py-1.5 text-center text-amber-700">-{pen}%</td>
+                      <td className="px-2.5 py-1.5 text-right text-emerald-600 font-bold">
+                        {formatVND(recv)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* 02. BẢNG CHỌN MỆNH GIÁ */}
       <div>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-1 mb-2">
           <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
             2. Chọn mệnh giá thẻ
           </label>
-          <span className="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-            Phí: -{currentDiscount}% · Thực nhận: {formatVND(receivedAmount)}
+          <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+            Phí {currentGatewayFee}%{currentShopTax > 0 ? ` + Thuế ${currentShopTax}%` : ""} · Nhận:{" "}
+            {formatVND(receivedAmount)}
           </span>
         </div>
 
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {availableAmounts.map((amt) => {
             const isSelected = selectedAmount === amt;
-            const itemKey = `${selectedTelco}_${amt}`;
-            const itemDiscount = discountRates[itemKey] !== undefined ? discountRates[itemKey] : 19.5;
-            const itemReceived = Math.round(amt - (amt * itemDiscount) / 100);
+            const itemInfo = discountMap[`${selectedTelco}_${amt}`];
+            const itemDiscount = itemInfo?.discount ?? 19.5;
+            const itemReceived =
+              itemInfo?.receivedAmount ?? Math.round(amt - (amt * itemDiscount) / 100);
 
             return (
               <button
                 key={amt}
                 type="button"
                 onClick={() => setSelectedAmount(amt)}
-                className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                className={`p-2 rounded-xl border text-center transition-all relative cursor-pointer ${
                   isSelected
-                    ? "border-amber-500 bg-amber-50/80 shadow-xs ring-2 ring-amber-500/20"
+                    ? "border-amber-500 bg-amber-50/90 shadow-xs ring-2 ring-amber-500/20"
                     : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
                 }`}
               >
-                <div className={`text-xs font-black ${isSelected ? "text-amber-800" : "text-slate-800"}`}>
+                <span
+                  className={`inline-block text-[9px] font-bold px-1.5 py-0.2 rounded-full mb-0.5 ${
+                    isSelected ? "bg-amber-200/80 text-amber-900" : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  -{itemDiscount}%
+                </span>
+                <div className={`text-xs font-black ${isSelected ? "text-amber-900" : "text-slate-800"}`}>
                   {formatVND(amt)}
                 </div>
-                <div className="text-[9px] text-slate-500 font-mono mt-0.5">
+                <div className="text-[10px] text-emerald-600 font-mono font-bold mt-0.5">
                   Nhận {formatVND(itemReceived)}
                 </div>
               </button>
@@ -347,11 +484,11 @@ export default function CardDepositTab({
 
         <div className="flex items-center justify-between text-xs pt-0.5">
           <span className="text-[11px] text-slate-500">
-            Cổng gạch thẻ tự động <strong>Doithecao.com</strong> xử lý trong <strong>5 - 30 giây</strong>.
+            Hệ thống xử lý thẻ tự động trong <strong>5 - 30 giây</strong>.
           </span>
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            API Trực Tuyến
+            Trực tuyến
           </span>
         </div>
 
@@ -362,11 +499,11 @@ export default function CardDepositTab({
             <span>QUY ĐỊNH GẠCH THẺ CHỐNG NUỐT THẺ:</span>
           </div>
           <p className="leading-relaxed pl-5 text-amber-700">
-            Quý khách vui lòng chọn <strong>đúng mệnh giá thẻ</strong>. Trường hợp khai sai mệnh giá, nhà mạng sẽ áp dụng <strong>phạt 50% thực nhận</strong> hoặc hủy thẻ theo quy định của cổng gạch thẻ!
+            Quý khách vui lòng chọn <strong>đúng mệnh giá thẻ</strong>. Trường hợp khai sai mệnh giá, nhà mạng sẽ áp dụng{" "}
+            <strong>phạt {currentPenalty > 0 ? `${currentPenalty}%` : "50%"} thực nhận</strong> hoặc hủy thẻ theo quy định của nhà mạng!
           </p>
         </div>
 
-        {/* Thông Báo Lỗi / Đang Xử Lý */}
         {error && (
           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-center gap-2">
             <XCircle className="w-4 h-4 text-rose-500 flex-shrink-0" />
@@ -392,7 +529,7 @@ export default function CardDepositTab({
           {submitting ? (
             <>
               <RefreshCw className="w-4 h-4 animate-spin text-slate-950" />
-              <span>Đang gửi thẻ lên Doithecao.com...</span>
+              <span>Đang gửi thẻ lên hệ thống...</span>
             </>
           ) : (
             <>
@@ -436,6 +573,7 @@ export default function CardDepositTab({
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
+                    <TelcoIcon code={item.telco} size="sm" />
                     <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-black text-[10px]">
                       {item.telco}
                     </span>

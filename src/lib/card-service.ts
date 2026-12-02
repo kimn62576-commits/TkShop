@@ -16,14 +16,25 @@ export interface TelcoMeta {
   badge: string;
 }
 
-export interface DoithecaoFeeItem {
+export interface GatewayFeeItem {
   telco: string;
   value: number;
   fees: number;
   penalty: number;
 }
 
-export const DOITHECAO_DEFAULTS = {
+export interface EffectiveCardDiscount {
+  telco: string;
+  amount: number;
+  gatewayFee: number;
+  shopTax: number;
+  discount: number;
+  penalty: number;
+  receivedAmount: number;
+  isActive: boolean;
+}
+
+export const GATEWAY_DEFAULTS = {
   partnerId: "40212429656",
   partnerKey: "dfb07949c20c293749ce5b0420582195",
   gatewayUrl: "https://doithecao.com/chargingws/v2",
@@ -31,13 +42,13 @@ export const DOITHECAO_DEFAULTS = {
 
 export const SUPPORTED_TELCOS: TelcoMeta[] = [
   { code: "VIETTEL", name: "Viettel", color: "from-red-500 to-rose-600", badge: "Viettel" },
-  { code: "VINAPHONE", name: "VinaPhone", color: "from-blue-500 to-cyan-600", badge: "Vina" },
-  { code: "MOBIFONE", name: "MobiFone", color: "from-blue-600 to-indigo-600", badge: "Mobi" },
+  { code: "VINAPHONE", name: "VinaPhone", color: "from-blue-500 to-cyan-600", badge: "VinaPhone" },
+  { code: "MOBIFONE", name: "MobiFone", color: "from-blue-600 to-indigo-600", badge: "MobiFone" },
   { code: "GARENA", name: "Thẻ Garena", color: "from-red-600 to-rose-700", badge: "Garena" },
   { code: "ZING", name: "Thẻ Zing (VNG)", color: "from-emerald-500 to-teal-600", badge: "Zing" },
   { code: "VCOIN", name: "Thẻ Vcoin (VTC)", color: "from-sky-500 to-indigo-600", badge: "Vcoin" },
   { code: "APPOTA", name: "Thẻ Appota", color: "from-emerald-600 to-green-700", badge: "Appota" },
-  { code: "VNMOBI", name: "Vietnamobile", color: "from-orange-500 to-amber-600", badge: "VNM" },
+  { code: "VNMOBI", name: "Vietnamobile", color: "from-orange-500 to-amber-600", badge: "Vietnamobile" },
   { code: "SCOIN", name: "Thẻ Scoin", color: "from-purple-500 to-fuchsia-600", badge: "Scoin" },
   { code: "GATE", name: "Thẻ Gate (FPT)", color: "from-amber-500 to-yellow-600", badge: "Gate" },
 ];
@@ -48,9 +59,6 @@ export function md5(text: string): string {
   return crypto.createHash("md5").update(text).digest("hex");
 }
 
-/**
- * Chuẩn hóa mã nhà mạng theo đúng chuẩn API Doithecao.com (VNMOBI cho Vietnamobile)
- */
 export function normalizeTelcoCode(telco: string): string {
   const upper = telco.trim().toUpperCase();
   if (upper === "VIETNAMOBILE") return "VNMOBI";
@@ -58,11 +66,11 @@ export function normalizeTelcoCode(telco: string): string {
 }
 
 /**
- * Sinh request_id dạng số thuần (bắt buộc theo validation của Doithecao.com: "request_id phải là số")
+ * Sinh request_id dạng số thuần (16 chữ số)
  */
 export function generateCardRequestId(): string {
-  const timestamp = Date.now().toString(); // 13 digits
-  const random = Math.floor(100 + Math.random() * 900).toString(); // 3 digits
+  const timestamp = Date.now().toString();
+  const random = Math.floor(100 + Math.random() * 900).toString();
   return `${timestamp}${random}`;
 }
 
@@ -76,7 +84,6 @@ export function getDoithecaoCredentials() {
   const envKey = (process.env.CARD_PARTNER_KEY || "").trim();
   const envUrl = (process.env.CARD_GATEWAY_URL || "").trim();
 
-  // Tránh trường hợp .env cũ trong repo chứa giá trị "sandbox" / "thesieure.com"
   const isSandboxPlaceholder =
     !envId ||
     envId === "sandbox" ||
@@ -86,19 +93,21 @@ export function getDoithecaoCredentials() {
     envKey === "your_partner_key";
 
   return {
-    partnerId: isSandboxPlaceholder ? DOITHECAO_DEFAULTS.partnerId : envId,
-    partnerKey: isSandboxPlaceholder ? DOITHECAO_DEFAULTS.partnerKey : envKey,
+    partnerId: isSandboxPlaceholder ? GATEWAY_DEFAULTS.partnerId : envId,
+    partnerKey: isSandboxPlaceholder ? GATEWAY_DEFAULTS.partnerKey : envKey,
     endpoint:
       !envUrl || (isSandboxPlaceholder && envUrl.includes("thesieure.com"))
-        ? DOITHECAO_DEFAULTS.gatewayUrl
+        ? GATEWAY_DEFAULTS.gatewayUrl
         : envUrl,
   };
 }
 
 /**
- * Lấy bảng chiết khấu & trạng thái thẻ trực tiếp từ API Doithecao.com (/chargingws/v2/getfee)
+ * Lấy bảng chiết khấu & trạng thái thẻ trực tiếp từ cổng thanh toán
  */
-export async function fetchDoithecaoFees(partnerIdOverride?: string): Promise<DoithecaoFeeItem[] | null> {
+export async function fetchDoithecaoFees(
+  partnerIdOverride?: string
+): Promise<GatewayFeeItem[] | null> {
   const creds = getDoithecaoCredentials();
   const partnerId = partnerIdOverride || creds.partnerId;
   const baseEndpoint = creds.endpoint.replace(/\/+$/, "");
@@ -106,11 +115,11 @@ export async function fetchDoithecaoFees(partnerIdOverride?: string): Promise<Do
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 4500);
     const res = await fetch(url, {
       method: "GET",
       headers: { "User-Agent": "TKShop-CardGateway/2.0" },
-      next: { revalidate: 60 },
+      cache: "no-store",
       signal: controller.signal,
     });
     clearTimeout(timer);
@@ -128,12 +137,122 @@ export async function fetchDoithecaoFees(partnerIdOverride?: string): Promise<Do
         penalty: Number(item.penalty || 0),
       }));
   } catch (err) {
-    console.warn("[Doithecao] Không thể lấy bảng phí live từ getfee:", err);
+    console.warn("[CardGateway] Không thể lấy bảng phí trực tuyến:", err);
     return null;
   }
 }
 
-async function callDoithecaoChargingWs(params: {
+/**
+ * Tổng hợp bảng giá thẻ, mức phí gốc và thuế cửa hàng mới nhất
+ */
+export async function getEffectiveCardRates() {
+  const [dbDiscounts, taxSetting, liveFees] = await Promise.all([
+    prisma.cardDiscount.findMany(),
+    prisma.websiteSetting.findUnique({ where: { key: "CARD_TAX_PERCENT" } }),
+    fetchDoithecaoFees(),
+  ]);
+
+  const taxRate = Math.max(0, Math.min(50, parseFloat(taxSetting?.value || "0") || 0));
+
+  const dbMap = new Map<string, { discount: number; isActive: boolean }>();
+  for (const d of dbDiscounts) {
+    const code = normalizeTelcoCode(d.telco);
+    dbMap.set(`${code}_${d.amount}`, {
+      discount: d.discount,
+      isActive: d.isActive,
+    });
+  }
+
+  const amountsByTelco: Record<string, number[]> = {};
+  const discounts: EffectiveCardDiscount[] = [];
+
+  if (liveFees && liveFees.length > 0) {
+    for (const item of liveFees) {
+      const dbRec = dbMap.get(`${item.telco}_${item.value}`);
+      if (dbRec && !dbRec.isActive) continue;
+
+      const gatewayFee = Number(item.fees.toFixed(2));
+      const withTax = Number((gatewayFee + taxRate).toFixed(2));
+      const finalDiscount = dbRec
+        ? Math.min(95, Math.max(dbRec.discount, withTax))
+        : Math.min(95, withTax);
+      const shopTax = Number(Math.max(0, finalDiscount - gatewayFee).toFixed(2));
+      const receivedAmount = Math.round(item.value - (item.value * finalDiscount) / 100);
+
+      if (!amountsByTelco[item.telco]) {
+        amountsByTelco[item.telco] = [];
+      }
+      if (!amountsByTelco[item.telco].includes(item.value)) {
+        amountsByTelco[item.telco].push(item.value);
+      }
+
+      discounts.push({
+        telco: item.telco,
+        amount: item.value,
+        gatewayFee,
+        shopTax,
+        discount: Number(finalDiscount.toFixed(2)),
+        penalty: item.penalty,
+        receivedAmount,
+        isActive: true,
+      });
+    }
+  } else {
+    for (const d of dbDiscounts) {
+      if (!d.isActive) continue;
+      const code = normalizeTelcoCode(d.telco);
+      const finalDiscount = Math.min(95, Number(Math.max(d.discount, d.discount + taxRate).toFixed(2)));
+      const gatewayFee = Number(Math.max(0, finalDiscount - taxRate).toFixed(2));
+      const receivedAmount = Math.round(d.amount - (d.amount * finalDiscount) / 100);
+
+      if (!amountsByTelco[code]) amountsByTelco[code] = [];
+      if (!amountsByTelco[code].includes(d.amount)) {
+        amountsByTelco[code].push(d.amount);
+      }
+      discounts.push({
+        telco: code,
+        amount: d.amount,
+        gatewayFee,
+        shopTax: taxRate,
+        discount: finalDiscount,
+        penalty: 50,
+        receivedAmount,
+        isActive: true,
+      });
+    }
+  }
+
+  for (const key of Object.keys(amountsByTelco)) {
+    amountsByTelco[key].sort((a, b) => a - b);
+  }
+
+  const activeTelcos = SUPPORTED_TELCOS.filter(
+    (t) => amountsByTelco[t.code] && amountsByTelco[t.code].length > 0
+  );
+
+  for (const code of Object.keys(amountsByTelco)) {
+    if (!activeTelcos.some((t) => t.code === code)) {
+      activeTelcos.push({
+        code,
+        name: code,
+        color: "from-slate-600 to-slate-700",
+        badge: code,
+      });
+    }
+  }
+
+  return {
+    source: liveFees ? "LIVE_GATEWAY" : "DATABASE",
+    taxRate,
+    updatedAt: new Date().toISOString(),
+    telcos: activeTelcos.length > 0 ? activeTelcos : SUPPORTED_TELCOS,
+    amounts: STANDARD_AMOUNTS,
+    amountsByTelco,
+    discounts,
+  };
+}
+
+async function callGatewayChargingWs(params: {
   command: "charging" | "check";
   telco: string;
   pin: string;
@@ -150,7 +269,6 @@ async function callDoithecaoChargingWs(params: {
   const endpoint = (params.endpoint || defaults.endpoint).replace(/\/+$/, "");
   const normalizedTelco = normalizeTelcoCode(params.telco);
 
-  // Công thức chữ ký chuẩn tài liệu Doithecao: md5(partner_key + code + serial)
   const sign = md5(partnerKey + params.pin + params.serial);
 
   const payload = new URLSearchParams({
@@ -177,17 +295,15 @@ async function callDoithecaoChargingWs(params: {
 
     const text = await response.text();
     try {
-      const parsed = JSON.parse(text);
-      return parsed;
+      return JSON.parse(text);
     } catch {
-      console.warn(`[Doithecao ${params.command}] Non-JSON response (${response.status}):`, text.slice(0, 300));
+      console.warn(`[CardGateway ${params.command}] Non-JSON response (${response.status}):`, text.slice(0, 300));
       return {
         status: 100,
-        message: `Cổng Doithecao phản hồi lỗi HTTP ${response.status}`,
+        message: `Cổng gạch thẻ phản hồi lỗi HTTP ${response.status}`,
       };
     }
   } catch (postErr) {
-    // Fallback sang GET theo tài liệu Doithecao nếu POST gặp sự cố mạng
     try {
       const getUrl = `${endpoint}?${payload.toString()}`;
       const response = await fetch(getUrl, {
@@ -198,18 +314,15 @@ async function callDoithecaoChargingWs(params: {
       const text = await response.text();
       return JSON.parse(text);
     } catch (getErr) {
-      console.error(`[Doithecao ${params.command}] Connection failed:`, postErr, getErr);
+      console.error(`[CardGateway ${params.command}] Connection failed:`, postErr, getErr);
       return {
         status: 100,
-        message: "Không thể kết nối tới cổng gạch thẻ doithecao.com",
+        message: "Không thể kết nối tới cổng gạch thẻ tự động",
       };
     }
   }
 }
 
-/**
- * Gửi thẻ cào lên cổng đối tác Doithecao.com (command = "charging")
- */
 export async function sendToTheSieuReGateway(params: {
   telco: string;
   pin: string;
@@ -220,15 +333,12 @@ export async function sendToTheSieuReGateway(params: {
   partnerKey?: string;
   endpoint?: string;
 }) {
-  return callDoithecaoChargingWs({
+  return callGatewayChargingWs({
     command: "charging",
     ...params,
   });
 }
 
-/**
- * Kiểm tra trạng thái thẻ trực tiếp trên Doithecao.com (command = "check")
- */
 export async function checkDoithecaoCardStatus(params: {
   telco: string;
   pin: string;
@@ -239,14 +349,14 @@ export async function checkDoithecaoCardStatus(params: {
   partnerKey?: string;
   endpoint?: string;
 }) {
-  return callDoithecaoChargingWs({
+  return callGatewayChargingWs({
     command: "check",
     ...params,
   });
 }
 
 /**
- * Xử lý kết quả callback / response từ cổng gạch thẻ Doithecao.com
+ * Xử lý kết quả callback / response từ cổng gạch thẻ
  */
 export async function handleCardCallbackResult(params: {
   requestId: string;
@@ -343,7 +453,6 @@ export async function handleCardCallbackResult(params: {
     if (status === 2 || status === 201) {
       const detectedValue = realAmount && realAmount > 0 ? realAmount : Math.round(card.declaredAmount / 2);
 
-      // Nếu cổng trả payout = 0 (hoặc mệnh giá không hợp lệ), đánh dấu thất bại để tránh cộng khống
       if (gatewayPayout !== undefined && gatewayPayout <= 0) {
         const updatedCard = await tx.cardDeposit.update({
           where: { id: card.id },
@@ -351,13 +460,14 @@ export async function handleCardCallbackResult(params: {
             status: "FAILED",
             realAmount: detectedValue,
             receivedAmount: 0,
-            note: message || `Sai mệnh giá (Thực tế: ${detectedValue.toLocaleString("vi-VN")}đ) - Không được hoàn tiền từ cổng thẻ`,
+            note:
+              message ||
+              `Sai mệnh giá (Thực tế: ${detectedValue.toLocaleString("vi-VN")}đ) - Không được hoàn tiền từ nhà mạng`,
           },
         });
         return { success: true, updatedCard };
       }
 
-      // Chống lợi dụng khai thấp: tính phạt 50% trên giá trị nhỏ hơn giữa khai báo và thực tế
       const baseAmount = Math.min(card.declaredAmount, detectedValue);
       const normalReceived = baseAmount - (baseAmount * card.discountFee) / 100;
       const penalReceived = Math.max(0, Math.round(normalReceived * 0.5));

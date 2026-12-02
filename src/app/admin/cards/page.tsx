@@ -6,6 +6,7 @@ import {
   RefreshCw, Settings, ShieldCheck, Zap, AlertTriangle, ArrowUpRight, Copy, Check
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
+import TelcoIcon from "@/components/wallet/TelcoIcon";
 
 export default function AdminCardsPage() {
   const [activeTab, setActiveTab] = useState<"CARDS" | "GATEWAY" | "DISCOUNTS">("CARDS");
@@ -23,6 +24,7 @@ export default function AdminCardsPage() {
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [syncingFees, setSyncingFees] = useState(false);
+  const [taxRateInput, setTaxRateInput] = useState<string>("0");
   const [gatewayConfig, setGatewayConfig] = useState<{
     partnerId: string;
     endpoint: string;
@@ -42,6 +44,7 @@ export default function AdminCardsPage() {
         setCards(data.cards || []);
         setDiscounts(data.discounts || []);
         setStats(data.stats || []);
+        if (typeof data.taxRate === "number") setTaxRateInput(String(data.taxRate));
         if (data.gatewayConfig) setGatewayConfig(data.gatewayConfig);
       }
     } catch (e) {
@@ -54,14 +57,15 @@ export default function AdminCardsPage() {
   const handleSyncDoithecaoFees = async () => {
     setSyncingFees(true);
     try {
+      const parsedTax = Math.max(0, Math.min(50, parseFloat(taxRateInput) || 0));
       const res = await fetch("/api/admin/cards", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "SYNC_FEES" }),
+        body: JSON.stringify({ action: "SYNC_FEES", taxPercent: parsedTax }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      alert(data.message || "Đã đồng bộ phí Doithecao thành công!");
+      alert(data.message || "Đã đồng bộ bảng giá & thuế thành công!");
       fetchCards();
     } catch (err: any) {
       alert("Lỗi đồng bộ: " + err.message);
@@ -313,9 +317,12 @@ export default function AdminCardsPage() {
                       </td>
 
                       <td className="p-3">
-                        <span className="px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/20 text-[#38BDF8] font-bold text-[10px]">
-                          {item.telco}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <TelcoIcon code={item.telco} size="sm" />
+                          <span className="px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/20 text-[#38BDF8] font-bold text-[10px]">
+                            {item.telco}
+                          </span>
+                        </div>
                       </td>
 
                       <td className="p-3 text-rose-400 font-bold">{item.pin}</td>
@@ -478,22 +485,41 @@ export default function AdminCardsPage() {
         </div>
       )}
 
-      {/* TAB 3: BẢNG CHIẾT KHẤU NHÀ MẠNG */}
+      {/* TAB 3: BẢNG CHIẾT KHẤU & THUẾ NHÀ MẠNG */}
       {activeTab === "DISCOUNTS" && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-[#929BAA]">
-              Mức chiết khấu đồng bộ theo Doithecao.com (hệ thống lấy giá cao hơn giữa DB và API thực tế để chống lỗ).
-            </p>
-            <button
-              type="button"
-              onClick={handleSyncDoithecaoFees}
-              disabled={syncingFees}
-              className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncingFees ? "animate-spin" : ""}`} />
-              <span>{syncingFees ? "Đang đồng bộ..." : "Đồng bộ từ Doithecao.com"}</span>
-            </button>
+        <div className="space-y-4">
+          <div className="p-4 bg-[#0F172A] border border-[#263554] rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-[#F1F3F6]">
+                Cập Nhật Bảng Giá & Thuế Dịch Vụ Thẻ Cào
+              </p>
+              <p className="text-[11px] text-[#929BAA] mt-0.5">
+                Lấy giá gốc trực tiếp từ cổng đối tác và cộng thêm % thuế / phụ phí cửa hàng (hiện đang đặt: <strong className="text-amber-400">{taxRateInput}%</strong>).
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 bg-[#162036] border border-[#263554] rounded px-2.5 py-1.5">
+                <span className="text-[11px] text-[#929BAA]">Thuế (%):</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  step="0.5"
+                  value={taxRateInput}
+                  onChange={(e) => setTaxRateInput(e.target.value)}
+                  className="w-14 bg-transparent text-xs font-mono font-bold text-amber-400 text-center focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleSyncDoithecaoFees}
+                disabled={syncingFees}
+                className="px-3.5 py-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingFees ? "animate-spin" : ""}`} />
+                <span>{syncingFees ? "Đang cập nhật..." : "Cập nhật Bảng Giá & Thuế"}</span>
+              </button>
+            </div>
           </div>
 
           <div className="border border-[#263554] rounded-lg overflow-x-auto bg-[#0F172A]">
@@ -504,16 +530,23 @@ export default function AdminCardsPage() {
                 <th className="p-3">Loại Thẻ</th>
                 <th className="p-3">Mệnh Giá</th>
                 <th className="p-3">Trạng Thái</th>
-                <th className="p-3">Chiết Khấu (%)</th>
+                <th className="p-3">Tổng Phí + Thuế (%)</th>
+                <th className="p-3">Khách Thực Nhận</th>
                 <th className="p-3 text-right">Lưu Thay Đổi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#263554] font-mono">
               {discounts.map((item, index) => {
+                const netReceive = Math.round(item.amount - (item.amount * item.discount) / 100);
                 return (
                   <tr key={item.id} className="hover:bg-[#162036]/40 transition-colors">
                     <td className="p-3 text-[#626D7D]">{index + 1}</td>
-                    <td className="p-3 font-bold text-[#38BDF8]">{item.telco}</td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-2">
+                        <TelcoIcon code={item.telco} size="sm" />
+                        <span className="font-bold text-[#38BDF8]">{item.telco}</span>
+                      </div>
+                    </td>
                     <td className="p-3 text-[#F1F3F6] font-bold">{formatVND(item.amount)}</td>
                     <td className="p-3 font-sans">
                       <button
@@ -531,6 +564,8 @@ export default function AdminCardsPage() {
                       <div className="flex items-center gap-1.5 max-w-[120px]">
                         <input
                           type="number"
+                          step="0.1"
+                          key={`${item.id}_${item.discount}`}
                           defaultValue={item.discount}
                           onBlur={(e) => {
                             const val = parseFloat(e.target.value);
@@ -543,6 +578,7 @@ export default function AdminCardsPage() {
                         <span className="text-[#929BAA]">%</span>
                       </div>
                     </td>
+                    <td className="p-3 text-emerald-400 font-bold">{formatVND(netReceive)}</td>
                     <td className="p-3 text-right text-[10px] text-[#626D7D] font-sans">
                       Tự động lưu khi sửa
                     </td>

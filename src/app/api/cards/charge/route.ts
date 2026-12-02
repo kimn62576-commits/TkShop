@@ -7,7 +7,7 @@ import {
   sendToTheSieuReGateway,
   handleCardCallbackResult,
   normalizeTelcoCode,
-  fetchDoithecaoFees,
+  getEffectiveCardRates,
   getDoithecaoCredentials,
 } from "@/lib/card-service";
 
@@ -72,47 +72,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 03. Lấy mức chiết khấu chuẩn từ DB + live getfee trên Doithecao.com
-    const [discountRecord, liveFees] = await Promise.all([
-      prisma.cardDiscount.findFirst({
-        where: {
-          telco: { in: [mappedTelco, telco.trim().toUpperCase()] },
-          amount: declaredAmount,
+    // 03. Lấy bảng giá + thuế hiện hành (khớp 100% với bảng giá hiển thị trên giao diện)
+    const ratesData = await getEffectiveCardRates();
+    const rateItem = ratesData.discounts.find(
+      (d) => d.telco === mappedTelco && d.amount === declaredAmount && d.isActive
+    );
+
+    if (!rateItem) {
+      return NextResponse.json(
+        {
+          error: `Thẻ ${mappedTelco} mệnh giá ${declaredAmount.toLocaleString("vi-VN")}đ hiện không hỗ trợ hoặc đang bảo trì`,
         },
-      }),
-      fetchDoithecaoFees(),
-    ]);
-
-    if (discountRecord && !discountRecord.isActive) {
-      return NextResponse.json(
-        { error: `Loại thẻ ${mappedTelco} mệnh giá ${declaredAmount.toLocaleString("vi-VN")}đ đang tạm bảo trì` },
         { status: 400 }
       );
     }
 
-    const liveItem = liveFees?.find(
-      (f) => f.telco === mappedTelco && f.value === declaredAmount
-    );
-
-    if (liveFees && !liveItem) {
-      return NextResponse.json(
-        { error: `Cổng Doithecao hiện không hỗ trợ ${mappedTelco} mệnh giá ${declaredAmount.toLocaleString("vi-VN")}đ hoặc đang bảo trì` },
-        { status: 400 }
-      );
-    }
-
-    const discountFee = liveItem
-      ? discountRecord
-        ? Math.max(discountRecord.discount, liveItem.fees)
-        : liveItem.fees
-      : discountRecord?.discount ?? 20;
-
-    const receivedAmount = Math.round(
-      declaredAmount - (declaredAmount * discountFee) / 100
-    );
+    const discountFee = rateItem.discount;
+    const receivedAmount = rateItem.receivedAmount;
     const requestId = generateCardRequestId();
 
-    // 04. Tạo bản ghi CardDeposit trước khi gửi sang Doithecao.com
+    // 04. Tạo bản ghi CardDeposit
     const newCard = await prisma.cardDeposit.create({
       data: {
         userId: session.id,
@@ -125,11 +104,11 @@ export async function POST(req: NextRequest) {
         serial: cleanSerial,
         status: "PENDING",
         gateway: "DOITHECAO",
-        note: "Đang gửi thẻ sang cổng Doithecao.com...",
+        note: "Đang gửi thẻ lên hệ thống xử lý...",
       },
     });
 
-    // 05. Gửi thẻ thật sang Doithecao.com (/chargingws/v2)
+    // 05. Gửi thẻ lên cổng gạch thẻ tự động
     const { partnerId, partnerKey, endpoint } = getDoithecaoCredentials();
     const gatewayResponse = await sendToTheSieuReGateway({
       telco: mappedTelco,
@@ -144,12 +123,12 @@ export async function POST(req: NextRequest) {
 
     const gwStatus = Number(gatewayResponse?.status);
 
-    // Status 99: Đang chờ nhà mạng duyệt (trả kết quả về callback / check)
+    // Status 99: Đang chờ nhà mạng duyệt
     if (gwStatus === 99) {
       const updatedPending = await prisma.cardDeposit.update({
         where: { id: newCard.id },
         data: {
-          note: "Đã tiếp nhận lên Doithecao.com — Đang chờ nhà mạng duyệt (5-30 giây)",
+          note: "Đã tiếp nhận thẻ — Đang chờ nhà mạng duyệt (5 - 30 giây)",
         },
       });
 
@@ -157,11 +136,11 @@ export async function POST(req: NextRequest) {
         success: true,
         status: "PENDING",
         deposit: updatedPending,
-        message: "Thẻ đã gửi lên Doithecao.com thành công! Hệ thống sẽ tự động cộng tiền sau 5-30 giây.",
+        message: "Thẻ đã được tiếp nhận! Hệ thống sẽ tự động cộng tiền vào ví sau 5 - 30 giây.",
       });
     }
 
-    // Status 1 / 2 (Hoàn tất tức thì hiếm gặp)
+    // Status 1 / 2 (Hoàn tất tức thì)
     if (gwStatus === 1 || gwStatus === 2 || gwStatus === 200 || gwStatus === 201) {
       const realValue = Number(
         gatewayResponse?.value ||
@@ -189,9 +168,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Status 3 / 4 / 100 hoặc lỗi khác -> Đánh dấu FAILED và trả lỗi rõ ràng cho giao diện
+    // Status 3 / 4 / 100 hoặc lỗi khác
     const errStatus = Number.isFinite(gwStatus) && gwStatus > 0 ? gwStatus : 100;
-    const errMsg = gatewayResponse?.message || "Gửi thẻ lên Doithecao.com thất bại";
+    const errMsg = gatewayResponse?.message || "Gửi thẻ lên hệ thống thất bại";
 
     await handleCardCallbackResult({
       requestId,

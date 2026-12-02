@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
     const session = await getSessionFromRequest(req);
     if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
       return NextResponse.json(
-        { error: "Hệ thống đang kết nối Doithecao.com thực tế, tính năng giả lập đã tắt" },
+        { error: "Hệ thống đang chạy cổng gạch thẻ tự động, tính năng giả lập đã tắt" },
         { status: 403 }
       );
     }

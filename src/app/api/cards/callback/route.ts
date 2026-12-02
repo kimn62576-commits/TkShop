@@ -30,7 +30,7 @@ async function handleCallback(req: NextRequest) {
         return NextResponse.json({
           success: true,
           status: "READY",
-          message: "Doithecao Card Callback Endpoint is Active",
+          message: "Card Callback Endpoint is Active",
           endpoint: "/api/cards/callback",
         });
       }

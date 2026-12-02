@@ -3,8 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { 
-  X, QrCode, Copy, Check, AlertCircle, RefreshCw, 
-  Zap, CreditCard, Sparkles, CheckCircle2 
+  X, QrCode, Copy, Check, AlertCircle, RefreshCw, Zap 
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import CardDepositTab from "./CardDepositTab";
@@ -102,21 +101,6 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  // Nút Test Nhanh Animation 1-Click (Dành cho kiểm tra trực tiếp)
-  const handleDemoAnimation = () => {
-    const demoAmt = 100000;
-    const demoBonus = 20000;
-    setAnimAmount(demoAmt);
-    setAnimBonus(demoBonus);
-    setAnimMsg("Giao dịch thử nghiệm thành công! Hệ thống cộng thưởng +20% vào ví TKSHOP.");
-    setAnimStatus("processing");
-
-    setTimeout(() => {
-      setAnimStatus("success");
-      window.dispatchEvent(new Event("refreshUser"));
-    }, 1500);
-  };
-
   const handleClose = () => {
     const shouldNotifySuccess = hadSuccess;
     setStep("INPUT");
@@ -136,7 +120,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-        <div className="relative w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-200">
+        <div className="relative w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-200">
           
           {/* Header with Title & Close */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/80">
@@ -150,25 +134,12 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {/* Nút Demo Test Animation Nhanh */}
-              <button
-                type="button"
-                onClick={handleDemoAnimation}
-                className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 text-[11px] font-bold border border-amber-400/40 transition-colors cursor-pointer"
-                title="Bấm để xem animation đang xử lý và chúc mừng thành công"
-              >
-                <Sparkles className="w-3 h-3 text-amber-500" />
-                <span>Test Animation</span>
-              </button>
-
-              <button
-                onClick={handleClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              onClick={handleClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* 2 Tabs Chuyển Phương Thức Nạp */}
