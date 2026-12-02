@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { handleCardCallbackResult, md5 } from "@/lib/card-service";
+import { prisma } from "@/lib/prisma";
+import {
+  handleCardCallbackResult,
+  checkDoithecaoCardStatus,
+  getDoithecaoCredentials,
+  md5,
+} from "@/lib/card-service";
 
 export async function GET(req: NextRequest) {
   return handleCallback(req);
@@ -18,10 +24,25 @@ async function handleCallback(req: NextRequest) {
       searchParams.forEach((val, key) => {
         params[key] = val;
       });
+
+      // Cho phép ping kiểm tra kết nối endpoint khi không truyền query params
+      if (Object.keys(params).length === 0) {
+        return NextResponse.json({
+          success: true,
+          status: "READY",
+          message: "Doithecao Card Callback Endpoint is Active",
+          endpoint: "/api/cards/callback",
+        });
+      }
     } else {
       const contentType = req.headers.get("content-type") || "";
       if (contentType.includes("application/json")) {
         params = await req.json();
+      } else if (contentType.includes("application/x-www-form-urlencoded")) {
+        const text = await req.text();
+        new URLSearchParams(text).forEach((val, key) => {
+          params[key] = val;
+        });
       } else {
         const formData = await req.formData();
         formData.forEach((val, key) => {
@@ -30,39 +51,88 @@ async function handleCallback(req: NextRequest) {
       }
     }
 
-    // Các biến phổ biến từ Doithecao.com và các cổng đối tác
+    // Các biến chuẩn theo tài liệu Postman của Doithecao.com (GET & POST)
     const statusRaw = params.status || params.trangthai || params.Status;
     const requestId = params.request_id || params.requestid || params.RequestId || params.content;
-    const declaredAmountRaw = params.declared_value || params.amount || params.pricesvalue || params.menhgia;
-    const realAmountRaw = params.value || params.card_value || params.value_receive || params.real_amount || params.declared_value || params.amount;
+    const declaredAmountRaw = params.declared_value || params.pricesvalue || params.menhgia;
+    const realAmountRaw =
+      params.value || params.card_value || params.real_amount || params.declared_value;
+    const gatewayPayoutRaw = params.amount;
     const message = params.message || params.msg || params.ghichu || "";
-    const callbackSign = params.callback_sign || params.sign || "";
+    const callbackSign = (params.callback_sign || params.sign || "").toString().trim();
 
     if (!requestId) {
       return NextResponse.json({ status: "error", message: "Thiếu request_id" }, { status: 400 });
     }
 
-    const partnerKey = process.env.CARD_PARTNER_KEY || "dfb07949c20c293749ce5b0420582195";
-    // Kiểm tra chữ ký an toàn nếu partnerKey được cấu hình
-    if (partnerKey && callbackSign) {
-      const code = params.code || params.card_code || "";
-      const serial = params.serial || params.card_seri || "";
-      const expectedSign = md5(partnerKey + code + serial);
-      if (callbackSign.toLowerCase() !== expectedSign.toLowerCase() && callbackSign.toLowerCase() !== md5(partnerKey + requestId).toLowerCase()) {
-        console.warn(`[Card Webhook] Sai chữ ký callback_sign cho request ${requestId}`);
-      }
+    const card = await prisma.cardDeposit.findUnique({
+      where: { requestId: requestId.toString() },
+    });
+
+    if (!card) {
+      return NextResponse.json(
+        { status: "error", message: `Không tìm thấy giao dịch ${requestId}` },
+        { status: 404 }
+      );
     }
 
-    const status = parseInt(statusRaw || "0", 10);
-    const realAmount = realAmountRaw ? parseInt(realAmountRaw.toString(), 10) : undefined;
-    const declaredAmount = declaredAmountRaw ? parseInt(declaredAmountRaw.toString(), 10) : undefined;
+    const { partnerKey } = getDoithecaoCredentials();
+    const codeParam = (params.code || params.card_code || "").toString();
+    const serialParam = (params.serial || params.card_seri || "").toString();
+
+    let status = parseInt((statusRaw || "0").toString(), 10);
+    let realAmount = realAmountRaw ? parseInt(realAmountRaw.toString(), 10) : undefined;
+    let declaredAmount = declaredAmountRaw ? parseInt(declaredAmountRaw.toString(), 10) : undefined;
+    let gatewayPayout =
+      gatewayPayoutRaw !== undefined && gatewayPayoutRaw !== ""
+        ? parseInt(gatewayPayoutRaw.toString(), 10)
+        : undefined;
+    let finalMessage = message;
+
+    // Bảo mật: Xác thực callback_sign = md5(partner_key + code + serial)
+    if (callbackSign) {
+      const expectedFromParams = md5(partnerKey + codeParam + serialParam).toLowerCase();
+      const expectedFromDb = md5(partnerKey + card.pin + card.serial).toLowerCase();
+      const gotSign = callbackSign.toLowerCase();
+
+      if (gotSign !== expectedFromParams && gotSign !== expectedFromDb) {
+        console.warn(`[Card Callback] Chữ ký không hợp lệ cho request ${requestId}`);
+        return NextResponse.json(
+          { status: "error", message: "Sai chữ ký callback_sign" },
+          { status: 403 }
+        );
+      }
+    } else {
+      // Nếu thiếu callback_sign, bắt buộc đối soát server-to-server trực tiếp với Doithecao (command=check)
+      const verified = await checkDoithecaoCardStatus({
+        telco: card.telco,
+        pin: card.pin,
+        serial: card.serial,
+        amount: card.declaredAmount,
+        requestId: card.requestId,
+      });
+
+      const verifiedStatus = Number(verified?.status);
+      if (![1, 2, 3, 4].includes(verifiedStatus)) {
+        return NextResponse.json(
+          { status: "error", message: "Thiếu callback_sign hợp lệ" },
+          { status: 403 }
+        );
+      }
+
+      status = verifiedStatus;
+      realAmount = verified?.value ? Number(verified.value) : realAmount;
+      gatewayPayout = verified?.amount !== undefined ? Number(verified.amount) : gatewayPayout;
+      finalMessage = verified?.message || finalMessage;
+    }
 
     const result = await handleCardCallbackResult({
-      requestId,
+      requestId: card.requestId,
       status,
       realAmount,
       declaredAmount,
-      message,
+      gatewayPayout,
+      message: finalMessage,
     });
 
     return NextResponse.json({
@@ -70,7 +140,6 @@ async function handleCallback(req: NextRequest) {
       message: "Đã xử lý callback thẻ cào thành công",
       result,
     });
-
   } catch (error: any) {
     console.error("Lỗi xử lý callback thẻ cào:", error);
     return NextResponse.json(

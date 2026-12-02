@@ -25,7 +25,6 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
   const [error, setError] = useState<string | null>(null);
   const [depositData, setDepositData] = useState<any>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [confirmingSandbox, setConfirmingSandbox] = useState(false);
 
   // Trạng thái Animation Đang Xử Lý & Chúc Mừng Thành Công
   const [animStatus, setAnimStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
@@ -33,6 +32,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
   const [animBonus, setAnimBonus] = useState<number>(20000);
   const [animMsg, setAnimMsg] = useState<string>("Giao dịch nạp tiền đã hoàn tất thành công!");
   const [animError, setAnimError] = useState<string>("");
+  const [hadSuccess, setHadSuccess] = useState(false);
 
   const quickAmounts = [50000, 100000, 200000, 500000, 1000000];
 
@@ -82,8 +82,8 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
           setAnimBonus(bonus);
           setAnimMsg(`Hệ thống TKSHOP đã ghi nhận giao dịch chuyển khoản ${formatVND(targetAmount)}. Số dư ví và +20% khuyến mãi đã được nạp tự động!`);
           setAnimStatus("success");
+          setHadSuccess(true);
           window.dispatchEvent(new Event("refreshUser"));
-          if (onSuccess) onSuccess();
         }
       } catch (e) {
         // Tự động tiếp tục kiểm tra
@@ -102,45 +102,6 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  // Xác nhận nạp VietQR Sandbox với Animation Đang Xử Lý & Chúc Mừng
-  const handleSandboxSimulate = async () => {
-    if (!depositData) return;
-    setConfirmingSandbox(true);
-    const targetAmount = depositData.amount || amount;
-    const bonus = Math.round(targetAmount * 0.2); // +20% khuyến mại
-
-    setAnimAmount(targetAmount);
-    setAnimBonus(bonus);
-    setAnimMsg(`Hệ thống TKSHOP đã ghi nhận giao dịch VietQR ${formatVND(targetAmount)}. Số dư ví và +20% khuyến mãi đã được nạp tự động!`);
-    setAnimStatus("processing");
-
-    const startTime = Date.now();
-
-    try {
-      const res = await fetch("/api/payments/sandbox-confirm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transactionCode: depositData.transactionCode }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Xác nhận nạp thất bại");
-
-      const elapsed = Date.now() - startTime;
-      const remainingDelay = Math.max(0, 1600 - elapsed);
-
-      setTimeout(() => {
-        setAnimStatus("success");
-        window.dispatchEvent(new Event("refreshUser"));
-        if (onSuccess) onSuccess();
-      }, remainingDelay);
-    } catch (err: any) {
-      setAnimError(err.message || "Lỗi xác nhận nạp tiền");
-      setAnimStatus("error");
-    } finally {
-      setConfirmingSandbox(false);
-    }
-  };
-
   // Nút Test Nhanh Animation 1-Click (Dành cho kiểm tra trực tiếp)
   const handleDemoAnimation = () => {
     const demoAmt = 100000;
@@ -153,16 +114,21 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
     setTimeout(() => {
       setAnimStatus("success");
       window.dispatchEvent(new Event("refreshUser"));
-      if (onSuccess) onSuccess();
     }, 1500);
   };
 
   const handleClose = () => {
+    const shouldNotifySuccess = hadSuccess;
     setStep("INPUT");
     setError(null);
     setDepositData(null);
     setAnimStatus("idle");
-    onClose();
+    setHadSuccess(false);
+    if (shouldNotifySuccess && onSuccess) {
+      onSuccess();
+    } else {
+      onClose();
+    }
   };
 
   if (!isOpen) return null;
@@ -218,9 +184,6 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
             >
               <Zap className="w-3.5 h-3.5 fill-current" />
               <span>Nạp Thẻ Cào Tự Động</span>
-              <span className="px-1.5 py-0.2 rounded bg-slate-950 text-amber-300 text-[10px] font-mono">
-                +20%
-              </span>
             </button>
 
             <button
@@ -250,13 +213,16 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                   if (msg) setAnimMsg(msg);
                   setAnimStatus("processing");
                 }}
+                onStopProcessing={() => {
+                  setAnimStatus("idle");
+                }}
                 onFinishSuccess={(amt, bns, msg) => {
                   setAnimAmount(amt);
                   setAnimBonus(bns);
                   if (msg) setAnimMsg(msg);
                   setAnimStatus("success");
+                  setHadSuccess(true);
                   window.dispatchEvent(new Event("refreshUser"));
-                  if (onSuccess) onSuccess();
                 }}
                 onFinishError={(errMsg) => {
                   setAnimError(errMsg);

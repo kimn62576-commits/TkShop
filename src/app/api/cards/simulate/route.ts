@@ -3,11 +3,15 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { handleCardCallbackResult } from "@/lib/card-service";
 import { prisma } from "@/lib/prisma";
 
+// Chỉ cho phép ADMIN / SUPER_ADMIN xử lý thủ công nếu cần (chặn user tự bấm giả lập)
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
+      return NextResponse.json(
+        { error: "Hệ thống đang kết nối Doithecao.com thực tế, tính năng giả lập đã tắt" },
+        { status: 403 }
+      );
     }
 
     const { requestId, outcome } = await req.json();
@@ -23,10 +27,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Không tìm thấy thẻ cào" }, { status: 404 });
     }
 
-    // outcome: 'SUCCESS' (status: 1), 'WRONG_AMOUNT' (status: 2), 'FAILED' (status: 3)
     let status = 1;
     let realAmount = card.declaredAmount;
-    let message = "Nạp thẻ thành công (Sandbox Simulate)";
+    let message = "Admin duyệt thủ công";
 
     if (outcome === "WRONG_AMOUNT") {
       status = 2;
@@ -34,7 +37,7 @@ export async function POST(req: NextRequest) {
       message = `Thẻ sai mệnh giá (Khai ${card.declaredAmount.toLocaleString()}đ, thực ${realAmount.toLocaleString()}đ)`;
     } else if (outcome === "FAILED") {
       status = 3;
-      message = "Thẻ cào không hợp lệ hoặc đã qua sử dụng (Sandbox Simulate)";
+      message = "Admin đánh dấu thẻ không hợp lệ";
     }
 
     const result = await handleCardCallbackResult({
@@ -46,13 +49,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Đã giả lập kết quả: ${outcome}`,
+      message: `Đã xử lý kết quả: ${outcome}`,
       result,
     });
-
   } catch (error: any) {
     return NextResponse.json(
-      { error: error.message || "Lỗi mô phỏng gạch thẻ" },
+      { error: error.message || "Lỗi xử lý thẻ" },
       { status: 500 }
     );
   }

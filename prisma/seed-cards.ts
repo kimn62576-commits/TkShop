@@ -1,49 +1,50 @@
 import { PrismaClient } from "@prisma/client";
+import { fetchDoithecaoFees } from "../src/lib/card-service";
 
 const prisma = new PrismaClient();
 
-const TELCOS = [
-  { code: "VIETTEL", name: "Viettel", discount: 12 },
-  { code: "VINAPHONE", name: "VinaPhone", discount: 12 },
-  { code: "MOBIFONE", name: "MobiFone", discount: 14 },
-  { code: "VIETNAMOBILE", name: "Vietnamobile", discount: 16 },
-  { code: "ZING", name: "Zing (VNG)", discount: 15 },
-  { code: "GATE", name: "Gate (FPT)", discount: 15 },
-  { code: "GARENA", name: "Garena", discount: 10 },
-];
-
-const AMOUNTS = [10000, 20000, 30000, 50000, 100000, 200000, 300000, 500000, 1000000];
-
 async function main() {
-  console.log("Seeding card discount rates...");
+  console.log("Syncing card discount rates from Doithecao.com...");
+  const liveFees = await fetchDoithecaoFees();
 
-  for (const telco of TELCOS) {
-    for (const amount of AMOUNTS) {
-      if (telco.code === "GARENA" && amount < 20000) continue;
-      if (telco.code === "VIETNAMOBILE" && (amount === 30000 || amount === 300000 || amount === 1000000)) continue;
-
+  if (liveFees && liveFees.length > 0) {
+    const activePairs = new Set<string>();
+    for (const item of liveFees) {
+      activePairs.add(`${item.telco}_${item.value}`);
       await prisma.cardDiscount.upsert({
         where: {
           telco_amount: {
-            telco: telco.code,
-            amount: amount,
+            telco: item.telco,
+            amount: item.value,
           },
         },
         update: {
-          discount: telco.discount,
+          discount: item.fees,
           isActive: true,
         },
         create: {
-          telco: telco.code,
-          amount: amount,
-          discount: telco.discount,
+          telco: item.telco,
+          amount: item.value,
+          discount: item.fees,
           isActive: true,
         },
       });
     }
+
+    const allRows = await prisma.cardDiscount.findMany();
+    for (const row of allRows) {
+      if (!activePairs.has(`${row.telco}_${row.amount}`)) {
+        await prisma.cardDiscount.update({
+          where: { id: row.id },
+          data: { isActive: false },
+        });
+      }
+    }
+    console.log(`Synced ${liveFees.length} live rates from Doithecao.com successfully.`);
+    return;
   }
 
-  console.log("Seeded card discounts successfully.");
+  console.warn("Could not reach Doithecao.com, skipping seed override.");
 }
 
 main()

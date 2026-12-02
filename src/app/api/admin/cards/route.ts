@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
-import { handleCardCallbackResult } from "@/lib/card-service";
+import {
+  handleCardCallbackResult,
+  fetchDoithecaoFees,
+  checkDoithecaoCardStatus,
+  getDoithecaoCredentials,
+} from "@/lib/card-service";
 
 // GET: Lấy danh sách thẻ cào và cấu hình chiết khấu cho Admin
 export async function GET(req: NextRequest) {
@@ -44,11 +49,18 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
+    const creds = getDoithecaoCredentials();
+
     return NextResponse.json({
       success: true,
       cards,
       discounts,
       stats,
+      gatewayConfig: {
+        partnerId: creds.partnerId,
+        endpoint: creds.endpoint,
+        isConfigured: Boolean(creds.partnerId && creds.partnerKey),
+      },
     });
   } catch (error: any) {
     return NextResponse.json(
@@ -58,7 +70,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST: Admin duyệt thẻ hoặc từ chối thẻ thủ công
+// POST: Admin duyệt thẻ, từ chối, kiểm tra lại từ Doithecao, hoặc đồng bộ phí
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
@@ -67,17 +79,96 @@ export async function POST(req: NextRequest) {
     }
 
     const { cardId, action, realAmount, note } = await req.json();
-    const card = await prisma.cardDeposit.findUnique({ where: { id: cardId } });
 
+    // Đồng bộ toàn bộ bảng chiết khấu từ Doithecao.com (/chargingws/v2/getfee)
+    if (action === "SYNC_FEES") {
+      const liveFees = await fetchDoithecaoFees();
+      if (!liveFees || liveFees.length === 0) {
+        return NextResponse.json(
+          { error: "Không lấy được bảng phí từ Doithecao.com" },
+          { status: 502 }
+        );
+      }
+
+      const activePairs = new Set<string>();
+      for (const item of liveFees) {
+        activePairs.add(`${item.telco}_${item.value}`);
+        await prisma.cardDiscount.upsert({
+          where: {
+            telco_amount: {
+              telco: item.telco,
+              amount: item.value,
+            },
+          },
+          update: {
+            discount: item.fees,
+            isActive: true,
+          },
+          create: {
+            telco: item.telco,
+            amount: item.value,
+            discount: item.fees,
+            isActive: true,
+          },
+        });
+      }
+
+      // Tắt các cấu hình cũ không còn trong getfee của Doithecao (VD: VIETNAMOBILE, GATE)
+      const allDb = await prisma.cardDiscount.findMany();
+      for (const row of allDb) {
+        if (!activePairs.has(`${row.telco}_${row.amount}`)) {
+          await prisma.cardDiscount.update({
+            where: { id: row.id },
+            data: { isActive: false },
+          });
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        syncedCount: liveFees.length,
+        message: `Đã đồng bộ ${liveFees.length} mức chiết khấu mới nhất từ Doithecao.com`,
+      });
+    }
+
+    const card = await prisma.cardDeposit.findUnique({ where: { id: cardId } });
     if (!card) {
       return NextResponse.json({ error: "Không tìm thấy thẻ" }, { status: 404 });
+    }
+
+    if (action === "CHECK_GATEWAY") {
+      const checkRes = await checkDoithecaoCardStatus({
+        telco: card.telco,
+        pin: card.pin,
+        serial: card.serial,
+        amount: card.declaredAmount,
+        requestId: card.requestId,
+      });
+
+      const st = Number(checkRes?.status);
+      if ([1, 2, 3, 4].includes(st)) {
+        const result = await handleCardCallbackResult({
+          requestId: card.requestId,
+          status: st,
+          realAmount: checkRes?.value ? Number(checkRes.value) : undefined,
+          gatewayPayout: checkRes?.amount !== undefined ? Number(checkRes.amount) : undefined,
+          message: checkRes?.message,
+        });
+        return NextResponse.json({ success: true, result, gatewayResponse: checkRes });
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: checkRes?.message || "Thẻ vẫn đang chờ xử lý trên Doithecao",
+        gatewayResponse: checkRes,
+      });
     }
 
     if (card.status !== "PENDING") {
       return NextResponse.json({ error: "Thẻ này đã được xử lý" }, { status: 400 });
     }
 
-    let status = 1; // Duyệt thành công
+    let status = 1;
     if (action === "REJECT") status = 3;
     if (action === "WRONG_AMOUNT") status = 2;
 

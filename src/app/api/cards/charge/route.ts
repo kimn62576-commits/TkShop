@@ -2,15 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
-import { 
-  generateCardRequestId, 
-  sendToTheSieuReGateway, 
-  handleCardCallbackResult 
+import {
+  generateCardRequestId,
+  sendToTheSieuReGateway,
+  handleCardCallbackResult,
+  normalizeTelcoCode,
+  fetchDoithecaoFees,
+  getDoithecaoCredentials,
 } from "@/lib/card-service";
 
 const cardChargeSchema = z.object({
   telco: z.string().min(2, "Vui lòng chọn loại thẻ"),
-  declaredAmount: z.number().min(10000, "Mệnh giá tối thiểu là 10.000đ"),
+  declaredAmount: z.number().min(5000, "Mệnh giá tối thiểu là 5.000đ"),
   pin: z.string().min(5, "Mã thẻ PIN tối thiểu 5 ký tự"),
   serial: z.string().min(5, "Số seri tối thiểu 5 ký tự"),
 });
@@ -33,26 +36,28 @@ export async function POST(req: NextRequest) {
     }
 
     const { telco, declaredAmount, pin, serial } = validated.data;
+    const mappedTelco = normalizeTelcoCode(telco);
     const cleanPin = pin.trim().replace(/\s+/g, "");
     const cleanSerial = serial.trim().replace(/\s+/g, "");
 
-    // 01. Kiểm tra xem mã thẻ & seri này đã từng được gửi lên hệ thống chưa
+    // 01. Chỉ chặn gửi trùng nếu thẻ đang chờ duyệt hoặc đã nạp thành công trước đó
     const existing = await prisma.cardDeposit.findFirst({
       where: {
         pin: cleanPin,
         serial: cleanSerial,
-        telco: telco.toUpperCase(),
+        telco: mappedTelco,
+        status: { in: ["PENDING", "SUCCESS"] },
       },
     });
 
     if (existing) {
       return NextResponse.json(
-        { error: "Thẻ này đã tồn tại trong hệ thống, vui lòng không gửi lại!" },
+        { error: "Thẻ này đang xử lý hoặc đã được nạp thành công trước đó!" },
         { status: 400 }
       );
     }
 
-    // 02. Kiểm tra giới hạn thẻ đang xử lý của user (chống spam flood)
+    // 02. Kiểm tra giới hạn thẻ đang chờ xử lý của user (chống spam flood)
     const pendingCount = await prisma.cardDeposit.count({
       where: {
         userId: session.id,
@@ -67,35 +72,52 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 03. Lấy mức chiết khấu hiện tại cho loại thẻ và mệnh giá này
-    const discountRecord = await prisma.cardDiscount.findFirst({
-      where: {
-        telco: telco.toUpperCase(),
-        amount: declaredAmount,
-        isActive: true,
-      },
-    });
+    // 03. Lấy mức chiết khấu chuẩn từ DB + live getfee trên Doithecao.com
+    const [discountRecord, liveFees] = await Promise.all([
+      prisma.cardDiscount.findFirst({
+        where: {
+          telco: { in: [mappedTelco, telco.trim().toUpperCase()] },
+          amount: declaredAmount,
+        },
+      }),
+      fetchDoithecaoFees(),
+    ]);
 
-    const discountFee = discountRecord ? discountRecord.discount : 15; // Mặc định 15% nếu chưa cấu hình
-    if (discountRecord && discountRecord.discount === 0) {
-      // 0% có thể là nạp 1:1 hoặc đang bảo trì, nếu isActive = false thì bảo trì
-      if (!discountRecord.isActive) {
-        return NextResponse.json(
-          { error: `Loại thẻ ${telco} mệnh giá này đang bảo trì, vui lòng quay lại sau` },
-          { status: 400 }
-        );
-      }
+    if (discountRecord && !discountRecord.isActive) {
+      return NextResponse.json(
+        { error: `Loại thẻ ${mappedTelco} mệnh giá ${declaredAmount.toLocaleString("vi-VN")}đ đang tạm bảo trì` },
+        { status: 400 }
+      );
     }
 
-    const receivedAmount = Math.round(declaredAmount - (declaredAmount * discountFee) / 100);
+    const liveItem = liveFees?.find(
+      (f) => f.telco === mappedTelco && f.value === declaredAmount
+    );
+
+    if (liveFees && !liveItem) {
+      return NextResponse.json(
+        { error: `Cổng Doithecao hiện không hỗ trợ ${mappedTelco} mệnh giá ${declaredAmount.toLocaleString("vi-VN")}đ hoặc đang bảo trì` },
+        { status: 400 }
+      );
+    }
+
+    const discountFee = liveItem
+      ? discountRecord
+        ? Math.max(discountRecord.discount, liveItem.fees)
+        : liveItem.fees
+      : discountRecord?.discount ?? 20;
+
+    const receivedAmount = Math.round(
+      declaredAmount - (declaredAmount * discountFee) / 100
+    );
     const requestId = generateCardRequestId();
 
-    // 04. Tạo bản ghi CardDeposit trong cơ sở dữ liệu
+    // 04. Tạo bản ghi CardDeposit trước khi gửi sang Doithecao.com
     const newCard = await prisma.cardDeposit.create({
       data: {
         userId: session.id,
         requestId,
-        telco: telco.toUpperCase(),
+        telco: mappedTelco,
         declaredAmount,
         receivedAmount,
         discountFee,
@@ -103,52 +125,89 @@ export async function POST(req: NextRequest) {
         serial: cleanSerial,
         status: "PENDING",
         gateway: "DOITHECAO",
-        note: "Đang chờ duyệt từ nhà mạng",
+        note: "Đang gửi thẻ sang cổng Doithecao.com...",
       },
     });
 
-    // 05. Gửi sang cổng đối tác thật Doithecao.com
-    const partnerId = process.env.CARD_PARTNER_ID || "40212429656";
-    const partnerKey = process.env.CARD_PARTNER_KEY || "dfb07949c20c293749ce5b0420582195";
-    const gatewayUrl = process.env.CARD_GATEWAY_URL || "https://doithecao.com/chargingws/v2";
-
-    if (partnerId && partnerKey) {
-      // Gửi sang cổng đối tác thật
-      const gatewayResponse = await sendToTheSieuReGateway({
-        telco: telco.toUpperCase(),
-        pin: cleanPin,
-        serial: cleanSerial,
-        amount: declaredAmount,
-        requestId,
-        partnerId,
-        partnerKey,
-        endpoint: gatewayUrl,
-      });
-
-      // Nếu cổng đối tác xử lý tức thì (status: 1, 2, 3)
-      if (gatewayResponse && gatewayResponse.status !== 99) {
-        await handleCardCallbackResult({
-          requestId,
-          status: gatewayResponse.status,
-          realAmount: gatewayResponse.amount || declaredAmount,
-          message: gatewayResponse.message,
-        });
-
-        const refreshed = await prisma.cardDeposit.findUnique({ where: { id: newCard.id } });
-        return NextResponse.json({
-          success: true,
-          deposit: refreshed,
-          message: gatewayResponse.message || "Đã xử lý kết quả thẻ cào",
-        });
-      }
-    }
-
-    return NextResponse.json({
-      success: true,
-      deposit: newCard,
-      message: "Gửi thẻ thành công! Hệ thống đang tự động gạch thẻ qua cổng kết nối.",
+    // 05. Gửi thẻ thật sang Doithecao.com (/chargingws/v2)
+    const { partnerId, partnerKey, endpoint } = getDoithecaoCredentials();
+    const gatewayResponse = await sendToTheSieuReGateway({
+      telco: mappedTelco,
+      pin: cleanPin,
+      serial: cleanSerial,
+      amount: declaredAmount,
+      requestId,
+      partnerId,
+      partnerKey,
+      endpoint,
     });
 
+    const gwStatus = Number(gatewayResponse?.status);
+
+    // Status 99: Đang chờ nhà mạng duyệt (trả kết quả về callback / check)
+    if (gwStatus === 99) {
+      const updatedPending = await prisma.cardDeposit.update({
+        where: { id: newCard.id },
+        data: {
+          note: "Đã tiếp nhận lên Doithecao.com — Đang chờ nhà mạng duyệt (5-30 giây)",
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        status: "PENDING",
+        deposit: updatedPending,
+        message: "Thẻ đã gửi lên Doithecao.com thành công! Hệ thống sẽ tự động cộng tiền sau 5-30 giây.",
+      });
+    }
+
+    // Status 1 / 2 (Hoàn tất tức thì hiếm gặp)
+    if (gwStatus === 1 || gwStatus === 2 || gwStatus === 200 || gwStatus === 201) {
+      const realValue = Number(
+        gatewayResponse?.value ||
+          gatewayResponse?.card_value ||
+          gatewayResponse?.declared_value ||
+          declaredAmount
+      );
+      const gatewayPayout =
+        gatewayResponse?.amount !== undefined ? Number(gatewayResponse.amount) : undefined;
+
+      await handleCardCallbackResult({
+        requestId,
+        status: gwStatus,
+        realAmount: realValue,
+        gatewayPayout,
+        message: gatewayResponse?.message,
+      });
+
+      const refreshed = await prisma.cardDeposit.findUnique({ where: { id: newCard.id } });
+      return NextResponse.json({
+        success: true,
+        status: refreshed?.status || "SUCCESS",
+        deposit: refreshed,
+        message: gatewayResponse?.message || "Nạp thẻ thành công",
+      });
+    }
+
+    // Status 3 / 4 / 100 hoặc lỗi khác -> Đánh dấu FAILED và trả lỗi rõ ràng cho giao diện
+    const errStatus = Number.isFinite(gwStatus) && gwStatus > 0 ? gwStatus : 100;
+    const errMsg = gatewayResponse?.message || "Gửi thẻ lên Doithecao.com thất bại";
+
+    await handleCardCallbackResult({
+      requestId,
+      status: errStatus,
+      message: errMsg,
+    });
+
+    const failedCard = await prisma.cardDeposit.findUnique({ where: { id: newCard.id } });
+    return NextResponse.json(
+      {
+        success: false,
+        error: errMsg,
+        deposit: failedCard,
+      },
+      { status: 400 }
+    );
   } catch (error: any) {
     console.error("Lỗi nạp thẻ cào:", error);
     return NextResponse.json(

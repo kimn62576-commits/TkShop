@@ -22,6 +22,12 @@ export default function AdminCardsPage() {
   // Gateway state
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [syncingFees, setSyncingFees] = useState(false);
+  const [gatewayConfig, setGatewayConfig] = useState<{
+    partnerId: string;
+    endpoint: string;
+    isConfigured: boolean;
+  } | null>(null);
 
   useEffect(() => {
     fetchCards();
@@ -36,6 +42,7 @@ export default function AdminCardsPage() {
         setCards(data.cards || []);
         setDiscounts(data.discounts || []);
         setStats(data.stats || []);
+        if (data.gatewayConfig) setGatewayConfig(data.gatewayConfig);
       }
     } catch (e) {
       console.error(e);
@@ -44,7 +51,26 @@ export default function AdminCardsPage() {
     }
   };
 
-  const handleAction = async (cardId: string, action: "APPROVE" | "REJECT" | "WRONG_AMOUNT") => {
+  const handleSyncDoithecaoFees = async () => {
+    setSyncingFees(true);
+    try {
+      const res = await fetch("/api/admin/cards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "SYNC_FEES" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      alert(data.message || "Đã đồng bộ phí Doithecao thành công!");
+      fetchCards();
+    } catch (err: any) {
+      alert("Lỗi đồng bộ: " + err.message);
+    } finally {
+      setSyncingFees(false);
+    }
+  };
+
+  const handleAction = async (cardId: string, action: "APPROVE" | "REJECT" | "WRONG_AMOUNT" | "CHECK_GATEWAY") => {
     setProcessingId(cardId);
     try {
       const res = await fetch("/api/admin/cards", {
@@ -55,6 +81,9 @@ export default function AdminCardsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
+      if (action === "CHECK_GATEWAY" && data.message) {
+        alert(data.message);
+      }
       fetchCards();
     } catch (err: any) {
       alert("Lỗi: " + err.message);
@@ -235,10 +264,12 @@ export default function AdminCardsPage() {
                 <option value="VIETTEL">Viettel</option>
                 <option value="VINAPHONE">VinaPhone</option>
                 <option value="MOBIFONE">MobiFone</option>
-                <option value="VIETNAMOBILE">Vietnamobile</option>
-                <option value="ZING">Zing</option>
-                <option value="GATE">Gate</option>
                 <option value="GARENA">Garena</option>
+                <option value="ZING">Zing</option>
+                <option value="VCOIN">Vcoin</option>
+                <option value="APPOTA">Appota</option>
+                <option value="VNMOBI">Vietnamobile (VNMOBI)</option>
+                <option value="SCOIN">Scoin</option>
               </select>
             </div>
           </div>
@@ -326,6 +357,13 @@ export default function AdminCardsPage() {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               disabled={processingId === item.id}
+                              onClick={() => handleAction(item.id, "CHECK_GATEWAY")}
+                              className="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] transition-colors"
+                            >
+                              Check API
+                            </button>
+                            <button
+                              disabled={processingId === item.id}
                               onClick={() => handleAction(item.id, "APPROVE")}
                               className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition-colors"
                             >
@@ -367,24 +405,34 @@ export default function AdminCardsPage() {
           <div className="p-5 bg-[#0F172A] border border-[#263554] rounded-lg space-y-4">
             <h3 className="font-bold text-sm text-[#F1F3F6] flex items-center gap-2">
               <Zap className="w-4 h-4 text-[#38BDF8]" />
-              <span>Cấu Hình Đối Tác (TheSieuRe / TrumThe / Doithecao v2)</span>
+              <span>Cấu Hình Đối Tác Gạch Thẻ (Doithecao.com v2)</span>
             </h3>
 
             <p className="text-xs text-[#929BAA]">
-              Tích hợp hệ thống gạch thẻ tự động giống mã nguồn bạn tải về. Cấu hình PARTNER_ID và PARTNER_KEY tại file <code className="text-[#38BDF8]">.env</code>:
+              Hệ thống đã kết nối trực tiếp tới cổng <strong>Doithecao.com Charging v2</strong> (hỗ trợ ghi đè qua biến môi trường trên Vercel):
             </p>
 
             <div className="space-y-3 text-xs font-mono">
-              <div className="p-3 bg-[#162036] rounded border border-[#263554] text-[#F1F3F6]">
-                <div className="text-[#626D7D]"># Cấu hình gạch thẻ cào tự động (.env)</div>
-                <div className="text-emerald-400">CARD_PARTNER_ID="your_partner_id"</div>
-                <div className="text-emerald-400">CARD_PARTNER_KEY="your_partner_key"</div>
-                <div className="text-amber-400">CARD_GATEWAY_URL="https://thesieure.com/chargingws/v2"</div>
+              <div className="p-3 bg-[#162036] rounded border border-[#263554] text-[#F1F3F6] space-y-1">
+                <div className="text-[#626D7D]"># Thông số kết nối đang hoạt động</div>
+                <div className="text-emerald-400">
+                  CARD_PARTNER_ID=&quot;{gatewayConfig?.partnerId || "40212429656"}&quot;
+                </div>
+                <div className="text-emerald-400">CARD_PARTNER_KEY=&quot;********&quot; (Đã cấu hình)</div>
+                <div className="text-amber-400">
+                  CARD_GATEWAY_URL=&quot;{gatewayConfig?.endpoint || "https://doithecao.com/chargingws/v2"}&quot;
+                </div>
               </div>
 
-              <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded text-[#38BDF8] font-sans text-xs">
-                💡 <strong>Ghi chú:</strong> Nếu chưa điền thông tin đối tác, hệ thống sẽ hoạt động ở <strong>Chế Độ Sandbox Mô Phỏng</strong> để bạn và khách hàng có thể thử nghiệm nạp thẻ cào ngay lập tức mà không bị lỗi kết nối!
-              </div>
+              <button
+                type="button"
+                onClick={handleSyncDoithecaoFees}
+                disabled={syncingFees}
+                className="w-full py-2.5 px-4 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-sans font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingFees ? "animate-spin" : ""}`} />
+                <span>{syncingFees ? "Đang đồng bộ từ Doithecao..." : "Đồng bộ Bảng Phí từ Doithecao.com"}</span>
+              </button>
             </div>
           </div>
 
@@ -432,7 +480,23 @@ export default function AdminCardsPage() {
 
       {/* TAB 3: BẢNG CHIẾT KHẤU NHÀ MẠNG */}
       {activeTab === "DISCOUNTS" && (
-        <div className="border border-[#263554] rounded-lg overflow-x-auto bg-[#0F172A]">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-[#929BAA]">
+              Mức chiết khấu đồng bộ theo Doithecao.com (hệ thống lấy giá cao hơn giữa DB và API thực tế để chống lỗ).
+            </p>
+            <button
+              type="button"
+              onClick={handleSyncDoithecaoFees}
+              disabled={syncingFees}
+              className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingFees ? "animate-spin" : ""}`} />
+              <span>{syncingFees ? "Đang đồng bộ..." : "Đồng bộ từ Doithecao.com"}</span>
+            </button>
+          </div>
+
+          <div className="border border-[#263554] rounded-lg overflow-x-auto bg-[#0F172A]">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#162036] text-[#929BAA] font-mono uppercase text-[10px] border-b border-[#263554]">
               <tr>
@@ -487,6 +551,7 @@ export default function AdminCardsPage() {
               })}
             </tbody>
           </table>
+        </div>
         </div>
       )}
 
