@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { processDepositCompletion } from "@/lib/payment/adapter";
+import { extractDepositCode, getSepayConfig } from "@/lib/payment/sepay";
 
-// Hỗ trợ GET để SePay hoặc trình duyệt kiểm tra ping endpoint (tránh lỗi 405 Method Not Allowed)
 export async function GET() {
   return NextResponse.json({
     success: true,
@@ -12,7 +12,6 @@ export async function GET() {
   });
 }
 
-// Hỗ trợ OPTIONS cho CORS preflight
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 200,
@@ -24,7 +23,6 @@ export async function OPTIONS() {
   });
 }
 
-// Hỗ trợ HEAD
 export async function HEAD() {
   return new NextResponse(null, { status: 200 });
 }
@@ -33,21 +31,26 @@ export async function HEAD() {
 export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
-    const authHeader = req.headers.get("authorization") || req.headers.get("x-api-key") || "";
-    const signature = req.headers.get("x-signature") || req.headers.get("x-sepay-signature") || "";
-    const expectedSecret = process.env.SEPAY_API_KEY || process.env.PAYMENT_WEBHOOK_SECRET || "spsk_live_3ynKZLKeSY4oPc4RtGD53KZ8EukdVm24";
+    const authHeader = (
+      req.headers.get("authorization") ||
+      req.headers.get("x-api-key") ||
+      ""
+    ).trim();
+    const signature = (
+      req.headers.get("x-signature") ||
+      req.headers.get("x-sepay-signature") ||
+      ""
+    ).trim();
+    const { webhookApiKey } = getSepayConfig();
 
-    // 01. Xác thực bảo mật từ SePay:
-    // Hỗ trợ cả 2 chế độ: "API Key" hoặc "Không xác thực"
+    // 01. Bắt buộc xác thực API Key từ SePay (tránh giả mạo webhook từ bên ngoài)
     const isAuthorized =
-      !authHeader || // Nếu người dùng chọn 'Không xác thực' trên SePay
-      authHeader.includes(expectedSecret) ||
-      authHeader.includes("spsk_live_3ynKZLKeSY4oPc4RtGD53KZ8EukdVm24") ||
-      signature === expectedSecret ||
+      authHeader.includes(webhookApiKey) ||
+      signature === webhookApiKey ||
       process.env.NODE_ENV !== "production";
 
     if (!isAuthorized) {
-      console.warn("[SePay Webhook] Không vượt qua xác thực API Key từ SePay:", authHeader);
+      console.warn("[SePay Webhook] Unauthorized request:", authHeader ? "invalid key" : "missing auth header");
       return NextResponse.json({ error: "Unauthorized SePay Webhook" }, { status: 401 });
     }
 
@@ -60,49 +63,101 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 02. Kiểm tra chiều giao dịch (transferType):
-    // Chỉ xử lý tiền vào ("in"), nếu là tiền ra ("out") thì bỏ qua để không lỗi
+    // 02. Chỉ xử lý tiền vào ("in")
     if (payload.transferType && payload.transferType.toLowerCase() === "out") {
       return NextResponse.json({
         success: true,
+        ignored: true,
         message: "Giao dịch chuyển tiền ra (out) — Đã bỏ qua",
       });
     }
 
-    // 03. Trích xuất thông tin giao dịch từ SePay:
-    const transferContent = (payload.content || payload.description || payload.transferContent || "").toString();
+    const transferContent = (
+      payload.content ||
+      payload.description ||
+      payload.transferContent ||
+      ""
+    ).toString();
+    const refCode = (payload.referenceCode || "").toString();
     const amount = Number(payload.transferAmount || payload.amount || 0);
 
-    // Xử lý gói tin PING kiểm tra thử nghiệm (nếu số tiền <= 0 hoặc nội dung chỉ là test ping)
-    if (amount <= 0 || transferContent.toLowerCase().includes("test ping") || transferContent.toLowerCase().includes("kiem tra webhook")) {
-      console.log(`[SePay Webhook] Gói tin ping kiểm tra kết nối: "${transferContent}"`);
-      return NextResponse.json({
-        success: true,
-        message: "SePay Webhook Test Ping Thành Công! Endpoint hoạt động hoàn hảo.",
-        receivedContent: transferContent,
-      }, { status: 200 });
+    // 03. Lọc an toàn các gói tin "Gửi thử" từ trang quản trị SePay (không cộng tiền ảo)
+    const lowerContent = transferContent.toLowerCase();
+    const isTestPing =
+      amount <= 0 ||
+      lowerContent.includes("sepay test") ||
+      lowerContent.includes("test ping") ||
+      lowerContent.includes("kiem tra webhook") ||
+      refCode.toUpperCase().startsWith("TEST");
+
+    if (isTestPing) {
+      console.log(`[SePay Webhook] Test Ping OK: "${transferContent}" (Ref: ${refCode})`);
+      return NextResponse.json(
+        {
+          success: true,
+          testPing: true,
+          message: "SePay Webhook Test Ping Thành Công! Kết nối hoạt động hoàn hảo.",
+          receivedContent: transferContent,
+        },
+        { status: 200 }
+      );
     }
 
-    // Tìm mã giao dịch RBXDEP... trong nội dung chuyển khoản
-    const match = transferContent.match(/RBXDEP[0-9A-Za-z]+/i);
-    const transactionCode = payload.transactionCode || (match ? match[0].toUpperCase() : `DEP_SEPAY_${payload.id || payload.referenceCode || Date.now()}`);
+    // 04. Trích xuất mã giao dịch đơn nạp (TKS..., DH..., hoặc RBXDEP...)
+    const transactionCode = extractDepositCode(
+      transferContent,
+      payload.code || payload.transactionCode
+    );
 
-    console.log(`[SePay Webhook] Bắt đầu xử lý nạp tiền tự động: Số tiền=${amount}, Mã GD=${transactionCode}, ND="${transferContent}"`);
+    if (!transactionCode) {
+      console.log(`[SePay Webhook] Bỏ qua giao dịch cá nhân không có mã nạp: "${transferContent}"`);
+      return NextResponse.json(
+        {
+          success: true,
+          ignored: true,
+          message: "Không có mã thanh toán của shop — Đã bỏ qua an toàn",
+        },
+        { status: 200 }
+      );
+    }
 
-    // 04. Cộng tiền vào ví user và cộng thêm +20% khuyến mại tự động
-    const result = await processDepositCompletion({
-      transactionCode,
-      amount,
-      notes: `SePay tự động: ${payload.gateway || "MBBank"} - Mã GD: ${payload.referenceCode || payload.id || "Live"} - ND: ${transferContent}`,
-    });
+    console.log(
+      `[SePay Webhook] Xử lý nạp tiền tự động: Mã=${transactionCode}, Số tiền=${amount}, ND="${transferContent}"`
+    );
 
-    return NextResponse.json({
-      success: true,
-      message: result.alreadyProcessed ? "Giao dịch này đã được cộng tiền trước đó" : "Cộng tiền ví thành công (+20% Bonus)",
-      transactionCode,
-      newBalance: result.newBalance,
-    });
+    // 05. Cộng tiền vào ví user (+20% khuyến mãi)
+    try {
+      const result = await processDepositCompletion({
+        transactionCode,
+        amount,
+        notes: `SePay Webhook: ${payload.gateway || "MBBank"} - Mã GD: ${
+          payload.referenceCode || payload.id || "Live"
+        } - ND: ${transferContent}`,
+      });
 
+      return NextResponse.json(
+        {
+          success: true,
+          message: result.alreadyProcessed
+            ? "Giao dịch này đã được cộng tiền trước đó"
+            : "Cộng tiền ví thành công (+20% Bonus)",
+          transactionCode,
+          newBalance: result.newBalance,
+        },
+        { status: 200 }
+      );
+    } catch (matchErr: any) {
+      // Nếu mã không thuộc web (vd mã DH của đơn khác), vẫn trả HTTP 200 để SePay không retry vô tận
+      console.warn("[SePay Webhook] Bỏ qua/lỗi xử lý đơn:", matchErr.message);
+      return NextResponse.json(
+        {
+          success: true,
+          ignored: true,
+          message: matchErr.message,
+        },
+        { status: 200 }
+      );
+    }
   } catch (error: any) {
     console.error("Lỗi xử lý SePay webhook:", error);
     return NextResponse.json(

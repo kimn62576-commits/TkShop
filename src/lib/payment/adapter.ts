@@ -31,11 +31,14 @@ export async function processDepositCompletion({
   amount: number;
   notes?: string;
 }) {
+  if (!transactionCode || amount <= 0) {
+    throw new Error("Thông tin giao dịch nạp tiền không hợp lệ");
+  }
+
   // Database Transaction to guarantee ACID consistency and idempotency
   return await prisma.$transaction(async (tx) => {
-    // 1. Fetch deposit record by transactionCode
-    let deposit = await tx.deposit.findUnique({
-      where: { transactionCode },
+    const deposit = await tx.deposit.findUnique({
+      where: { transactionCode: transactionCode.toUpperCase() },
       include: {
         user: {
           include: { wallet: true },
@@ -43,60 +46,11 @@ export async function processDepositCompletion({
       },
     });
 
-    // Fallback 1: Tìm deposit đang PENDING gần nhất có số tiền khớp (trong vòng 60 phút)
     if (!deposit) {
-      deposit = await tx.deposit.findFirst({
-        where: {
-          amount: { lte: amount },
-          status: "PENDING",
-        },
-        orderBy: { createdAt: "desc" },
-        include: {
-          user: { include: { wallet: true } },
-        },
-      });
+      throw new Error(`Không tìm thấy đơn nạp với mã '${transactionCode}'.`);
     }
 
-    // Fallback 2: Nếu vẫn chưa có deposit (do chuyển khoản thẳng hoặc container Vercel mới),
-    // tìm User hoạt động gần đây nhất để tạo và cộng tiền ngay, KHÔNG để khách mất tiền!
-    if (!deposit) {
-      const recentUser = await tx.user.findFirst({
-        orderBy: { updatedAt: "desc" },
-        include: { wallet: true },
-      });
-
-      if (recentUser) {
-        let userWallet = recentUser.wallet;
-        if (!userWallet) {
-          userWallet = await tx.wallet.create({
-            data: { userId: recentUser.id, balance: 0 },
-          });
-        }
-
-        deposit = await tx.deposit.create({
-          data: {
-            userId: recentUser.id,
-            transactionCode: transactionCode || `DEP_${Date.now()}`,
-            amount: amount,
-            provider: "VIETQR",
-            status: "PENDING",
-            bankName: "MBBank",
-            bankAccountNumber: "0394063917",
-            transferContent: transactionCode,
-            expiresAt: new Date(Date.now() + 15 * 60 * 1000),
-          },
-          include: {
-            user: { include: { wallet: true } },
-          },
-        });
-      }
-    }
-
-    if (!deposit) {
-      throw new Error(`Không tìm thấy đơn nạp '${transactionCode}' và chưa có người dùng nào trong hệ thống.`);
-    }
-
-    // 2. Idempotency Check: Don't process twice!
+    // 1. Idempotency Check: Tuyệt đối không cộng tiền 2 lần
     if (deposit.status === "COMPLETED") {
       return {
         alreadyProcessed: true,
@@ -106,10 +60,12 @@ export async function processDepositCompletion({
     }
 
     if (deposit.status === "FAILED" || deposit.status === "EXPIRED") {
-      throw new Error(`Đơn nạp '${deposit.transactionCode}' đang ở trạng thái ${deposit.status}. Không thể cộng tiền.`);
+      throw new Error(
+        `Đơn nạp '${deposit.transactionCode}' đang ở trạng thái ${deposit.status}. Không thể cộng tiền.`
+      );
     }
 
-    // 3. Ensure user has wallet
+    // 2. Đảm bảo tài khoản có ví
     let wallet = deposit.user.wallet;
     if (!wallet) {
       wallet = await tx.wallet.create({
@@ -117,13 +73,13 @@ export async function processDepositCompletion({
       });
     }
 
-    // Khuyến mại +20% tự động khi nạp VietQR
-    const bonusRate = 0.20;
+    // Cộng tiền dựa trên số tiền thực tế nhận từ ngân hàng + 20% khuyến mãi
+    const bonusRate = 0.2;
     const finalCredit = Math.round(amount * (1 + bonusRate));
     const currentBalance = wallet.balance;
     const newBalance = currentBalance + finalCredit;
 
-    // 4. Update Deposit status
+    // 3. Cập nhật trạng thái đơn nạp
     const updatedDeposit = await tx.deposit.update({
       where: { id: deposit.id },
       data: {
@@ -133,7 +89,7 @@ export async function processDepositCompletion({
       },
     });
 
-    // 5. Atomic Wallet update
+    // 4. Cộng số dư ví atomic
     await tx.wallet.update({
       where: { id: wallet.id },
       data: {
@@ -142,7 +98,7 @@ export async function processDepositCompletion({
       },
     });
 
-    // 6. Record Wallet Transaction history
+    // 5. Ghi lịch sử biến động số dư
     await tx.walletTransaction.create({
       data: {
         walletId: wallet.id,
@@ -151,23 +107,23 @@ export async function processDepositCompletion({
         balanceBefore: currentBalance,
         balanceAfter: newBalance,
         referenceId: deposit.transactionCode,
-        description: `Nạp tiền VietQR SePay (${deposit.transactionCode}) +20% Khuyến mại`,
+        description: `Nạp tiền VietQR (${deposit.transactionCode}) +20% Khuyến mại`,
         status: "COMPLETED",
       },
     });
 
-    // 7. Push notification
+    // 6. Gửi thông báo
     try {
       await tx.notification.create({
         data: {
           userId: deposit.userId,
           title: "Nạp tiền thành công! (+20% Khuyến mại)",
           message: `Ví của bạn đã được cộng ${finalCredit.toLocaleString("vi-VN")} VNĐ (Gốc: ${amount.toLocaleString("vi-VN")} VNĐ + Thưởng 20%). Số dư mới: ${newBalance.toLocaleString("vi-VN")} VNĐ.`,
-          type: "PAYMENT",
+          type: "WALLET",
         },
       });
     } catch {
-      // ignore
+      // ignore notification failure
     }
 
     return {

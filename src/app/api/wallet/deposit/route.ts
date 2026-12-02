@@ -3,9 +3,19 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
 import { generateVietQRUrl, getBankBin } from "@/lib/payment/vietqr";
+import {
+  generateDepositCode,
+  getSepayConfig,
+  syncDepositWithSepay,
+} from "@/lib/payment/sepay";
+
+export const dynamic = "force-dynamic";
 
 const depositSchema = z.object({
-  amount: z.number().min(20000, "Số tiền nạp tối thiểu là 20.000đ").max(20000000, "Số tiền nạp tối đa là 20.000.000đ"),
+  amount: z
+    .number()
+    .min(20000, "Số tiền nạp tối thiểu là 20.000đ")
+    .max(20000000, "Số tiền nạp tối đa là 20.000.000đ"),
   notes: z.string().optional(),
 });
 
@@ -13,7 +23,10 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
     if (!session) {
-      return NextResponse.json({ error: "Vui lòng đăng nhập để nạp tiền vào ví" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Vui lòng đăng nhập để nạp tiền vào ví" },
+        { status: 401 }
+      );
     }
 
     const body = await req.json();
@@ -25,22 +38,32 @@ export async function POST(req: NextRequest) {
 
     const { amount } = validated.data;
 
-    // Fetch active bank provider or default settings
-    const provider = await prisma.paymentProvider.findFirst({
-      where: { code: "VIETQR", isActive: true },
-    });
+    const [provider, sepayCfg] = await Promise.all([
+      prisma.paymentProvider.findFirst({
+        where: { code: "VIETQR", isActive: true },
+      }),
+      Promise.resolve(getSepayConfig()),
+    ]);
 
-    const bankName = process.env.BANK_NAME || provider?.bankName || "MBBank";
-    const bankBin = process.env.BANK_BIN || getBankBin(bankName);
-    const bankAccount = process.env.BANK_ACCOUNT || provider?.bankAccount || "0394063917";
-    const bankAccountName = process.env.BANK_ACCOUNT_NAME || provider?.bankAccountName || "NGUYEN TRONG KHANG";
+    // Tránh dính số tài khoản mẫu "999988886666" từ database seed
+    const dbAccount =
+      provider?.bankAccount && provider.bankAccount !== "999988886666"
+        ? provider.bankAccount
+        : "";
+    const dbAccountName =
+      provider?.bankAccountName && provider.bankAccountName !== "ROBLOX ASSET MARKETPLACE"
+        ? provider.bankAccountName
+        : "";
 
-    // Generate unique concise transaction code
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const transactionCode = `RBXDEP${Date.now().toString().slice(-6)}${randomSuffix}`;
+    const bankName = dbAccount ? provider?.bankName || sepayCfg.bankName : sepayCfg.bankName;
+    const bankBin = sepayCfg.bankBin || getBankBin(bankName);
+    const bankAccount = dbAccount || sepayCfg.bankAccount;
+    const bankAccountName = dbAccountName || sepayCfg.bankAccountName;
+
+    // Mã giao dịch chuẩn SePay (tiền tố TKS + 8 chữ số)
+    const transactionCode = generateDepositCode();
     const transferContent = transactionCode;
 
-    // Generate VietQR URL
     const qrUrl = generateVietQRUrl({
       bankBin,
       accountNumber: bankAccount,
@@ -49,7 +72,6 @@ export async function POST(req: NextRequest) {
       transferContent,
     });
 
-    // Expiration: 15 minutes
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
     const deposit = await prisma.deposit.create({
@@ -88,7 +110,6 @@ export async function POST(req: NextRequest) {
   }
 }
 
-
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -98,11 +119,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Thiếu mã giao dịch" }, { status: 400 });
     }
 
-    // Tra cứu trực tiếp theo transactionCode bí mật duy nhất của đơn nạp
+    const cleanCode = code.trim().toUpperCase();
+
     let deposit = await prisma.deposit.findFirst({
-      where: { 
-        transactionCode: code,
-      },
+      where: { transactionCode: cleanCode },
       select: {
         id: true,
         transactionCode: true,
@@ -113,40 +133,45 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    let isCompleted = deposit?.status === "COMPLETED";
+    if (!deposit) {
+      return NextResponse.json(
+        { error: "Không tìm thấy mã giao dịch", isCompleted: false },
+        { status: 404 }
+      );
+    }
 
-    // Fallback: nếu đơn này chưa completed, kiểm tra thêm xem user có đơn nào COMPLETED trong 10 phút qua không
-    if (!isCompleted) {
-      const session = await getSessionFromRequest(req);
-      if (session) {
-        const recentCompleted = await prisma.deposit.findFirst({
-          where: {
-            userId: session.id,
-            status: "COMPLETED",
-            completedAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
-          },
-          select: {
-            id: true,
-            transactionCode: true,
-            amount: true,
-            status: true,
-            completedAt: true,
-            userId: true,
-          },
-        });
-        if (recentCompleted) {
-          deposit = recentCompleted;
-          isCompleted = true;
+    // Nếu đơn vẫn PENDING -> chủ động đối soát trực tiếp với SePay API (cơ chế dự phòng song song cùng Webhook)
+    if (deposit.status === "PENDING") {
+      try {
+        const syncRes = await syncDepositWithSepay(deposit);
+        if (syncRes.matched) {
+          const updated = await prisma.deposit.findUnique({
+            where: { id: deposit.id },
+            select: {
+              id: true,
+              transactionCode: true,
+              amount: true,
+              status: true,
+              completedAt: true,
+              userId: true,
+            },
+          });
+          if (updated) deposit = updated;
         }
+      } catch (syncErr) {
+        console.warn("[Deposit Poll] Sync fallback skipped:", syncErr);
       }
     }
 
     return NextResponse.json({
       success: true,
-      deposit: deposit || { status: isCompleted ? "COMPLETED" : "PENDING" },
-      isCompleted,
+      deposit,
+      isCompleted: deposit.status === "COMPLETED",
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Lỗi kiểm tra trạng thái" }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || "Lỗi kiểm tra trạng thái" },
+      { status: 500 }
+    );
   }
 }

@@ -339,12 +339,13 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                     {/* Trạng thái lắng nghe giao dịch tự động */}
                     <div className="pt-1 flex items-center justify-between">
                       <button
+                        type="button"
                         onClick={() => setStep("INPUT")}
-                        className="text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
+                        className="text-xs text-slate-600 hover:text-slate-900 font-semibold transition-colors cursor-pointer"
                       >
                         ← Đổi số tiền khác
                       </button>
-                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">
+                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
                         <span className="relative flex h-2 w-2">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
