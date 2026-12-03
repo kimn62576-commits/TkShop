@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { 
   Search, Wallet, Plus, User, Library, ShoppingBag, 
   Settings, Shield, LogOut, ChevronDown, Menu, X, Command,
-  Zap, ShieldCheck, PhoneCall, Home, HelpCircle, Award, CreditCard, Layers, Sparkles, Bell, Newspaper
+  Zap, ShieldCheck, PhoneCall, Home, HelpCircle, Award, CreditCard, Layers, Sparkles, Bell, Newspaper, Store
 } from "lucide-react";
 import { SessionUser } from "@/types";
 import { formatVND } from "@/lib/utils";
@@ -440,6 +440,17 @@ export default function Navbar() {
                           <span>Lịch Sử Giao Dịch Ví</span>
                         </Link>
 
+                        {(user.role === "SELLER" || user.role === "ADMIN" || user.role === "SUPER_ADMIN") && (
+                          <Link
+                            href="/dashboard/seller"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-cyan-600 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-500/10 font-bold transition-colors"
+                          >
+                            <Store className="w-4 h-4" />
+                            <span>Kênh Người Bán (Seller)</span>
+                          </Link>
+                        )}
+
                         {(user.role === "ADMIN" || user.role === "SUPER_ADMIN") && (
                           <Link
                             href="/admin"
@@ -570,6 +581,16 @@ export default function Navbar() {
               <Award className="w-4 h-4 text-amber-500" />
               <span>Uy Tín Của Shop</span>
             </Link>
+            {(user?.role === "SELLER" || user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") && (
+              <Link
+                href="/dashboard/seller"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2.5 py-2 px-3 rounded-xl text-cyan-600 dark:text-cyan-400 font-bold hover:bg-slate-100 dark:hover:bg-[#162036] transition-colors"
+              >
+                <Store className="w-4 h-4" />
+                <span>Kênh Đăng Bán (Seller)</span>
+              </Link>
+            )}
           </div>
         )}
       </header>

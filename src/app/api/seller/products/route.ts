@@ -1,0 +1,451 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { getSessionFromRequest } from "@/lib/auth";
+import { slugify } from "@/lib/utils";
+import { SessionUser } from "@/types";
+
+export const dynamic = "force-dynamic";
+
+const ALLOWED_FORMATS = [".rbxm", ".rbxmx", ".rbxl", ".lua", ".luau", ".zip"];
+
+const sellerProductSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, "Tên sản phẩm tối thiểu 3 ký tự")
+    .max(140, "Tên sản phẩm tối đa 140 ký tự"),
+  subtitle: z.string().trim().max(200).optional().nullable(),
+  categoryId: z.string().min(1, "Vui lòng chọn danh mục"),
+  price: z.number().min(0, "Giá bán không hợp lệ").max(500000000),
+  originalPrice: z.number().min(0).max(500000000).optional().nullable(),
+  isFree: z.boolean().optional(),
+  fileFormat: z.string().optional(),
+  robloxVersion: z.string().trim().max(50).optional(),
+  thumbnailUrl: z
+    .string()
+    .trim()
+    .min(5, "Vui lòng cung cấp ảnh sản phẩm (tải từ máy hoặc nhập URL ảnh)")
+    .max(1500000, "Ảnh quá lớn, vui lòng chọn ảnh nhẹ hơn hoặc dùng link URL"),
+  description: z
+    .string()
+    .trim()
+    .min(5, "Vui lòng nhập mô tả ngắn gọn cho sản phẩm")
+    .max(20000),
+  downloadUrl: z.string().trim().max(1500000).optional().nullable(),
+  fileName: z.string().trim().max(120).optional().nullable(),
+});
+
+async function requireSellerAccess(
+  req: NextRequest
+): Promise<{ ok: true; session: SessionUser } | { ok: false; response: NextResponse }> {
+  const session = await getSessionFromRequest(req);
+  if (!session) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "Vui lòng đăng nhập" }, { status: 401 }),
+    };
+  }
+  if (
+    session.role !== "SELLER" &&
+    session.role !== "ADMIN" &&
+    session.role !== "SUPER_ADMIN"
+  ) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Tài khoản này chưa được Admin cấp quyền Seller." },
+        { status: 403 }
+      ),
+    };
+  }
+  return { ok: true, session };
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const auth = await requireSellerAccess(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const { searchParams } = new URL(req.url);
+    const status = (searchParams.get("status") || "ALL").toUpperCase();
+
+    const where: any = { sellerId: session.id };
+    if (status !== "ALL") {
+      where.status = status;
+    }
+
+    const [products, allSellerProducts, soldItems] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        include: {
+          category: { select: { id: true, name: true, slug: true } },
+          images: { orderBy: { sortOrder: "asc" }, take: 1 },
+          files: { orderBy: { createdAt: "desc" }, take: 1 },
+        },
+      }),
+      prisma.product.findMany({
+        where: { sellerId: session.id },
+        select: { status: true, salesCount: true },
+      }),
+      prisma.orderItem.findMany({
+        where: {
+          product: { sellerId: session.id },
+          order: { status: "COMPLETED" },
+        },
+        select: { price: true },
+      }),
+    ]);
+
+    const totalRevenue = soldItems.reduce((sum, item) => sum + (item.price || 0), 0);
+
+    return NextResponse.json({
+      seller: {
+        id: session.id,
+        email: session.email,
+        displayName: session.displayName,
+        role: session.role,
+        walletBalance: session.walletBalance,
+      },
+      stats: {
+        total: allSellerProducts.length,
+        pendingReview: allSellerProducts.filter((p) => p.status === "PENDING_REVIEW").length,
+        published: allSellerProducts.filter((p) => p.status === "PUBLISHED").length,
+        rejected: allSellerProducts.filter((p) => p.status === "REJECTED").length,
+        archived: allSellerProducts.filter((p) => p.status === "ARCHIVED").length,
+        totalSales: allSellerProducts.reduce((sum, p) => sum + (p.salesCount || 0), 0),
+        totalRevenue,
+      },
+      products,
+    });
+  } catch (error) {
+    console.error("Seller products GET error:", error);
+    return NextResponse.json(
+      { error: "Không thể tải danh sách sản phẩm Seller" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = await requireSellerAccess(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const body = await req.json();
+    const parsed = sellerProductSchema.safeParse({
+      ...body,
+      price: Number(body?.price ?? 0),
+      originalPrice:
+        body?.originalPrice !== undefined && body?.originalPrice !== null && body?.originalPrice !== ""
+          ? Number(body.originalPrice)
+          : null,
+    });
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues?.[0]?.message || "Thông tin sản phẩm không hợp lệ" },
+        { status: 400 }
+      );
+    }
+
+    const data = parsed.data;
+    const isFree = Boolean(data.isFree) || data.price === 0;
+    const finalPrice = isFree ? 0 : Math.round(data.price);
+    const finalOriginal =
+      !isFree && data.originalPrice && data.originalPrice > finalPrice
+        ? Math.round(data.originalPrice)
+        : null;
+    const discountPercent =
+      finalOriginal && finalPrice > 0
+        ? Math.round(((finalOriginal - finalPrice) / finalOriginal) * 100)
+        : 0;
+
+    const format = ALLOWED_FORMATS.includes(data.fileFormat || "")
+      ? (data.fileFormat as string)
+      : ".rbxm";
+
+    const categoryExists = await prisma.productCategory.findUnique({
+      where: { id: data.categoryId },
+      select: { id: true },
+    });
+    if (!categoryExists) {
+      return NextResponse.json({ error: "Danh mục không hợp lệ" }, { status: 400 });
+    }
+
+    let slug = slugify(data.title) || `asset-${Date.now()}`;
+    const existingSlug = await prisma.product.findUnique({ where: { slug } });
+    if (existingSlug) {
+      slug = `${slug}-${Date.now().toString().slice(-5)}`;
+    }
+
+    const cleanFileName =
+      data.fileName?.trim() ||
+      `${slug.replace(/[^a-z0-9-_]/gi, "_")}${format}`;
+
+    const created = await prisma.$transaction(async (tx) => {
+      const product = await tx.product.create({
+        data: {
+          title: data.title,
+          slug,
+          subtitle: data.subtitle || null,
+          description: data.description,
+          features: JSON.stringify([
+            "Đã kiểm tra cấu trúc bởi Seller",
+            `Định dạng ${format}`,
+            "Chờ Admin phê duyệt trước khi hiển thị công khai",
+          ]),
+          price: finalPrice,
+          originalPrice: finalOriginal,
+          discountPercent,
+          isFree,
+          status: "PENDING_REVIEW",
+          categoryId: data.categoryId,
+          robloxVersion: data.robloxVersion || "Studio v0.640+",
+          fileFormat: format,
+          creatorName: session.displayName || session.email.split("@")[0],
+          creatorAvatar: session.avatarUrl || null,
+          sellerId: session.id,
+        },
+      });
+
+      await tx.productImage.create({
+        data: {
+          productId: product.id,
+          imageUrl: data.thumbnailUrl,
+          isThumbnail: true,
+          sortOrder: 0,
+        },
+      });
+
+      await tx.productFile.create({
+        data: {
+          productId: product.id,
+          fileName: cleanFileName,
+          fileSize: data.downloadUrl ? "Asset File" : "Package",
+          fileFormat: format,
+          storagePath: `/storage/protected/seller/${session.id}/${slug}/${cleanFileName}`,
+          externalUrl: data.downloadUrl || null,
+          version: "1.0.0",
+          isLatest: true,
+        },
+      });
+
+      await tx.productVersion.create({
+        data: {
+          productId: product.id,
+          versionNumber: "v1.0.0",
+          changelog: "Seller gửi duyệt lần đầu",
+        },
+      });
+
+      // Gửi thông báo tới các tài khoản Admin
+      const admins = await tx.user.findMany({
+        where: { role: { in: ["ADMIN", "SUPER_ADMIN"] }, isBanned: false },
+        select: { id: true },
+      });
+      if (admins.length > 0) {
+        await tx.notification.createMany({
+          data: admins.map((adm) => ({
+            userId: adm.id,
+            title: "Có sản phẩm mới chờ kiểm duyệt!",
+            message: `Seller ${session.displayName} vừa đăng "${product.title}" (${isFree ? "Miễn phí" : `${finalPrice.toLocaleString("vi-VN")}đ`}).`,
+            type: "INFO",
+            link: "/admin/products",
+          })),
+        });
+      }
+
+      return product;
+    });
+
+    return NextResponse.json({
+      success: true,
+      product: created,
+      message: "Đã gửi sản phẩm! Vui lòng chờ Admin kiểm duyệt để lên sàn.",
+    });
+  } catch (error: any) {
+    console.error("Seller create product error:", error);
+    return NextResponse.json(
+      { error: error.message || "Lỗi đăng bán sản phẩm" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = await requireSellerAccess(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const body = await req.json();
+    const productId = typeof body?.id === "string" ? body.id : "";
+    if (!productId) {
+      return NextResponse.json({ error: "Thiếu ID sản phẩm" }, { status: 400 });
+    }
+
+    const existing = await prisma.product.findUnique({
+      where: { id: productId },
+      include: { images: true, files: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy sản phẩm" }, { status: 404 });
+    }
+
+    if (
+      existing.sellerId !== session.id &&
+      session.role !== "ADMIN" &&
+      session.role !== "SUPER_ADMIN"
+    ) {
+      return NextResponse.json(
+        { error: "Bạn không có quyền chỉnh sửa sản phẩm của Seller khác." },
+        { status: 403 }
+      );
+    }
+
+    const parsed = sellerProductSchema.safeParse({
+      ...body,
+      price: Number(body?.price ?? existing.price),
+      originalPrice:
+        body?.originalPrice !== undefined && body?.originalPrice !== null && body?.originalPrice !== ""
+          ? Number(body.originalPrice)
+          : null,
+    });
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues?.[0]?.message || "Thông tin cập nhật không hợp lệ" },
+        { status: 400 }
+      );
+    }
+
+    const data = parsed.data;
+    const isFree = Boolean(data.isFree) || data.price === 0;
+    const finalPrice = isFree ? 0 : Math.round(data.price);
+    const finalOriginal =
+      !isFree && data.originalPrice && data.originalPrice > finalPrice
+        ? Math.round(data.originalPrice)
+        : null;
+    const discountPercent =
+      finalOriginal && finalPrice > 0
+        ? Math.round(((finalOriginal - finalPrice) / finalOriginal) * 100)
+        : 0;
+    const format = ALLOWED_FORMATS.includes(data.fileFormat || "")
+      ? (data.fileFormat as string)
+      : existing.fileFormat;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      // Mọi thay đổi từ Seller phải quay lại hàng chờ kiểm duyệt của Admin
+      const p = await tx.product.update({
+        where: { id: productId },
+        data: {
+          title: data.title,
+          subtitle: data.subtitle || null,
+          description: data.description,
+          categoryId: data.categoryId,
+          price: finalPrice,
+          originalPrice: finalOriginal,
+          discountPercent,
+          isFree,
+          fileFormat: format,
+          robloxVersion: data.robloxVersion || existing.robloxVersion,
+          status: "PENDING_REVIEW",
+          reviewNote: null,
+          reviewedAt: null,
+          reviewedBy: null,
+        },
+      });
+
+      const thumb = existing.images.find((img) => img.isThumbnail) || existing.images[0];
+      if (thumb) {
+        await tx.productImage.update({
+          where: { id: thumb.id },
+          data: { imageUrl: data.thumbnailUrl },
+        });
+      } else {
+        await tx.productImage.create({
+          data: {
+            productId: existing.id,
+            imageUrl: data.thumbnailUrl,
+            isThumbnail: true,
+            sortOrder: 0,
+          },
+        });
+      }
+
+      if (data.downloadUrl !== undefined) {
+        const latestFile = existing.files[0];
+        if (latestFile) {
+          await tx.productFile.update({
+            where: { id: latestFile.id },
+            data: {
+              fileFormat: format,
+              ...(data.fileName ? { fileName: data.fileName } : {}),
+              ...(data.downloadUrl ? { externalUrl: data.downloadUrl } : {}),
+            },
+          });
+        }
+      }
+
+      return p;
+    });
+
+    return NextResponse.json({
+      success: true,
+      product: updated,
+      message: "Đã cập nhật và gửi lại Admin kiểm duyệt!",
+    });
+  } catch (error: any) {
+    console.error("Seller update product error:", error);
+    return NextResponse.json(
+      { error: error.message || "Không thể cập nhật sản phẩm" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requireSellerAccess(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const { id } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: "Thiếu ID sản phẩm" }, { status: 400 });
+    }
+
+    const existing = await prisma.product.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy sản phẩm" }, { status: 404 });
+    }
+
+    if (
+      existing.sellerId !== session.id &&
+      session.role !== "ADMIN" &&
+      session.role !== "SUPER_ADMIN"
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    await prisma.product.update({
+      where: { id },
+      data: { status: "ARCHIVED" },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Đã ẩn/lưu trữ sản phẩm khỏi sàn.",
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error.message || "Không thể xóa sản phẩm" },
+      { status: 500 }
+    );
+  }
+}

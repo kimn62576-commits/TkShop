@@ -51,14 +51,6 @@ export async function GET(req: NextRequest, { params }: { params: { productId: s
 
     const file = product.files[0];
 
-    // Deliver asset file
-    const { buffer } = getOrCreateProtectedAssetFile(
-      file.storagePath,
-      file.fileName,
-      product.title,
-      file.fileFormat
-    );
-
     // Record Download Log
     const ipAddress = req.headers.get("x-forwarded-for") || "127.0.0.1";
     const userAgent = req.headers.get("user-agent") || "Unknown";
@@ -72,6 +64,36 @@ export async function GET(req: NextRequest, { params }: { params: { productId: s
         userAgent,
       },
     });
+
+    // Hỗ trợ giao link tải ngoài hoặc file đính kèm base64 (Seller / Admin upload)
+    if (file.externalUrl) {
+      if (file.externalUrl.startsWith("data:")) {
+        const commaIdx = file.externalUrl.indexOf(",");
+        if (commaIdx !== -1) {
+          const base64Part = file.externalUrl.slice(commaIdx + 1);
+          const decodedBuf = Buffer.from(base64Part, "base64");
+          return new NextResponse(new Uint8Array(decodedBuf), {
+            status: 200,
+            headers: {
+              "Content-Disposition": `attachment; filename="${encodeURIComponent(file.fileName)}"`,
+              "Content-Type": "application/octet-stream",
+              "Content-Length": decodedBuf.length.toString(),
+              "Cache-Control": "no-store, no-cache, must-revalidate",
+            },
+          });
+        }
+      } else if (/^https?:\/\//i.test(file.externalUrl)) {
+        return NextResponse.redirect(file.externalUrl);
+      }
+    }
+
+    // Fallback: Deliver asset file
+    const { buffer } = getOrCreateProtectedAssetFile(
+      file.storagePath,
+      file.fileName,
+      product.title,
+      file.fileFormat
+    );
 
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,

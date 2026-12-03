@@ -43,6 +43,16 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
     notFound();
   }
 
+  // Chỉ hiển thị công khai các sản phẩm đã được Admin kiểm duyệt (PUBLISHED), trừ Admin hoặc chính Seller sở hữu
+  const isPrivilegedViewer =
+    session &&
+    (session.role === "ADMIN" ||
+      session.role === "SUPER_ADMIN" ||
+      (product.sellerId && product.sellerId === session.id));
+  if (product.status !== "PUBLISHED" && !isPrivilegedViewer) {
+    notFound();
+  }
+
   // Increment view count asynchronously
   await prisma.product.update({
     where: { id: product.id },

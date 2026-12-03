@@ -10,8 +10,9 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q") || "";
+  const status = (searchParams.get("status") || "ALL").toUpperCase();
   const page = parseInt(searchParams.get("page") || "1");
-  const limit = parseInt(searchParams.get("limit") || "15");
+  const limit = parseInt(searchParams.get("limit") || "20");
 
   const where: any = {};
   if (q) {
@@ -20,9 +21,13 @@ export async function GET(req: NextRequest) {
       { slug: { contains: q } },
     ];
   }
+  if (status && status !== "ALL") {
+    where.status = status;
+  }
 
-  const [total, products] = await Promise.all([
+  const [total, pendingCount, products] = await Promise.all([
     prisma.product.count({ where }),
+    prisma.product.count({ where: { status: "PENDING_REVIEW" } }),
     prisma.product.findMany({
       where,
       skip: (page - 1) * limit,
@@ -33,12 +38,20 @@ export async function GET(req: NextRequest) {
         images: true,
         files: true,
         versions: true,
+        seller: {
+          select: {
+            id: true,
+            email: true,
+            profile: { select: { displayName: true } },
+          },
+        },
       },
     }),
   ]);
 
   return NextResponse.json({
     products,
+    pendingCount,
     pagination: {
       page,
       limit,
@@ -174,10 +187,90 @@ export async function PUT(req: NextRequest) {
     const { session } = auth;
 
     const body = await req.json();
-    const { id, title, subtitle, description, price, originalPrice, isFree, isFeatured, isTrending, isBestSeller, status, categoryId } = body;
+    const {
+      id,
+      action,
+      reviewNote,
+      title,
+      subtitle,
+      description,
+      price,
+      originalPrice,
+      isFree,
+      isFeatured,
+      isTrending,
+      isBestSeller,
+      status,
+      categoryId,
+      thumbnailUrl,
+    } = body;
 
     if (!id) {
       return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
+    }
+
+    if (action === "APPROVE" || action === "REJECT") {
+      const target = await prisma.product.findUnique({
+        where: { id },
+        select: { id: true, title: true, sellerId: true },
+      });
+      if (!target) {
+        return NextResponse.json({ error: "Không tìm thấy sản phẩm" }, { status: 404 });
+      }
+
+      const nextStatus = action === "APPROVE" ? "PUBLISHED" : "REJECTED";
+      const noteText =
+        typeof reviewNote === "string" && reviewNote.trim()
+          ? reviewNote.trim()
+          : action === "APPROVE"
+            ? "Đã kiểm duyệt đạt chuẩn TKSHOP"
+            : "Sản phẩm chưa đạt yêu cầu kiểm duyệt";
+
+      const moderated = await prisma.product.update({
+        where: { id },
+        data: {
+          status: nextStatus,
+          reviewNote: noteText,
+          reviewedAt: new Date(),
+          reviewedBy: session.id,
+        },
+      });
+
+      if (target.sellerId) {
+        await prisma.notification.create({
+          data: {
+            userId: target.sellerId,
+            title:
+              action === "APPROVE"
+                ? `Sản phẩm "${target.title}" đã được duyệt!`
+                : `Sản phẩm "${target.title}" chưa được duyệt`,
+            message:
+              action === "APPROVE"
+                ? `Admin đã duyệt "${target.title}" hiển thị công khai trên Marketplace.`
+                : `Lý do từ Admin: ${noteText}. Bạn có thể chỉnh sửa và gửi duyệt lại.`,
+            type: action === "APPROVE" ? "SUCCESS" : "WARNING",
+            link: "/dashboard/seller",
+          },
+        });
+      }
+
+      await recordAdminLog({
+        adminId: session.id,
+        action: action === "APPROVE" ? "APPROVE_SELLER_PRODUCT" : "REJECT_SELLER_PRODUCT",
+        targetType: "PRODUCT",
+        targetId: id,
+        details: { title: target.title, status: nextStatus, reviewNote: noteText },
+        ipAddress: req.headers.get("x-forwarded-for"),
+      });
+
+      return NextResponse.json({
+        success: true,
+        product: moderated,
+        message:
+          action === "APPROVE"
+            ? "Đã duyệt sản phẩm lên sàn Marketplace!"
+            : "Đã từ chối sản phẩm và gửi lý do cho Seller.",
+      });
     }
 
     const updated = await prisma.product.update({
@@ -196,6 +289,22 @@ export async function PUT(req: NextRequest) {
         ...(categoryId && { categoryId }),
       },
     });
+
+    if (thumbnailUrl) {
+      const existingThumb = await prisma.productImage.findFirst({
+        where: { productId: id, isThumbnail: true },
+      });
+      if (existingThumb) {
+        await prisma.productImage.update({
+          where: { id: existingThumb.id },
+          data: { imageUrl: thumbnailUrl },
+        });
+      } else {
+        await prisma.productImage.create({
+          data: { productId: id, imageUrl: thumbnailUrl, isThumbnail: true, sortOrder: 0 },
+        });
+      }
+    }
 
     await recordAdminLog({
       adminId: session.id,

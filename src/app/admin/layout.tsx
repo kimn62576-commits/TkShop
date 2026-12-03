@@ -30,6 +30,7 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  Store,
 } from "lucide-react";
 
 interface AdminAuthState {
@@ -325,7 +326,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const adminNav = [
     { href: "/admin", label: "Tổng Quan & Online", icon: LayoutDashboard },
     { href: "/admin/logs", label: "Nhật Ký & Toàn Bộ GD", icon: History },
-    { href: "/admin/products", label: "Quản Lý Sản Phẩm", icon: Package },
+    { href: "/admin/products", label: "Quản Lý & Duyệt SP", icon: Package },
+    { href: "/admin/sellers", label: "Quản Lý & Cấp Seller", icon: Store },
     { href: "/admin/categories", label: "Danh Mục Tài Nguyên", icon: FolderTree },
     { href: "/admin/orders", label: "Đơn Hàng & Hoàn Tiền", icon: ShoppingBag },
     { href: "/admin/users", label: "Người Dùng & Phân Quyền", icon: Users },

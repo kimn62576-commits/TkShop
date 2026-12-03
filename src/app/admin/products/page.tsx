@@ -1,19 +1,30 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { 
-  Package, Plus, Search, Edit2, Trash2, CheckCircle, 
-  XCircle, Eye, RefreshCw, X, Tag, FileUp 
+import {
+  Plus,
+  Search,
+  Edit2,
+  Trash2,
+  CheckCircle,
+  XCircle,
+  RefreshCw,
+  X,
+  Clock,
+  Store,
+  ExternalLink,
 } from "lucide-react";
-import { formatVND, formatDate } from "@/lib/utils";
+import { formatVND } from "@/lib/utils";
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [page] = useState(1);
 
   // Create / Edit modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -33,13 +44,9 @@ export default function AdminProductsPage() {
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [moderatingId, setModeratingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchProducts();
-    fetchCategories();
-  }, [page, search]);
-
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/categories");
       const data = await res.json();
@@ -50,20 +57,38 @@ export default function AdminProductsPage() {
     } catch (e) {
       console.error(e);
     }
-  };
+  }, [categoryId]);
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/products?q=${encodeURIComponent(search)}&page=${page}`);
+      const res = await fetch(
+        `/api/admin/products?q=${encodeURIComponent(search)}&status=${encodeURIComponent(
+          statusFilter
+        )}&page=${page}`,
+        { cache: "no-store" }
+      );
+      if (res.status === 423) {
+        window.dispatchEvent(new Event("adminVaultLocked"));
+        return;
+      }
       const data = await res.json();
       setProducts(data.products || []);
+      setPendingCount(data.pendingCount || 0);
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, search, statusFilter]);
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
 
   const handleOpenCreate = () => {
     setEditingProduct(null);
@@ -106,7 +131,6 @@ export default function AdminProductsPage() {
 
     try {
       if (editingProduct) {
-        // Edit existing product
         const res = await fetch("/api/admin/products", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -122,12 +146,12 @@ export default function AdminProductsPage() {
             isTrending,
             isBestSeller,
             description,
+            thumbnailUrl,
           }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
       } else {
-        // Create product
         const res = await fetch("/api/admin/products", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -155,12 +179,42 @@ export default function AdminProductsPage() {
       }
 
       setModalOpen(false);
-      fetchProducts();
+      await fetchProducts();
       alert("Lưu sản phẩm thành công!");
     } catch (err: any) {
       alert("Lỗi: " + err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleModerate = async (p: any, action: "APPROVE" | "REJECT") => {
+    let reviewNote = "";
+    if (action === "REJECT") {
+      const reason = prompt(`Nhập lý do từ chối sản phẩm "${p.title}":`);
+      if (reason === null) return;
+      reviewNote = reason.trim() || "Chưa đạt tiêu chuẩn kiểm duyệt của TKSHOP";
+    }
+
+    setModeratingId(p.id);
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: p.id,
+          action,
+          reviewNote,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Không thể xử lý kiểm duyệt");
+        return;
+      }
+      await fetchProducts();
+    } finally {
+      setModeratingId(null);
     }
   };
 
@@ -180,52 +234,98 @@ export default function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Quản Lý Sản Phẩm (Products)</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-white">
+            Quản Lý & Kiểm Duyệt Sản Phẩm
+          </h1>
           <p className="text-xs text-dark-muted mt-1">
-            Tạo mới, chỉnh sửa giá, cập nhật file và trạng thái hiển thị của toàn bộ Roblox Assets.
+            Duyệt sản phẩm Seller đăng bán, quản lý giá, ảnh và trạng thái hiển thị trên Marketplace.
           </p>
         </div>
-        <button
-          onClick={handleOpenCreate}
-          className="px-4 py-2.5 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl shadow-glow transition-all flex items-center gap-2 self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Thêm Sản Phẩm Mới</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={fetchProducts}
+            className="px-3 py-2.5 bg-dark-card border border-dark-border text-xs font-mono text-dark-text rounded-xl flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Làm mới</span>
+          </button>
+          <button
+            onClick={handleOpenCreate}
+            className="px-4 py-2.5 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl shadow-glow transition-all flex items-center gap-2 self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm Sản Phẩm Mới</span>
+          </button>
+        </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="relative max-w-sm">
-        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-dark-muted" />
-        <input
-          type="text"
-          placeholder="Tìm theo tên sản phẩm, slug..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-8 pr-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white placeholder-dark-muted focus:outline-none focus:border-brand-primary"
-        />
+      {/* Tabs Trạng Thái + Tìm Kiếm */}
+      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <div className="flex flex-wrap gap-1.5 text-xs">
+          {[
+            { key: "ALL", label: "Tất cả" },
+            {
+              key: "PENDING_REVIEW",
+              label: `Chờ Kiểm Duyệt (${pendingCount})`,
+              highlight: pendingCount > 0,
+            },
+            { key: "PUBLISHED", label: "Đang Bán" },
+            { key: "REJECTED", label: "Bị Từ Chối" },
+            { key: "ARCHIVED", label: "Đã Ẩn" },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setStatusFilter(tab.key)}
+              className={`px-3 py-1.5 rounded-lg font-mono transition-colors ${
+                statusFilter === tab.key
+                  ? "bg-brand-primary text-white font-semibold"
+                  : tab.highlight
+                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                    : "bg-dark-card text-dark-muted border border-dark-border hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full md:w-72">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-dark-muted" />
+          <input
+            type="text"
+            placeholder="Tìm theo tên sản phẩm, slug..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-8 pr-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white placeholder-dark-muted focus:outline-none focus:border-brand-primary"
+          />
+        </div>
       </div>
 
       {/* Table */}
       <div className="bg-dark-card border border-dark-border rounded-2xl overflow-hidden shadow-card">
         {loading ? (
-          <div className="p-8 text-center text-xs text-dark-muted">Đang tải danh sách sản phẩm...</div>
+          <div className="p-8 text-center text-xs text-dark-muted">
+            Đang tải danh sách sản phẩm...
+          </div>
+        ) : products.length === 0 ? (
+          <div className="p-8 text-center text-xs text-dark-muted">
+            Không có sản phẩm nào trong mục này.
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-dark-bg text-dark-muted uppercase font-semibold border-b border-dark-border">
                 <tr>
                   <th className="px-4 py-3">Sản phẩm</th>
+                  <th className="px-4 py-3">Người đăng (Seller)</th>
                   <th className="px-4 py-3">Danh mục</th>
                   <th className="px-4 py-3">Giá bán</th>
-                  <th className="px-4 py-3">Định dạng</th>
                   <th className="px-4 py-3">Đã bán</th>
                   <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                  <th className="px-4 py-3 text-right">Kiểm duyệt & Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-dark-border/50">
@@ -234,15 +334,42 @@ export default function AdminProductsPage() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <img
-                          src={p.images?.[0]?.imageUrl || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100"}
+                          src={
+                            p.images?.[0]?.imageUrl ||
+                            "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100"
+                          }
                           alt={p.title}
-                          className="w-10 h-10 rounded-lg object-cover border border-dark-border flex-shrink-0"
+                          className="w-11 h-11 rounded-lg object-cover border border-dark-border flex-shrink-0"
                         />
                         <div className="min-w-0 max-w-xs">
                           <p className="font-bold text-white truncate">{p.title}</p>
-                          <span className="text-[10px] text-dark-muted font-mono">{p.slug}</span>
+                          <span className="text-[10px] text-dark-muted font-mono">
+                            {p.fileFormat} · {p.slug}
+                          </span>
+                          {p.reviewNote && (
+                            <p className="text-[10px] text-amber-300 font-mono truncate">
+                              Note: {p.reviewNote}
+                            </p>
+                          )}
                         </div>
                       </div>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {p.seller ? (
+                        <div>
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 text-[10px] font-mono">
+                            <Store className="w-3 h-3" />
+                            {p.seller.profile?.displayName || p.creatorName}
+                          </span>
+                          <p className="text-[10px] text-dark-muted font-mono mt-0.5">
+                            {p.seller.email}
+                          </p>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] font-mono text-dark-muted">
+                          Admin Shop
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-dark-text whitespace-nowrap">
                       {p.category?.name}
@@ -254,22 +381,56 @@ export default function AdminProductsPage() {
                         <span className="text-white">{formatVND(p.price)}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono text-dark-muted whitespace-nowrap">
-                      {p.fileFormat}
-                    </td>
                     <td className="px-4 py-3 font-bold text-brand-light whitespace-nowrap">
                       {p.salesCount} lượt
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        p.status === "PUBLISHED"
-                          ? "bg-green-500/10 text-green-400 border border-green-500/20"
-                          : "bg-yellow-500/10 text-yellow-400 border border-yellow-500/20"
-                      }`}>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                          p.status === "PUBLISHED"
+                            ? "bg-green-500/10 text-green-400 border border-green-500/20"
+                            : p.status === "PENDING_REVIEW"
+                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+                              : p.status === "REJECTED"
+                                ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                                : "bg-slate-500/10 text-slate-400 border border-slate-500/20"
+                        }`}
+                      >
+                        {p.status === "PENDING_REVIEW" && <Clock className="w-3 h-3" />}
                         {p.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                      {p.status !== "PUBLISHED" && (
+                        <button
+                          disabled={moderatingId === p.id}
+                          onClick={() => handleModerate(p, "APPROVE")}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold"
+                          title="Duyệt cho phép lên sàn Marketplace"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          <span>Duyệt</span>
+                        </button>
+                      )}
+                      {p.status === "PENDING_REVIEW" && (
+                        <button
+                          disabled={moderatingId === p.id}
+                          onClick={() => handleModerate(p, "REJECT")}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[11px] font-semibold"
+                          title="Từ chối và gửi lý do cho Seller"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Từ chối</span>
+                        </button>
+                      )}
+                      <Link
+                        href={`/product/${p.slug}`}
+                        target="_blank"
+                        className="inline-flex p-1.5 rounded-lg bg-dark-bg hover:bg-dark-border text-sky-400 border border-dark-border transition-colors"
+                        title="Xem chi tiết"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
                       <button
                         onClick={() => handleOpenEdit(p)}
                         className="p-1.5 rounded-lg bg-dark-bg hover:bg-dark-border text-dark-text border border-dark-border transition-colors"
@@ -299,16 +460,23 @@ export default function AdminProductsPage() {
           <div className="relative w-full max-w-2xl bg-dark-card border border-dark-border rounded-2xl p-6 shadow-card space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-dark-border pb-3">
               <h3 className="text-base font-bold text-white">
-                {editingProduct ? "Chỉnh Sửa Sản Phẩm" : "Thêm Sản Phẩm Mới Vào Marketplace"}
+                {editingProduct
+                  ? "Chỉnh Sửa Sản Phẩm"
+                  : "Thêm Sản Phẩm Mới Vào Marketplace"}
               </h3>
-              <button onClick={() => setModalOpen(false)} className="text-dark-muted hover:text-white">
+              <button
+                onClick={() => setModalOpen(false)}
+                className="text-dark-muted hover:text-white"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveProduct} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-dark-text mb-1">TIÊU ĐỀ SẢN PHẨM</label>
+                <label className="block font-semibold text-dark-text mb-1">
+                  TIÊU ĐỀ SẢN PHẨM
+                </label>
                 <input
                   type="text"
                   required
@@ -319,7 +487,9 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-dark-text mb-1">PHỤ ĐỀ / TÓM TẮT</label>
+                <label className="block font-semibold text-dark-text mb-1">
+                  PHỤ ĐỀ / TÓM TẮT
+                </label>
                 <input
                   type="text"
                   value={subtitle}
@@ -330,19 +500,25 @@ export default function AdminProductsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-dark-text mb-1">DANH MỤC</label>
+                  <label className="block font-semibold text-dark-text mb-1">
+                    DANH MỤC
+                  </label>
                   <select
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
                     className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
                   >
                     {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-dark-text mb-1">ĐỊNH DẠNG FILE</label>
+                  <label className="block font-semibold text-dark-text mb-1">
+                    ĐỊNH DẠNG FILE
+                  </label>
                   <select
                     value={fileFormat}
                     onChange={(e) => setFileFormat(e.target.value)}
@@ -358,7 +534,9 @@ export default function AdminProductsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-dark-text mb-1">GIÁ BÁN (VND)</label>
+                  <label className="block font-semibold text-dark-text mb-1">
+                    GIÁ BÁN (VND)
+                  </label>
                   <input
                     type="number"
                     disabled={isFree}
@@ -368,7 +546,9 @@ export default function AdminProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-dark-text mb-1">GIÁ GỐC (ĐỂ TÍNH % GIẢM)</label>
+                  <label className="block font-semibold text-dark-text mb-1">
+                    GIÁ GỐC (ĐỂ TÍNH % GIẢM)
+                  </label>
                   <input
                     type="number"
                     disabled={isFree}
@@ -411,9 +591,11 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-dark-text mb-1">URL ẢNH THUMBNAIL</label>
+                <label className="block font-semibold text-dark-text mb-1">
+                  URL ẢNH THUMBNAIL (HOẶC DATA URI)
+                </label>
                 <input
-                  type="url"
+                  type="text"
                   value={thumbnailUrl}
                   onChange={(e) => setThumbnailUrl(e.target.value)}
                   className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
@@ -421,7 +603,9 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-dark-text mb-1">MÔ TẢ CHI TIẾT (MARKDOWN)</label>
+                <label className="block font-semibold text-dark-text mb-1">
+                  MÔ TẢ CHI TIẾT (MARKDOWN)
+                </label>
                 <textarea
                   rows={4}
                   value={description}
@@ -450,7 +634,6 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
-
     </div>
   );
 }

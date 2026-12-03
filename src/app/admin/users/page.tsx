@@ -140,6 +140,8 @@ export default function AdminUsersPage() {
                           ? "bg-red-500/10 text-red-400 border border-red-500/20"
                           : u.role === "ADMIN"
                           ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                          : u.role === "SELLER"
+                          ? "bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
                           : "bg-brand-primary/10 text-brand-light border border-brand-primary/20"
                       }`}>
                         {u.role}
@@ -203,6 +205,7 @@ export default function AdminUsersPage() {
                   className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
                 >
                   <option value="USER">USER (Khách hàng / Developer)</option>
+                  <option value="SELLER">SELLER (Người bán — đăng bán chờ Admin duyệt)</option>
                   <option value="ADMIN">ADMIN (Quản trị viên sản phẩm & đơn hàng)</option>
                   <option value="SUPER_ADMIN">SUPER_ADMIN (Toàn quyền)</option>
                 </select>

@@ -15,7 +15,7 @@ model User {
   id              String           @id @default(cuid())
   email           String           @unique
   passwordHash    String?
-  role            String           @default("USER") // GUEST, USER, ADMIN, SUPER_ADMIN
+  role            String           @default("USER") // GUEST, USER, SELLER, ADMIN, SUPER_ADMIN
   isBanned        Boolean          @default(false)
   banReason       String?
   emailVerified   DateTime?
@@ -42,6 +42,7 @@ model User {
   cardDeposits    CardDeposit[]
   securityLogs    UserSecurityLog[]
   activeVisitors  ActiveVisitor[]
+  sellerProducts  Product[]        @relation("SellerProducts")
 
   @@map("users")
 }
@@ -126,7 +127,7 @@ model Product {
   isFeatured         Boolean          @default(false)
   isTrending         Boolean          @default(false)
   isBestSeller       Boolean          @default(false)
-  status             String           @default("PUBLISHED") // DRAFT, PUBLISHED, ARCHIVED
+  status             String           @default("PUBLISHED") // DRAFT, PENDING_REVIEW, PUBLISHED, REJECTED, ARCHIVED
   stock              Int?             // null for unlimited digital
   salesCount         Int              @default(0)
   viewCount          Int              @default(0)
@@ -136,11 +137,16 @@ model Product {
   fileFormat         String           @default(".rbxm") // .rbxm, .rbxmx, .rbxl, .lua, .luau, .zip
   creatorName        String           @default("Roblox Assets Studio")
   creatorAvatar      String?
+  sellerId           String?
+  reviewNote         String?
+  reviewedAt         DateTime?
+  reviewedBy         String?
   categoryId         String
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
   category           ProductCategory  @relation(fields: [categoryId], references: [id])
+  seller             User?            @relation("SellerProducts", fields: [sellerId], references: [id], onDelete: SetNull)
   images             ProductImage[]
   files              ProductFile[]
   versions           ProductVersion[]
@@ -150,6 +156,8 @@ model Product {
   wishlists          Wishlist[]
   downloadLogs       DownloadLog[]
 
+  @@index([sellerId])
+  @@index([status])
   @@map("products")
 }
 
@@ -173,6 +181,7 @@ model ProductFile {
   fileSize    String   // e.g. "14.8 MB"
   fileFormat  String   // .rbxm, .rbxmx, .rbxl, .luau, .zip
   storagePath String   // Protected internal storage path
+  externalUrl String?  // Optional direct/uploaded download URL or data URI
   fileHash    String?  // SHA-256 for integrity check
   version     String   @default("1.0.0")
   isLatest    Boolean  @default(true)

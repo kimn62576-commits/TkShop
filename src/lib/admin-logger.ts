@@ -5,6 +5,7 @@ interface LogAdminParams {
   action: string;
   targetType:
     | "USER"
+    | "SELLER"
     | "PRODUCT"
     | "ORDER"
     | "WALLET"

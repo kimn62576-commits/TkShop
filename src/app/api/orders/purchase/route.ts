@@ -253,6 +253,69 @@ export async function POST(req: NextRequest) {
         data: { salesCount: { increment: 1 } },
       });
 
+      // 6.5 Chia doanh thu tự động về ví Seller (nếu sản phẩm do Seller đăng bán)
+      if (product.sellerId && product.sellerId !== session.id && finalPrice > 0) {
+        const feeSetting = await tx.websiteSetting.findUnique({
+          where: { key: "SELLER_FEE_PERCENT" },
+        });
+        const feePercent = Math.max(
+          0,
+          Math.min(50, parseFloat(feeSetting?.value || "0") || 0)
+        );
+        const sellerNet = Math.max(
+          0,
+          Math.round(finalPrice * (1 - feePercent / 100))
+        );
+
+        let sellerWallet = await tx.wallet.findUnique({
+          where: { userId: product.sellerId },
+        });
+        if (!sellerWallet) {
+          sellerWallet = await tx.wallet.create({
+            data: {
+              userId: product.sellerId,
+              balance: 0,
+              totalDeposited: 0,
+              totalSpent: 0,
+            },
+          });
+        }
+
+        const sellerBefore = sellerWallet.balance;
+        const sellerAfter = sellerBefore + sellerNet;
+
+        await tx.wallet.update({
+          where: { id: sellerWallet.id },
+          data: {
+            balance: sellerAfter,
+            totalDeposited: sellerWallet.totalDeposited + sellerNet,
+          },
+        });
+
+        await tx.walletTransaction.create({
+          data: {
+            walletId: sellerWallet.id,
+            type: "DEPOSIT",
+            amount: sellerNet,
+            balanceBefore: sellerBefore,
+            balanceAfter: sellerAfter,
+            referenceId: orderNumber,
+            description: `Doanh thu bán "${product.title}" (phí sàn ${feePercent}%)`,
+            status: "COMPLETED",
+          },
+        });
+
+        await tx.notification.create({
+          data: {
+            userId: product.sellerId,
+            title: "Bạn có đơn bán sản phẩm mới!",
+            message: `Khách vừa mua "${product.title}". Ví Seller được cộng +${sellerNet.toLocaleString("vi-VN")}đ.`,
+            type: "SUCCESS",
+            link: "/dashboard/seller",
+          },
+        });
+      }
+
       // 7. Notification
       await tx.notification.create({
         data: {
