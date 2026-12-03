@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
+import { ADMIN_VAULT_COOKIE, verifyVaultCookieValue } from "@/lib/admin-security";
 
 const ticketSchema = z.object({
   subject: z.string().min(5, "Tiêu đề ít nhất 5 ký tự"),
@@ -16,7 +17,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const isAdmin = session.role === "ADMIN" || session.role === "SUPER_ADMIN";
+  const vaultToken = req.cookies.get(ADMIN_VAULT_COOKIE)?.value;
+  const isAdmin = verifyVaultCookieValue(vaultToken, session);
   const where = isAdmin ? {} : { userId: session.id };
 
   const tickets = await prisma.supportTicket.findMany({
@@ -99,7 +101,8 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
   }
 
-  const isAdmin = session.role === "ADMIN" || session.role === "SUPER_ADMIN";
+  const vaultToken = req.cookies.get(ADMIN_VAULT_COOKIE)?.value;
+  const isAdmin = verifyVaultCookieValue(vaultToken, session);
   if (!isAdmin && ticket.userId !== session.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

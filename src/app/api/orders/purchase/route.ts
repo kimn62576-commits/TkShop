@@ -100,6 +100,33 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Helper lưu lại đơn hàng thất bại để minh bạch lịch sử cho cả User & Admin
+    const createFailedOrderRecord = async (reason: string, calcSubtotal = product.price, calcDiscount = 0, calcFinal = product.price) => {
+      const orderNum = `ORD-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
+      await prisma.order
+        .create({
+          data: {
+            orderNumber: orderNum,
+            userId: session.id,
+            subtotal: calcSubtotal,
+            discountAmount: calcDiscount,
+            totalAmount: calcFinal,
+            status: "FAILED",
+            paymentMethod: "WALLET",
+            couponCode: couponCode ? couponCode.toUpperCase() : null,
+            adminNotes: reason,
+            items: {
+              create: {
+                productId: product.id,
+                price: calcFinal,
+                licenseType: "STANDARD",
+              },
+            },
+          },
+        })
+        .catch(() => null);
+    };
+
     // Calculate price & discounts
     let subtotal = product.price;
     let discountAmount = 0;
@@ -111,12 +138,16 @@ export async function POST(req: NextRequest) {
       });
 
       if (!coupon || !coupon.isActive || coupon.expiresAt < new Date()) {
-        return NextResponse.json({ error: "Mã giảm giá không hợp lệ hoặc đã hết hạn." }, { status: 400 });
+        const msg = "Mã giảm giá không hợp lệ hoặc đã hết hạn.";
+        await createFailedOrderRecord(msg, subtotal, 0, subtotal);
+        return NextResponse.json({ error: msg }, { status: 400 });
       }
 
       if (subtotal < coupon.minOrderValue) {
+        const msg = `Đơn hàng tối thiểu phải từ ${coupon.minOrderValue.toLocaleString("vi-VN")}đ để dùng mã này.`;
+        await createFailedOrderRecord(msg, subtotal, 0, subtotal);
         return NextResponse.json({
-          error: `Đơn hàng tối thiểu phải từ ${coupon.minOrderValue.toLocaleString("vi-VN")}đ để dùng mã này.`,
+          error: msg,
         }, { status: 400 });
       }
 
@@ -128,6 +159,16 @@ export async function POST(req: NextRequest) {
     }
 
     const finalPrice = Math.max(0, subtotal - discountAmount);
+
+    // Kiểm tra trước số dư ví để ghi nhận đơn FAILED rõ ràng khi thiếu tiền
+    const currentWallet = await prisma.wallet.findUnique({
+      where: { userId: session.id },
+    });
+    if (!currentWallet || currentWallet.balance < finalPrice) {
+      const msg = `Số dư ví không đủ (Hiện tại: ${(currentWallet?.balance || 0).toLocaleString("vi-VN")}đ, Cần: ${finalPrice.toLocaleString("vi-VN")}đ). Vui lòng nạp thêm tiền vào ví!`;
+      await createFailedOrderRecord(msg, subtotal, discountAmount, finalPrice);
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
 
     // Atomic Purchase DB Transaction
     const result = await prisma.$transaction(async (tx) => {

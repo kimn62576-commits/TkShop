@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { User, Lock, Save, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
+import { User, Lock, Save, RefreshCw, CheckCircle2, AlertCircle, Shield } from "lucide-react";
+import { formatDate } from "@/lib/utils";
 
 export default function UserSettingsPage() {
   const [profile, setProfile] = useState({
@@ -10,6 +11,7 @@ export default function UserSettingsPage() {
     bio: "",
     avatarUrl: "",
   });
+  const [securityLogs, setSecurityLogs] = useState<any[]>([]);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -25,7 +27,7 @@ export default function UserSettingsPage() {
 
   const fetchProfile = async () => {
     try {
-      const res = await fetch("/api/user/profile");
+      const res = await fetch("/api/user/profile", { cache: "no-store" });
       const data = await res.json();
       if (data.user?.profile) {
         setProfile({
@@ -35,6 +37,7 @@ export default function UserSettingsPage() {
           avatarUrl: data.user.profile.avatarUrl || "",
         });
       }
+      setSecurityLogs(data.user?.securityLogs || []);
     } catch (e) {
       console.error(e);
     } finally {
@@ -226,6 +229,52 @@ export default function UserSettingsPage() {
         </button>
 
       </form>
+
+      {/* Nhật Ký Bảo Mật & Đăng Nhập Tài Khoản */}
+      <div className="bg-[#162036] border border-[#263554] rounded-lg p-5 sm:p-6 space-y-4">
+        <h3 className="text-xs font-semibold text-[#F1F3F6] uppercase tracking-wider flex items-center gap-2 border-b border-[#263554] pb-3">
+          <Shield className="w-4 h-4 text-[#38BDF8]" />
+          <span>Nhật Ký Đăng Nhập & Bảo Mật ({securityLogs.length})</span>
+        </h3>
+
+        {securityLogs.length === 0 ? (
+          <p className="text-xs text-[#929BAA] py-3">
+            Chưa có hoạt động bảo mật nào được ghi nhận.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#263554] max-h-80 overflow-y-auto pr-1">
+            {securityLogs.map((log: any) => (
+              <div
+                key={log.id}
+                className="py-2.5 flex items-center justify-between text-xs gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="font-mono text-[#F1F3F6]">{log.eventType}</p>
+                  <p className="text-[11px] text-[#929BAA] truncate">
+                    {log.details || ""} · IP: {log.ipAddress || "N/A"}
+                  </p>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono ${
+                      log.status === "SUCCESS"
+                        ? "bg-emerald-500/10 text-emerald-400"
+                        : log.status === "FAILED" || log.status === "BLOCKED"
+                          ? "bg-rose-500/10 text-rose-400"
+                          : "bg-sky-500/10 text-sky-400"
+                    }`}
+                  >
+                    {log.status}
+                  </span>
+                  <p className="text-[10px] font-mono text-[#626D7D] mt-0.5">
+                    {formatDate(log.createdAt)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
     </div>
   );

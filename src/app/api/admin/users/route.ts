@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/auth";
+import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
 
 export async function GET(req: NextRequest) {
-  const session = await getSessionFromRequest(req);
-  if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const auth = await requireAdminSession(req);
+  if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q") || "";
@@ -32,7 +30,7 @@ export async function GET(req: NextRequest) {
       profile: true,
       wallet: true,
       _count: {
-        select: { orders: true, deposits: true },
+        select: { orders: true, deposits: true, cardDeposits: true, securityLogs: true },
       },
     },
   });
@@ -45,22 +43,27 @@ export async function GET(req: NextRequest) {
       isBanned: u.isBanned,
       banReason: u.banReason,
       createdAt: u.createdAt,
+      lastLoginAt: u.lastLoginAt,
+      lastSeenAt: u.lastSeenAt,
+      lastIp: u.lastIp,
+      hasAdminPin: Boolean(u.adminPinHash),
       displayName: u.profile?.displayName || "N/A",
       robloxUsername: u.profile?.robloxUsername || "N/A",
       avatarUrl: u.profile?.avatarUrl,
       walletBalance: u.wallet?.balance || 0,
       totalOrders: u._count.orders,
       totalDeposits: u._count.deposits,
+      totalCardDeposits: u._count.cardDeposits,
+      totalSecurityLogs: u._count.securityLogs,
     })),
   });
 }
 
 export async function PUT(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { userId, role, isBanned, banReason } = await req.json();
     if (!userId) {
@@ -88,6 +91,7 @@ export async function PUT(req: NextRequest) {
         ...(role && { role }),
         ...(isBanned !== undefined && { isBanned }),
         ...(banReason !== undefined && { banReason }),
+        ...(role || isBanned ? { tokenVersion: { increment: 1 } } : {}),
       },
     });
 

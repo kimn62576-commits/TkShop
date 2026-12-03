@@ -18,11 +18,17 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const shouldSync = searchParams.get("sync") === "1";
+    const statusFilter = (searchParams.get("status") || "ALL").toUpperCase();
+
+    const where: any = { userId: session.id };
+    if (statusFilter !== "ALL") {
+      where.status = statusFilter;
+    }
 
     let cards = await prisma.cardDeposit.findMany({
-      where: { userId: session.id },
+      where,
       orderBy: { createdAt: "desc" },
-      take: 20,
+      take: 100,
     });
 
     // Khi ?sync=1 hoặc có thẻ đang PENDING trên Doithecao, chủ động hỏi command=check để đồng bộ tức thì kể cả khi webhook trễ
@@ -63,9 +69,9 @@ export async function GET(req: NextRequest) {
 
       if (syncedAny) {
         cards = await prisma.cardDeposit.findMany({
-          where: { userId: session.id },
+          where,
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
         });
       }
     }

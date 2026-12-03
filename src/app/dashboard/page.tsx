@@ -36,15 +36,18 @@ export default function DashboardOverviewPage() {
 
   const wallet = userData?.wallet;
   const orders = userData?.orders || [];
+  const completedOrders = orders.filter((o: any) => o.status === "COMPLETED");
   const transactions = wallet?.transactions || [];
 
-  // Trích xuất các sản phẩm đã mua
-  const purchasedProducts = orders.flatMap((o: any) =>
-    o.items.map((i: any) => ({
-      ...i.product,
-      orderNumber: o.orderNumber,
-      purchasedAt: o.createdAt,
-    }))
+  // Trích xuất các sản phẩm đã mua (chỉ đơn COMPLETED)
+  const purchasedProducts = completedOrders.flatMap((o: any) =>
+    (o.items || [])
+      .filter((i: any) => Boolean(i.product))
+      .map((i: any) => ({
+        ...i.product,
+        orderNumber: o.orderNumber,
+        purchasedAt: o.createdAt,
+      }))
   );
 
   return (
@@ -109,7 +112,7 @@ export default function DashboardOverviewPage() {
             </div>
           </div>
           <p className="text-xl font-bold text-[#F1F3F6]">
-            {orders.length}
+            {completedOrders.length}
           </p>
           <span className="text-[11px] text-emerald-400 font-mono block">100% Đã Giao Tự Động</span>
         </div>
@@ -217,8 +220,8 @@ export default function DashboardOverviewPage() {
                     </div>
                   </div>
                   <div className="text-right font-mono">
-                    <span className={`font-semibold ${tx.type === "DEPOSIT" ? "text-emerald-400" : "text-[#F1F3F6]"}`}>
-                      {tx.type === "DEPOSIT" ? "+" : "-"}{formatVND(tx.amount)}
+                    <span className={`font-semibold ${tx.amount > 0 ? "text-emerald-400" : "text-[#F1F3F6]"}`}>
+                      {tx.amount > 0 ? "+" : "-"}{formatVND(Math.abs(tx.amount))}
                     </span>
                   </div>
                 </div>

@@ -4,6 +4,7 @@ import "./globals.css";
 import AtmosphericBackground from "@/components/common/AtmosphericBackground";
 import SmoothScroll from "@/components/motion/SmoothScroll";
 import CustomCursor from "@/components/motion/CustomCursor";
+import { PresenceTracker } from "@/components/PresenceTracker";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -52,6 +53,7 @@ export default function RootLayout({
         <SmoothScroll>
           {/* Con trỏ chuột tương tác tuỳ biến (Custom Cursor) */}
           <CustomCursor />
+          <PresenceTracker />
 
           {/* Nền Đồ Họa Tự Động Thích Ứng Theo Chế Độ Dark / Light Mode */}
           <AtmosphericBackground />

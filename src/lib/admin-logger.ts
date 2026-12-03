@@ -3,7 +3,18 @@ import { prisma } from "./prisma";
 interface LogAdminParams {
   adminId: string;
   action: string;
-  targetType: "USER" | "PRODUCT" | "ORDER" | "WALLET" | "SETTING" | "CATEGORY" | "COUPON";
+  targetType:
+    | "USER"
+    | "PRODUCT"
+    | "ORDER"
+    | "WALLET"
+    | "SETTING"
+    | "CATEGORY"
+    | "COUPON"
+    | "DEPOSIT"
+    | "CARD"
+    | "SECURITY"
+    | "ADMIN_AUTH";
   targetId?: string | null;
   details: Record<string, unknown> | string;
   ipAddress?: string | null;

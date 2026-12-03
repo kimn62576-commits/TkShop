@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/auth";
+import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
 import { slugify } from "@/lib/utils";
 
@@ -17,10 +17,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { name, icon, description, sortOrder } = await req.json();
     if (!name) return NextResponse.json({ error: "Category name required" }, { status: 400 });
@@ -54,10 +53,9 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { id, name, icon, description, sortOrder, isActive } = await req.json();
     if (!id) return NextResponse.json({ error: "Category ID required" }, { status: 400 });

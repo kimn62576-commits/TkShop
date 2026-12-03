@@ -82,6 +82,7 @@ export async function POST(req: NextRequest) {
       userId: newUser.id,
       email: newUser.email,
       role: newUser.role as UserRole,
+      tokenVersion: newUser.tokenVersion,
     });
 
     await setAuthCookie(token);

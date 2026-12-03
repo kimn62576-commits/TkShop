@@ -121,6 +121,19 @@ export async function GET(req: NextRequest) {
 
     const cleanCode = code.trim().toUpperCase();
 
+    // Tự động chuyển EXPIRED nếu đơn quá hạn thanh toán
+    await prisma.deposit.updateMany({
+      where: {
+        transactionCode: cleanCode,
+        status: "PENDING",
+        expiresAt: { lt: new Date() },
+      },
+      data: {
+        status: "EXPIRED",
+        adminNotes: "Hết thời gian quét mã QR (quá 15 phút)",
+      },
+    });
+
     let deposit = await prisma.deposit.findFirst({
       where: { transactionCode: cleanCode },
       select: {
@@ -171,6 +184,52 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     return NextResponse.json(
       { error: error.message || "Lỗi kiểm tra trạng thái" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = await getSessionFromRequest(req);
+    if (!session) {
+      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const code = searchParams.get("code")?.trim().toUpperCase();
+    if (!code) {
+      return NextResponse.json({ error: "Thiếu mã giao dịch" }, { status: 400 });
+    }
+
+    const deposit = await prisma.deposit.findFirst({
+      where: { transactionCode: code, userId: session.id },
+    });
+
+    if (!deposit) {
+      return NextResponse.json({ error: "Không tìm thấy lệnh nạp" }, { status: 404 });
+    }
+
+    if (deposit.status !== "PENDING") {
+      return NextResponse.json({
+        success: true,
+        deposit,
+        message: "Giao dịch đã kết thúc trước đó",
+      });
+    }
+
+    const updated = await prisma.deposit.update({
+      where: { id: deposit.id },
+      data: {
+        status: "FAILED",
+        adminNotes: "Người dùng hủy lệnh nạp trước khi thanh toán",
+      },
+    });
+
+    return NextResponse.json({ success: true, deposit: updated });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error.message || "Không thể hủy lệnh nạp" },
       { status: 500 }
     );
   }

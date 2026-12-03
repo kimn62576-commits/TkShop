@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/auth";
+import { requireAdminSession } from "@/lib/admin-security";
 import {
   handleCardCallbackResult,
   fetchDoithecaoFees,
@@ -11,10 +11,8 @@ import {
 // GET: Lấy danh sách thẻ cào, thuế và cấu hình chiết khấu cho Admin
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
 
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
@@ -37,7 +35,7 @@ export async function GET(req: NextRequest) {
           },
         },
         orderBy: { createdAt: "desc" },
-        take: 50,
+        take: 200,
       }),
       prisma.cardDiscount.findMany({
         orderBy: [{ telco: "asc" }, { amount: "asc" }],
@@ -76,10 +74,8 @@ export async function GET(req: NextRequest) {
 // POST: Admin duyệt thẻ, từ chối, kiểm tra lại từ cổng, hoặc đồng bộ bảng giá + thuế
 export async function POST(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
 
     const { cardId, action, realAmount, note, taxPercent } = await req.json();
 
@@ -232,10 +228,8 @@ export async function POST(req: NextRequest) {
 // PUT: Cập nhật chiết khấu thẻ cào
 export async function PUT(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
 
     const { discountId, discount, isActive } = await req.json();
 

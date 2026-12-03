@@ -406,6 +406,7 @@ export async function GET(
       userId: targetUser.id,
       email: targetUser.email,
       role: targetUser.role as any,
+      tokenVersion: targetUser.tokenVersion,
     });
 
     // Sau khi đăng nhập OAuth thành công, chuyển hướng người dùng thẳng về Trang chủ

@@ -20,6 +20,10 @@ model User {
   banReason       String?
   emailVerified   DateTime?
   lastLoginAt     DateTime?
+  lastSeenAt      DateTime?
+  lastIp          String?
+  tokenVersion    Int              @default(1)
+  adminPinHash    String?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
@@ -36,6 +40,8 @@ model User {
   notifications   Notification[]
   downloadLogs    DownloadLog[]
   cardDeposits    CardDeposit[]
+  securityLogs    UserSecurityLog[]
+  activeVisitors  ActiveVisitor[]
 
   @@map("users")
 }
@@ -516,4 +522,54 @@ model CardDiscount {
 
   @@unique([telco, amount])
   @@map("card_discounts")
+}
+
+model ActiveVisitor {
+  id         String   @id @default(cuid())
+  sessionKey String   @unique
+  userId     String?
+  path       String   @default("/")
+  ipAddress  String?
+  userAgent  String?
+  isAdmin    Boolean  @default(false)
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([lastSeenAt])
+  @@index([userId])
+  @@map("active_visitors")
+}
+
+model LoginAttempt {
+  id          String   @id @default(cuid())
+  identifier  String   // email, "pin:<userId>", or ip
+  attemptType String   @default("PASSWORD") // PASSWORD, ADMIN_PIN
+  ipAddress   String?
+  userAgent   String?
+  success     Boolean  @default(false)
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  @@index([identifier, attemptType, createdAt])
+  @@index([ipAddress, attemptType, createdAt])
+  @@map("login_attempts")
+}
+
+model UserSecurityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  eventType String   // LOGIN_SUCCESS, LOGIN_FAILED, LOGIN_BLOCKED, ADMIN_VAULT_UNLOCK, ADMIN_VAULT_FAILED, ADMIN_VAULT_BLOCKED, PASSWORD_CHANGED, PIN_CHANGED, SESSIONS_REVOKED, REGISTER, ORDER_FAILED
+  status    String   @default("SUCCESS") // SUCCESS, FAILED, BLOCKED, INFO
+  details   String?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("user_security_logs")
 }

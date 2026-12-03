@@ -23,13 +23,17 @@ export default function MyLibraryPage() {
       const res = await fetch("/api/user/profile");
       const data = await res.json();
       if (data.user?.orders) {
-        const items = data.user.orders.flatMap((o: any) =>
-          o.items.map((i: any) => ({
-            ...i.product,
-            orderNumber: o.orderNumber,
-            purchasedAt: o.createdAt,
-          }))
-        );
+        const items = data.user.orders
+          .filter((o: any) => o.status === "COMPLETED")
+          .flatMap((o: any) =>
+            (o.items || [])
+              .filter((i: any) => Boolean(i.product))
+              .map((i: any) => ({
+                ...i.product,
+                orderNumber: o.orderNumber,
+                purchasedAt: o.createdAt,
+              }))
+          );
         // Lọc trùng theo productId
         const unique = Array.from(new Map(items.map((item: any) => [item.id, item])).values());
         setPurchasedProducts(unique);

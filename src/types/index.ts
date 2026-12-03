@@ -10,11 +10,15 @@ export interface SessionUser {
   walletBalance: number;
   createdAt?: string | Date;
   lastLoginAt?: string | Date | null;
+  lastSeenAt?: string | Date | null;
   linkedProviders?: string[];
   hasPassword?: boolean;
+  hasAdminPin?: boolean;
+  adminVaultUnlocked?: boolean;
+  tokenVersion?: number;
 }
 
-export type OrderStatus = "COMPLETED" | "REFUNDED" | "CANCELLED";
+export type OrderStatus = "COMPLETED" | "FAILED" | "REFUNDED" | "CANCELLED";
 export type DepositStatus = "PENDING" | "COMPLETED" | "FAILED" | "EXPIRED";
 export type TransactionType = "DEPOSIT" | "PURCHASE" | "REFUND" | "ADMIN_ADJUSTMENT";
 export type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";

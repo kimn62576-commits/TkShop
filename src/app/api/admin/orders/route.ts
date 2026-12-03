@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/auth";
+import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
 
 export async function GET(req: NextRequest) {
-  const session = await getSessionFromRequest(req);
-  if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const auth = await requireAdminSession(req);
+  if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q") || "";
@@ -26,6 +24,7 @@ export async function GET(req: NextRequest) {
 
   const orders = await prisma.order.findMany({
     where,
+    take: 200,
     orderBy: { createdAt: "desc" },
     include: {
       user: { include: { profile: true } },
@@ -39,10 +38,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   // Refund order
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { orderId, reason } = await req.json();
     if (!orderId || !reason) {

@@ -1,14 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/auth";
+import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
 import { processDepositCompletion } from "@/lib/payment/adapter";
 
 export async function GET(req: NextRequest) {
-  const session = await getSessionFromRequest(req);
-  if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const auth = await requireAdminSession(req);
+  if (!auth.ok) return auth.response;
+
+  // Tự động đánh dấu EXPIRED các QR đã quá hạn trước khi thống kê
+  await prisma.deposit.updateMany({
+    where: {
+      status: "PENDING",
+      expiresAt: { lt: new Date() },
+    },
+    data: {
+      status: "EXPIRED",
+      adminNotes: "Tự động hết hạn (quá 15 phút không thanh toán)",
+    },
+  });
 
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
@@ -20,6 +30,7 @@ export async function GET(req: NextRequest) {
 
   const deposits = await prisma.deposit.findMany({
     where,
+    take: 200,
     orderBy: { createdAt: "desc" },
     include: {
       user: {
@@ -33,10 +44,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session || (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
 
     const { depositId, action, notes } = await req.json(); // action: "APPROVE" | "REJECT"
 
