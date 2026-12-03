@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
+import { sendDiscordNotification } from "@/lib/discord";
+import { getVipStatus } from "@/lib/vip";
 
 const purchaseSchema = z.object({
   productId: z.string().min(1, "Product ID is required"),
@@ -158,15 +160,22 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const finalPrice = Math.max(0, subtotal - discountAmount);
-
-    // Kiểm tra trước số dư ví để ghi nhận đơn FAILED rõ ràng khi thiếu tiền
+    // Lấy ví & áp dụng giảm giá VIP tự động dựa theo tổng nạp
     const currentWallet = await prisma.wallet.findUnique({
       where: { userId: session.id },
     });
+    const vip = getVipStatus(currentWallet?.totalDeposited || 0);
+    const afterCoupon = Math.max(0, subtotal - discountAmount);
+    const vipDiscount =
+      vip.discountPercent > 0 && afterCoupon > 0
+        ? Math.round((afterCoupon * vip.discountPercent) / 100)
+        : 0;
+    const totalDiscount = Math.min(subtotal, discountAmount + vipDiscount);
+    const finalPrice = Math.max(0, subtotal - totalDiscount);
+
     if (!currentWallet || currentWallet.balance < finalPrice) {
       const msg = `Số dư ví không đủ (Hiện tại: ${(currentWallet?.balance || 0).toLocaleString("vi-VN")}đ, Cần: ${finalPrice.toLocaleString("vi-VN")}đ). Vui lòng nạp thêm tiền vào ví!`;
-      await createFailedOrderRecord(msg, subtotal, discountAmount, finalPrice);
+      await createFailedOrderRecord(msg, subtotal, totalDiscount, finalPrice);
       return NextResponse.json({ error: msg }, { status: 400 });
     }
 
@@ -202,11 +211,12 @@ export async function POST(req: NextRequest) {
           orderNumber,
           userId: session.id,
           subtotal,
-          discountAmount,
+          discountAmount: totalDiscount,
           totalAmount: finalPrice,
           status: "COMPLETED",
           paymentMethod: "WALLET",
           couponCode: coupon?.code || null,
+          adminNotes: vipDiscount > 0 ? `Ưu đãi ${vip.label} (-${vip.discountPercent}%)` : null,
           items: {
             create: {
               productId: product.id,
@@ -253,19 +263,21 @@ export async function POST(req: NextRequest) {
         data: { salesCount: { increment: 1 } },
       });
 
-      // 6.5 Chia doanh thu tự động về ví Seller (nếu sản phẩm do Seller đăng bán)
+      // 6.5 Chia doanh thu tự động về ví Seller (mặc định 80% Seller / 20% Chủ shop)
+      let sellerShareNet = 0;
       if (product.sellerId && product.sellerId !== session.id && finalPrice > 0) {
         const feeSetting = await tx.websiteSetting.findUnique({
           where: { key: "SELLER_FEE_PERCENT" },
         });
         const feePercent = Math.max(
           0,
-          Math.min(50, parseFloat(feeSetting?.value || "0") || 0)
+          Math.min(50, parseFloat(feeSetting?.value ?? "20") ?? 20)
         );
         const sellerNet = Math.max(
           0,
           Math.round(finalPrice * (1 - feePercent / 100))
         );
+        sellerShareNet = sellerNet;
 
         let sellerWallet = await tx.wallet.findUnique({
           where: { userId: product.sellerId },
@@ -284,11 +296,11 @@ export async function POST(req: NextRequest) {
         const sellerBefore = sellerWallet.balance;
         const sellerAfter = sellerBefore + sellerNet;
 
+        // Không cộng vào totalDeposited để tránh làm sai lệch hạng VIP nạp tiền của Seller
         await tx.wallet.update({
           where: { id: sellerWallet.id },
           data: {
             balance: sellerAfter,
-            totalDeposited: sellerWallet.totalDeposited + sellerNet,
           },
         });
 
@@ -300,7 +312,7 @@ export async function POST(req: NextRequest) {
             balanceBefore: sellerBefore,
             balanceAfter: sellerAfter,
             referenceId: orderNumber,
-            description: `Doanh thu bán "${product.title}" (phí sàn ${feePercent}%)`,
+            description: `Doanh thu bán "${product.title}" (Seller ${100 - feePercent}%, Phí sàn ${feePercent}%)`,
             status: "COMPLETED",
           },
         });
@@ -309,7 +321,7 @@ export async function POST(req: NextRequest) {
           data: {
             userId: product.sellerId,
             title: "Bạn có đơn bán sản phẩm mới!",
-            message: `Khách vừa mua "${product.title}". Ví Seller được cộng +${sellerNet.toLocaleString("vi-VN")}đ.`,
+            message: `Khách vừa mua "${product.title}". Ví Seller được cộng +${sellerNet.toLocaleString("vi-VN")}đ (${100 - feePercent}%).`,
             type: "SUCCESS",
             link: "/dashboard/seller",
           },
@@ -330,7 +342,26 @@ export async function POST(req: NextRequest) {
       return {
         order,
         balanceAfter,
+        sellerShareNet,
       };
+    });
+
+    await sendDiscordNotification({
+      title: "🛒 Đơn Mua Hàng Mới Thành Công",
+      level: "SUCCESS",
+      fields: [
+        { name: "Mã đơn", value: result.order.orderNumber, inline: true },
+        { name: "Khách mua", value: session.email, inline: true },
+        { name: "Sản phẩm", value: product.title, inline: true },
+        {
+          name: "Thanh toán",
+          value: `${finalPrice.toLocaleString("vi-VN")}đ${vipDiscount > 0 ? ` (Đã giảm ${vip.label} -${vip.discountPercent}%)` : ""}`,
+          inline: true,
+        },
+        ...(result.sellerShareNet > 0
+          ? [{ name: "Chia Seller (80%)", value: `${result.sellerShareNet.toLocaleString("vi-VN")}đ`, inline: true }]
+          : []),
+      ],
     });
 
     return NextResponse.json({
@@ -338,6 +369,8 @@ export async function POST(req: NextRequest) {
       message: "Giao dịch thành công! Sản phẩm đã được thêm vào Thư viện của bạn.",
       orderNumber: result.order.orderNumber,
       newBalance: result.balanceAfter,
+      vipDiscount,
+      finalPrice,
     });
   } catch (error: any) {
     console.error("Purchase error:", error);

@@ -6,6 +6,7 @@ interface LogAdminParams {
   targetType:
     | "USER"
     | "SELLER"
+    | "PAYOUT"
     | "PRODUCT"
     | "ORDER"
     | "WALLET"

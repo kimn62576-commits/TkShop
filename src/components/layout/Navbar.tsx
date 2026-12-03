@@ -14,6 +14,7 @@ import DepositModal from "../wallet/DepositModal";
 import WelcomeAnnouncementModal from "../common/WelcomeAnnouncementModal";
 import ThemeToggle from "../common/ThemeToggle";
 import RequireLoginModal from "../auth/RequireLoginModal";
+import { NotificationBell } from "./NotificationBell";
 
 export default function Navbar() {
   const router = useRouter();
@@ -372,7 +373,8 @@ export default function Navbar() {
             </div>
 
             {/* User Section / Authentication - LUÔN flex-shrink-0 ĐẢM BẢO KHÔNG BAO GIỜ BỊ CHE KHUẤT */}
-            <div className="flex-shrink-0 z-30">
+            <div className="flex-shrink-0 z-30 flex items-center gap-2">
+              {user && <NotificationBell />}
               {loading ? (
                 <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
               ) : user ? (

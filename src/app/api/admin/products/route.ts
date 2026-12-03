@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
+import { sendDiscordNotification } from "@/lib/discord";
 import { slugify } from "@/lib/utils";
 
 export async function GET(req: NextRequest) {
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
       include: {
         category: true,
-        images: true,
+        images: { orderBy: { sortOrder: "asc" } },
         files: true,
         versions: true,
         seller: {
@@ -254,14 +255,28 @@ export async function PUT(req: NextRequest) {
         });
       }
 
-      await recordAdminLog({
-        adminId: session.id,
-        action: action === "APPROVE" ? "APPROVE_SELLER_PRODUCT" : "REJECT_SELLER_PRODUCT",
-        targetType: "PRODUCT",
-        targetId: id,
-        details: { title: target.title, status: nextStatus, reviewNote: noteText },
-        ipAddress: req.headers.get("x-forwarded-for"),
-      });
+      await Promise.all([
+        recordAdminLog({
+          adminId: session.id,
+          action: action === "APPROVE" ? "APPROVE_SELLER_PRODUCT" : "REJECT_SELLER_PRODUCT",
+          targetType: "PRODUCT",
+          targetId: id,
+          details: { title: target.title, status: nextStatus, reviewNote: noteText },
+          ipAddress: req.headers.get("x-forwarded-for"),
+        }),
+        sendDiscordNotification({
+          title:
+            action === "APPROVE"
+              ? "✅ Admin Đã Duyệt Sản Phẩm Lên Sàn"
+              : "⛔ Admin Từ Chối Sản Phẩm Seller",
+          level: action === "APPROVE" ? "SUCCESS" : "DANGER",
+          fields: [
+            { name: "Sản phẩm", value: target.title, inline: true },
+            { name: "Admin duyệt", value: session.email, inline: true },
+            { name: "Ghi chú", value: noteText, inline: false },
+          ],
+        }),
+      ]);
 
       return NextResponse.json({
         success: true,
@@ -290,7 +305,20 @@ export async function PUT(req: NextRequest) {
       },
     });
 
-    if (thumbnailUrl) {
+    const multiImages = Array.isArray(body.images)
+      ? body.images.map((s: any) => String(s).trim()).filter((s: string) => s.length >= 5)
+      : [];
+    if (multiImages.length > 0) {
+      await prisma.productImage.deleteMany({ where: { productId: id } });
+      await prisma.productImage.createMany({
+        data: multiImages.slice(0, 8).map((url: string, idx: number) => ({
+          productId: id,
+          imageUrl: url,
+          isThumbnail: idx === 0,
+          sortOrder: idx,
+        })),
+      });
+    } else if (thumbnailUrl) {
       const existingThumb = await prisma.productImage.findFirst({
         where: { productId: id, isThumbnail: true },
       });

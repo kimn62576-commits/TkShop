@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { sendDiscordNotification } from "@/lib/discord";
 import crypto from "crypto";
 
 export interface CardChargePayload {
@@ -359,6 +360,35 @@ export async function checkDoithecaoCardStatus(params: {
  * Xử lý kết quả callback / response từ cổng gạch thẻ
  */
 export async function handleCardCallbackResult(params: {
+  requestId: string;
+  status: number; // 1: Thành công, 2: Sai mệnh giá, 3: Thẻ lỗi, 4: Bảo trì, 99: Chờ xử lý, 100: Thất bại
+  realAmount?: number;
+  declaredAmount?: number;
+  receivedAmount?: number;
+  gatewayPayout?: number;
+  message?: string;
+}) {
+  const outcome: any = await handleCardCallbackResultTx(params);
+  if (outcome?.updatedCard && !outcome?.alreadyProcessed) {
+    const c = outcome.updatedCard;
+    await sendDiscordNotification({
+      title:
+        c.status === "SUCCESS"
+          ? "💳 Nạp Thẻ Cào Thành Công"
+          : "❌ Nạp Thẻ Cào Thất Bại",
+      level: c.status === "SUCCESS" ? "SUCCESS" : "DANGER",
+      fields: [
+        { name: "Mã thẻ", value: c.requestId, inline: true },
+        { name: "Nhà mạng", value: `${c.telco} (${c.declaredAmount.toLocaleString("vi-VN")}đ)`, inline: true },
+        { name: "Thực cộng", value: `${(c.receivedAmount || 0).toLocaleString("vi-VN")}đ`, inline: true },
+        { name: "Ghi chú", value: c.note || "-", inline: false },
+      ],
+    });
+  }
+  return outcome;
+}
+
+async function handleCardCallbackResultTx(params: {
   requestId: string;
   status: number; // 1: Thành công, 2: Sai mệnh giá, 3: Thẻ lỗi, 4: Bảo trì, 99: Chờ xử lý, 100: Thất bại
   realAmount?: number;

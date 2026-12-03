@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "./prisma";
 import { SessionUser, UserRole } from "@/types";
 import { ADMIN_VAULT_COOKIE, verifyVaultCookieValue } from "./admin-security";
+import { getVipStatus } from "./vip";
 
 const JWT_SECRET = process.env.JWT_SECRET || "rbxmarket_fallback_secret_key_2026";
 const COOKIE_NAME = "rbx_session_token";
@@ -73,12 +74,13 @@ function buildSessionUser(
     lastLoginAt: Date | null;
     lastSeenAt: Date | null;
     profile: { displayName: string | null; avatarUrl: string | null; robloxUsername: string | null } | null;
-    wallet: { balance: number } | null;
+    wallet: { balance: number; totalDeposited?: number } | null;
     accounts: { provider: string }[];
   },
   vaultToken?: string | null
 ): SessionUser {
   const hasAdminPin = Boolean(user.adminPinHash);
+  const vipStatus = getVipStatus(user.wallet?.totalDeposited || 0);
   return {
     id: user.id,
     email: user.email,
@@ -100,6 +102,13 @@ function buildSessionUser(
       tokenVersion: user.tokenVersion,
       hasAdminPin,
     }),
+    vip: {
+      tier: vipStatus.tier,
+      label: vipStatus.label,
+      discountPercent: vipStatus.discountPercent,
+      depositBonusPercent: vipStatus.depositBonusPercent,
+      totalDeposited: vipStatus.totalDeposited,
+    },
   };
 }
 

@@ -144,13 +144,12 @@ export default function LoginPage() {
                 <label className="block text-xs font-semibold text-slate-300">
                   Password
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setShowForgotModal(true)}
+                <Link
+                  href="/forgot-password"
                   className="text-xs text-sky-400 hover:text-sky-300 font-medium transition-colors"
                 >
                   Forgot password?
-                </button>
+                </Link>
               </div>
               <div className="relative">
                 <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />

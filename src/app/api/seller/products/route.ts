@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
+import { sendDiscordNotification } from "@/lib/discord";
 import { slugify } from "@/lib/utils";
 import { SessionUser } from "@/types";
 
@@ -22,11 +23,8 @@ const sellerProductSchema = z.object({
   isFree: z.boolean().optional(),
   fileFormat: z.string().optional(),
   robloxVersion: z.string().trim().max(50).optional(),
-  thumbnailUrl: z
-    .string()
-    .trim()
-    .min(5, "Vui lòng cung cấp ảnh sản phẩm (tải từ máy hoặc nhập URL ảnh)")
-    .max(1500000, "Ảnh quá lớn, vui lòng chọn ảnh nhẹ hơn hoặc dùng link URL"),
+  thumbnailUrl: z.string().trim().max(1500000).optional(),
+  images: z.array(z.string().trim().max(1500000)).max(8).optional(),
   description: z
     .string()
     .trim()
@@ -35,6 +33,17 @@ const sellerProductSchema = z.object({
   downloadUrl: z.string().trim().max(1500000).optional().nullable(),
   fileName: z.string().trim().max(120).optional().nullable(),
 });
+
+function normalizeImages(data: { thumbnailUrl?: string; images?: string[] }): string[] {
+  const list = Array.isArray(data.images)
+    ? data.images.map((s) => s.trim()).filter((s) => s.length >= 5)
+    : [];
+  if (list.length > 0) return list.slice(0, 8);
+  if (data.thumbnailUrl && data.thumbnailUrl.trim().length >= 5) {
+    return [data.thumbnailUrl.trim()];
+  }
+  return [];
+}
 
 async function requireSellerAccess(
   req: NextRequest
@@ -76,13 +85,13 @@ export async function GET(req: NextRequest) {
       where.status = status;
     }
 
-    const [products, allSellerProducts, soldItems] = await Promise.all([
+    const [products, allSellerProducts, soldItems, feeSetting] = await Promise.all([
       prisma.product.findMany({
         where,
         orderBy: { createdAt: "desc" },
         include: {
           category: { select: { id: true, name: true, slug: true } },
-          images: { orderBy: { sortOrder: "asc" }, take: 1 },
+          images: { orderBy: { sortOrder: "asc" } },
           files: { orderBy: { createdAt: "desc" }, take: 1 },
         },
       }),
@@ -97,9 +106,16 @@ export async function GET(req: NextRequest) {
         },
         select: { price: true },
       }),
+      prisma.websiteSetting.findUnique({ where: { key: "SELLER_FEE_PERCENT" } }),
     ]);
 
-    const totalRevenue = soldItems.reduce((sum, item) => sum + (item.price || 0), 0);
+    const feePercent = Math.max(
+      0,
+      Math.min(50, parseFloat(feeSetting?.value ?? "20") ?? 20)
+    );
+    const sharePercent = Math.max(0, 100 - feePercent);
+    const grossRevenue = soldItems.reduce((sum, item) => sum + (item.price || 0), 0);
+    const netRevenue = Math.round((grossRevenue * sharePercent) / 100);
 
     return NextResponse.json({
       seller: {
@@ -109,6 +125,10 @@ export async function GET(req: NextRequest) {
         role: session.role,
         walletBalance: session.walletBalance,
       },
+      commission: {
+        feePercent,
+        sharePercent,
+      },
       stats: {
         total: allSellerProducts.length,
         pendingReview: allSellerProducts.filter((p) => p.status === "PENDING_REVIEW").length,
@@ -116,7 +136,8 @@ export async function GET(req: NextRequest) {
         rejected: allSellerProducts.filter((p) => p.status === "REJECTED").length,
         archived: allSellerProducts.filter((p) => p.status === "ARCHIVED").length,
         totalSales: allSellerProducts.reduce((sum, p) => sum + (p.salesCount || 0), 0),
-        totalRevenue,
+        grossRevenue,
+        totalRevenue: netRevenue,
       },
       products,
     });
@@ -153,6 +174,14 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
+    const imageUrls = normalizeImages(data);
+    if (imageUrls.length === 0) {
+      return NextResponse.json(
+        { error: "Vui lòng chọn ít nhất 1 ảnh sản phẩm" },
+        { status: 400 }
+      );
+    }
+
     const isFree = Boolean(data.isFree) || data.price === 0;
     const finalPrice = isFree ? 0 : Math.round(data.price);
     const finalOriginal =
@@ -170,7 +199,7 @@ export async function POST(req: NextRequest) {
 
     const categoryExists = await prisma.productCategory.findUnique({
       where: { id: data.categoryId },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     if (!categoryExists) {
       return NextResponse.json({ error: "Danh mục không hợp lệ" }, { status: 400 });
@@ -195,7 +224,7 @@ export async function POST(req: NextRequest) {
           description: data.description,
           features: JSON.stringify([
             "Đã kiểm tra cấu trúc bởi Seller",
-            `Định dạng ${format}`,
+            `Định dạng ${format} · ${imageUrls.length} ảnh xem trước`,
             "Chờ Admin phê duyệt trước khi hiển thị công khai",
           ]),
           price: finalPrice,
@@ -212,13 +241,13 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      await tx.productImage.create({
-        data: {
+      await tx.productImage.createMany({
+        data: imageUrls.map((url, idx) => ({
           productId: product.id,
-          imageUrl: data.thumbnailUrl,
-          isThumbnail: true,
-          sortOrder: 0,
-        },
+          imageUrl: url,
+          isThumbnail: idx === 0,
+          sortOrder: idx,
+        })),
       });
 
       await tx.productFile.create({
@@ -242,7 +271,6 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // Gửi thông báo tới các tài khoản Admin
       const admins = await tx.user.findMany({
         where: { role: { in: ["ADMIN", "SUPER_ADMIN"] }, isBanned: false },
         select: { id: true },
@@ -260,6 +288,22 @@ export async function POST(req: NextRequest) {
       }
 
       return product;
+    });
+
+    await sendDiscordNotification({
+      title: "📦 Seller Đăng Sản Phẩm Chờ Kiểm Duyệt",
+      description: `**${created.title}** đang chờ Admin kiểm duyệt lên sàn.`,
+      level: "WARNING",
+      fields: [
+        { name: "Seller", value: `${session.displayName} (${session.email})`, inline: true },
+        {
+          name: "Giá bán",
+          value: isFree ? "Miễn phí" : `${finalPrice.toLocaleString("vi-VN")}đ`,
+          inline: true,
+        },
+        { name: "Danh mục", value: categoryExists.name, inline: true },
+        { name: "Số ảnh", value: `${imageUrls.length} ảnh`, inline: true },
+      ],
     });
 
     return NextResponse.json({
@@ -325,6 +369,14 @@ export async function PUT(req: NextRequest) {
     }
 
     const data = parsed.data;
+    const imageUrls = normalizeImages(data);
+    if (imageUrls.length === 0) {
+      return NextResponse.json(
+        { error: "Vui lòng giữ ít nhất 1 ảnh sản phẩm" },
+        { status: 400 }
+      );
+    }
+
     const isFree = Boolean(data.isFree) || data.price === 0;
     const finalPrice = isFree ? 0 : Math.round(data.price);
     const finalOriginal =
@@ -340,7 +392,6 @@ export async function PUT(req: NextRequest) {
       : existing.fileFormat;
 
     const updated = await prisma.$transaction(async (tx) => {
-      // Mọi thay đổi từ Seller phải quay lại hàng chờ kiểm duyệt của Admin
       const p = await tx.product.update({
         where: { id: productId },
         data: {
@@ -361,22 +412,15 @@ export async function PUT(req: NextRequest) {
         },
       });
 
-      const thumb = existing.images.find((img) => img.isThumbnail) || existing.images[0];
-      if (thumb) {
-        await tx.productImage.update({
-          where: { id: thumb.id },
-          data: { imageUrl: data.thumbnailUrl },
-        });
-      } else {
-        await tx.productImage.create({
-          data: {
-            productId: existing.id,
-            imageUrl: data.thumbnailUrl,
-            isThumbnail: true,
-            sortOrder: 0,
-          },
-        });
-      }
+      await tx.productImage.deleteMany({ where: { productId: existing.id } });
+      await tx.productImage.createMany({
+        data: imageUrls.map((url, idx) => ({
+          productId: existing.id,
+          imageUrl: url,
+          isThumbnail: idx === 0,
+          sortOrder: idx,
+        })),
+      });
 
       if (data.downloadUrl !== undefined) {
         const latestFile = existing.files[0];
@@ -393,6 +437,13 @@ export async function PUT(req: NextRequest) {
       }
 
       return p;
+    });
+
+    await sendDiscordNotification({
+      title: "✏️ Seller Gửi Duyệt Lại Sản Phẩm",
+      description: `**${updated.title}** vừa được cập nhật (${imageUrls.length} ảnh) và chờ duyệt lại.`,
+      level: "INFO",
+      fields: [{ name: "Seller", value: session.email, inline: true }],
     });
 
     return NextResponse.json({

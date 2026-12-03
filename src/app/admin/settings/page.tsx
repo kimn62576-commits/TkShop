@@ -9,6 +9,14 @@ export default function AdminSettingsPage() {
     CURRENCY_SYMBOL: "đ",
     SUPPORT_EMAIL: "support@robloxmarket.dev",
     MAINTENANCE_MODE: "false",
+    SELLER_FEE_PERCENT: "20",
+    DISCORD_WEBHOOK_URL: "",
+    RESEND_API_KEY: "",
+    EMAIL_FROM: "TKSHOP.VN <onboarding@resend.dev>",
+    SMTP_HOST: "",
+    SMTP_PORT: "587",
+    SMTP_USER: "",
+    SMTP_PASS: "",
   });
 
   const [bankConfig, setBankConfig] = useState({
@@ -175,6 +183,120 @@ export default function AdminSettingsPage() {
               className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono text-xs"
             />
             <p className="text-[10px] text-dark-muted mt-1">Dùng để xác thực chữ ký số HMAC-SHA256 của Webhook chuyển khoản.</p>
+          </div>
+        </div>
+
+        {/* Discord Webhook & Seller Revenue Split */}
+        <div className="bg-dark-card border border-dark-border rounded-2xl p-6 space-y-4">
+          <h3 className="font-bold text-sm text-white flex items-center gap-2 border-b border-dark-border pb-3">
+            <Shield className="w-4 h-4 text-[#5865F2]" />
+            <span>Discord Webhook & Chia Doanh Thu Seller</span>
+          </h3>
+
+          <div>
+            <label className="block font-semibold text-dark-text mb-1">
+              DISCORD WEBHOOK URL (NHẬN THÔNG BÁO ĐƠN / RÚT TIỀN / DUYỆT BÀI)
+            </label>
+            <input
+              type="url"
+              value={settings.DISCORD_WEBHOOK_URL || ""}
+              onChange={(e) => setSettings({ ...settings, DISCORD_WEBHOOK_URL: e.target.value })}
+              placeholder="https://discord.com/api/webhooks/..."
+              className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono text-xs"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block font-semibold text-dark-text mb-1">
+                PHÍ SÀN CHỦ SHOP THU (%) - MẶC ĐỊNH 20%
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={settings.SELLER_FEE_PERCENT ?? "20"}
+                onChange={(e) => setSettings({ ...settings, SELLER_FEE_PERCENT: e.target.value })}
+                className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+              />
+              <p className="text-[10px] text-emerald-400 mt-1">
+                Seller nhận {Math.max(0, 100 - (Number(settings.SELLER_FEE_PERCENT) || 0))}% giá trị đơn hàng.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Email Reset Password (Resend / SMTP) */}
+        <div className="bg-dark-card border border-dark-border rounded-2xl p-6 space-y-4">
+          <h3 className="font-bold text-sm text-white flex items-center gap-2 border-b border-dark-border pb-3">
+            <Settings className="w-4 h-4 text-sky-400" />
+            <span>Cấu Hình Gửi Email Quên Mật Khẩu (Resend hoặc SMTP)</span>
+          </h3>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block font-semibold text-dark-text mb-1">RESEND API KEY</label>
+              <input
+                type="password"
+                value={settings.RESEND_API_KEY || ""}
+                onChange={(e) => setSettings({ ...settings, RESEND_API_KEY: e.target.value })}
+                placeholder="re_xxxxxxxx..."
+                className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-dark-text mb-1">EMAIL NGƯỜI GỬI (FROM)</label>
+              <input
+                type="text"
+                value={settings.EMAIL_FROM || ""}
+                onChange={(e) => setSettings({ ...settings, EMAIL_FROM: e.target.value })}
+                placeholder="TKSHOP.VN <no-reply@domain.com>"
+                className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-dark-text mb-1">SMTP HOST (NẾU DÙNG SMTP)</label>
+              <input
+                type="text"
+                value={settings.SMTP_HOST || ""}
+                onChange={(e) => setSettings({ ...settings, SMTP_HOST: e.target.value })}
+                placeholder="smtp.gmail.com"
+                className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-dark-text mb-1">SMTP PORT</label>
+              <input
+                type="text"
+                value={settings.SMTP_PORT || "587"}
+                onChange={(e) => setSettings({ ...settings, SMTP_PORT: e.target.value })}
+                className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-dark-text mb-1">SMTP USER</label>
+              <input
+                type="text"
+                value={settings.SMTP_USER || ""}
+                onChange={(e) => setSettings({ ...settings, SMTP_USER: e.target.value })}
+                placeholder="email@gmail.com"
+                className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-dark-text mb-1">SMTP APP PASSWORD</label>
+            <input
+              type="password"
+              value={settings.SMTP_PASS || ""}
+              onChange={(e) => setSettings({ ...settings, SMTP_PASS: e.target.value })}
+              placeholder="••••••••••••"
+              className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+            />
           </div>
         </div>
 

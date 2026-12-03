@@ -61,6 +61,8 @@ function TxStatusBadge({ status }: { status: string }) {
 
 export default function WalletPage() {
   const [userData, setUserData] = useState<any>(null);
+  const [rewardsData, setRewardsData] = useState<any>(null);
+  const [claimingKey, setClaimingKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"ALL" | "WALLET" | "VIETQR" | "CARD" | "ORDERS">("ALL");
@@ -69,15 +71,43 @@ export default function WalletPage() {
 
   const fetchUserData = useCallback(async () => {
     try {
-      const res = await fetch("/api/user/profile", { cache: "no-store" });
-      const data = await res.json();
+      const [profRes, rewRes] = await Promise.all([
+        fetch("/api/user/profile", { cache: "no-store" }),
+        fetch("/api/rewards", { cache: "no-store" }),
+      ]);
+      const data = await profRes.json();
       setUserData(data.user);
+      if (rewRes.ok) {
+        const rewJson = await rewRes.json();
+        setRewardsData(rewJson);
+      }
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const handleClaimReward = async (milestoneKey: string) => {
+    setClaimingKey(milestoneKey);
+    try {
+      const res = await fetch("/api/rewards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ milestoneKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Không thể nhận quà");
+        return;
+      }
+      alert(data.message);
+      window.dispatchEvent(new Event("refreshUser"));
+      await fetchUserData();
+    } finally {
+      setClaimingKey(null);
+    }
+  };
 
   useEffect(() => {
     fetchUserData();
@@ -284,6 +314,97 @@ export default function WalletPage() {
           </span>
         </div>
       </div>
+
+      {/* Khối Hạng VIP Member & Quà Nạp Tích Lũy */}
+      {rewardsData?.vip && (
+        <div className="bg-[#162036] border border-amber-500/30 rounded-lg p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#263554] pb-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                <h3 className="text-sm font-semibold text-[#F1F3F6] uppercase tracking-wider">
+                  Đặc Quyền VIP Member & Quà Tích Lũy Nạp
+                </h3>
+                <span className="px-2.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-mono font-bold">
+                  {rewardsData.vip.label}
+                </span>
+              </div>
+              <p className="text-xs text-[#929BAA]">
+                Giảm tự động{" "}
+                <strong className="text-emerald-400">
+                  {rewardsData.vip.discountPercent}%
+                </strong>{" "}
+                khi mua mọi sản phẩm · Thưởng thêm{" "}
+                <strong className="text-amber-300">
+                  +{rewardsData.vip.depositBonusPercent}%
+                </strong>{" "}
+                khi nạp VietQR
+                {rewardsData.vip.nextTier
+                  ? ` · Cần nạp thêm ${formatVND(
+                      rewardsData.vip.remainingToNext
+                    )} để lên ${rewardsData.vip.nextTier.label}`
+                  : " · Đã đạt hạng cao nhất!"}
+              </p>
+            </div>
+            <div className="w-full sm:w-52 space-y-1">
+              <div className="flex justify-between text-[10px] font-mono text-[#929BAA]">
+                <span>Tiến độ lên hạng</span>
+                <span>{rewardsData.vip.progressPercent}%</span>
+              </div>
+              <div className="h-2 rounded-full bg-[#0B111E] overflow-hidden border border-[#263554]">
+                <div
+                  style={{ width: `${rewardsData.vip.progressPercent}%` }}
+                  className="h-full bg-gradient-to-r from-amber-400 to-sky-400"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {(rewardsData.milestones || []).map((m: any) => (
+              <div
+                key={m.key}
+                className={`p-3.5 rounded-lg border space-y-2 flex flex-col justify-between ${
+                  m.claimed
+                    ? "bg-[#0B111E]/60 border-emerald-500/30"
+                    : m.eligible
+                      ? "bg-amber-500/10 border-amber-400/50"
+                      : "bg-[#0B111E] border-[#263554]"
+                }`}
+              >
+                <div>
+                  <p className="text-xs font-semibold text-[#F1F3F6]">{m.title}</p>
+                  <p className="text-[11px] font-mono text-amber-300 font-bold mt-0.5">
+                    Thưởng +{formatVND(m.rewardAmount)}
+                  </p>
+                  <p className="text-[10px] text-[#929BAA] mt-1">
+                    Điều kiện: Tổng nạp {formatVND(m.requiredDeposited)}
+                  </p>
+                </div>
+
+                {m.claimed ? (
+                  <span className="text-center py-1.5 rounded bg-emerald-500/10 text-emerald-400 text-[11px] font-mono font-semibold">
+                    ✓ Đã Nhận Quà
+                  </span>
+                ) : m.eligible ? (
+                  <button
+                    type="button"
+                    disabled={claimingKey === m.key}
+                    onClick={() => handleClaimReward(m.key)}
+                    className="py-1.5 rounded bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    {claimingKey === m.key ? "Đang nhận..." : "Nhận Ngay"}
+                  </button>
+                ) : (
+                  <span className="text-center py-1.5 rounded bg-[#162036] text-[#626D7D] text-[10px] font-mono">
+                    Chưa đủ mốc nạp
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Bảng Lịch Sử Hợp Nhất Toàn Diện */}
       <div className="bg-[#162036] border border-[#263554] rounded-lg p-5 sm:p-6 space-y-5">

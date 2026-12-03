@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
 
     const feePercent = Math.max(
       0,
-      Math.min(50, parseFloat(feeSetting?.value || "0") || 0)
+      Math.min(50, parseFloat(feeSetting?.value || "20") || 0)
     );
 
     return NextResponse.json({

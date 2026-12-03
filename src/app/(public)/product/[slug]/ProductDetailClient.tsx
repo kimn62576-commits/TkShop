@@ -42,6 +42,15 @@ export default function ProductDetailClient({
   const [reviewComment, setReviewComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewsList, setReviewsList] = useState(product.reviews || []);
+  const [replyingId, setReplyingId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+
+  const canReplyReviews = Boolean(
+    currentUser &&
+      (currentUser.role === "ADMIN" ||
+        currentUser.role === "SUPER_ADMIN" ||
+        (product.sellerId && product.sellerId === currentUser.id))
+  );
 
   const images = product.images && product.images.length > 0
     ? product.images.map((img: any) => img.imageUrl)
@@ -119,6 +128,8 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           id: data.review.id,
           rating: reviewRating,
           comment: reviewComment,
+          isVerifiedPurchase: true,
+          sellerReply: null,
           createdAt: new Date().toISOString(),
           user: {
             profile: {
@@ -127,7 +138,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
             },
           },
         },
-        ...reviewsList,
+        ...reviewsList.filter((r: any) => r.id !== data.review.id),
       ]);
 
       setReviewComment("");
@@ -139,13 +150,37 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
     }
   };
 
+  const handleReplySubmit = async (reviewId: string) => {
+    if (!replyText.trim()) return;
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviewId, reply: replyText.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setReviewsList((prev: any[]) =>
+        prev.map((r) =>
+          r.id === reviewId
+            ? { ...r, sellerReply: replyText.trim(), repliedAt: new Date().toISOString() }
+            : r
+        )
+      );
+      setReplyingId(null);
+      setReplyText("");
+    } catch (err: any) {
+      alert("Lỗi: " + err.message);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-20">
       
       {/* 01. KHUNG SẢN PHẨM & KHỐI MUA HÀNG (BỐ CỤC 2 CỘT CHUẨN MẪU OXARYN) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
         
-        {/* Cột Trái: Ảnh Lớn + Dãy 4 Thumbnail Bên Dưới */}
+        {/* Cột Trái: Ảnh Lớn + Dãy Thumbnail (hỗ trợ tối đa 8 ảnh) */}
         <div className="lg:col-span-7 space-y-4">
           <div className="relative aspect-[4/3] bg-white/95 border border-slate-200 rounded-lg overflow-hidden">
             <img
@@ -162,21 +197,44 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>KIỂM ĐỊNH STUDIO</span>
             </div>
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveImageIndex((prev) => (prev - 1 + images.length) % images.length)
+                  }
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center"
+                >
+                  <ChevronRight className="w-4 h-4 rotate-180" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveImageIndex((prev) => (prev + 1) % images.length)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <span className="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/60 text-white text-[10px] font-mono">
+                  {activeImageIndex + 1}/{images.length}
+                </span>
+              </>
+            )}
           </div>
 
-          {/* Dãy 4 Thumbnail ngay phía dưới ảnh lớn */}
+          {/* Dãy Thumbnail (lên tới 8 ảnh) */}
           <div className="grid grid-cols-4 gap-3">
-            {images.slice(0, 4).map((imgUrl: string, idx: number) => (
+            {images.slice(0, 8).map((imgUrl: string, idx: number) => (
               <button
                 key={idx}
                 onClick={() => setActiveImageIndex(idx)}
                 className={`relative aspect-[4/3] rounded overflow-hidden border transition-all ${
                   activeImageIndex === idx
-                    ? "border-[#38BDF8] ring-1 ring-[#38BDF8]"
+                    ? "border-[#38BDF8] ring-2 ring-[#38BDF8]"
                     : "border-slate-200 opacity-60 hover:opacity-100"
                 }`}
               >
-                <img src={imgUrl} alt="Ảnh thu nhỏ" className="w-full h-full object-cover" />
+                <img src={imgUrl} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-cover" />
               </button>
             ))}
           </div>
@@ -229,13 +287,21 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
           {/* Giá Bán & Ghi Chú Giao Hàng Số */}
           <div className="space-y-1 pt-2 border-t border-slate-200">
-            <div className="flex items-baseline gap-3">
+            <div className="flex items-baseline gap-3 flex-wrap">
               <span className="text-3xl font-semibold text-slate-900">
                 {product.isFree ? "Miễn Phí" : formatVND(product.price)}
               </span>
               {product.originalPrice && product.originalPrice > product.price && !product.isFree && (
                 <span className="text-sm text-slate-400 line-through font-mono">
                   {formatVND(product.originalPrice)}
+                </span>
+              )}
+              {!product.isFree && currentUser?.vip?.discountPercent > 0 && (
+                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[11px] font-mono font-semibold text-amber-700">
+                  {currentUser.vip.label}: -{currentUser.vip.discountPercent}% →{" "}
+                  {formatVND(
+                    Math.round(product.price * (1 - currentUser.vip.discountPercent / 100))
+                  )}
                 </span>
               )}
             </div>
@@ -571,57 +637,88 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           </span>
         </div>
 
-        {/* Lưới 3 Card Đánh Giá */}
+        {/* Lưới Đánh Giá Đã Mua Hàng */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {reviewsList.length > 0 ? (
-            reviewsList.slice(0, 3).map((rev: any) => (
+            reviewsList.slice(0, 6).map((rev: any) => (
               <div key={rev.id} className="p-5 rounded-lg bg-white/95 border border-slate-200 space-y-3 flex flex-col justify-between">
                 <div className="space-y-2">
-                  <div className="flex items-center text-amber-400">
-                    {[...Array(rev.rating || 5)].map((_, i) => (
-                      <Star key={i} className="w-3 h-3 fill-current" />
-                    ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center text-amber-400">
+                      {[...Array(rev.rating || 5)].map((_, i) => (
+                        <Star key={i} className="w-3 h-3 fill-current" />
+                      ))}
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-700">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Đã Mua Hàng
+                    </span>
                   </div>
                   <p className="text-xs text-slate-900 leading-relaxed italic">
                     &quot;{rev.comment}&quot;
                   </p>
+                  {rev.sellerReply && (
+                    <div className="p-2.5 rounded bg-sky-50 border border-sky-200 text-[11px] text-slate-800 space-y-0.5">
+                      <span className="font-bold text-sky-700 block">Phản hồi từ Người bán:</span>
+                      <p>{rev.sellerReply}</p>
+                    </div>
+                  )}
                 </div>
-                <div className="pt-2 border-t border-slate-200">
-                  <p className="text-xs font-medium text-slate-900">{rev.user?.profile?.displayName || "Lập Trình Viên Đã Mua"}</p>
-                  <p className="text-[10px] text-emerald-400 font-mono">Đã Mua Sản Phẩm</p>
+                <div className="pt-2 border-t border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-slate-900">
+                      {rev.user?.profile?.displayName || rev.user?.displayName || "Lập Trình Viên Đã Mua"}
+                    </p>
+                    {canReplyReviews && !rev.sellerReply && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyingId(rev.id);
+                          setReplyText("");
+                        }}
+                        className="text-[10px] font-semibold text-blue-600 hover:underline"
+                      >
+                        Trả lời
+                      </button>
+                    )}
+                  </div>
+                  {replyingId === rev.id && (
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        placeholder="Nhập phản hồi..."
+                        className="flex-1 px-2 py-1 rounded bg-slate-50 border border-slate-300 text-xs text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleReplySubmit(rev.id)}
+                        className="px-2.5 py-1 rounded bg-sky-500 text-white text-[10px] font-bold"
+                      >
+                        Gửi
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))
           ) : (
-            [
-              { name: "Sarah Chen", role: "Trưởng Nhóm Chiến Đấu", quote: "Chất lượng code và âm thanh tuyệt hảo. Rất đáng giá cho một dự án game bắn súng quy mô lớn." },
-              { name: "Marcus Rivera", role: "Lập Trình Viên Trưởng", quote: "Kiến trúc framework cực kỳ mạch lạc. Dễ dàng tùy biến thêm súng và skin mà không bị xung đột netcode." },
-              { name: "Emma Thompson", role: "Họa Sĩ Kỹ Thuật", quote: "Vật liệu PBR và hiệu ứng đạn đạo hiển thị mượt mà. Không làm giảm FPS ngay cả trên thiết bị di động." },
-            ].map((mock, i) => (
-              <div key={i} className="p-5 rounded-lg bg-white/95 border border-slate-200 space-y-3 flex flex-col justify-between">
-                <div className="space-y-2">
-                  <div className="flex items-center text-amber-400">
-                    {[...Array(5)].map((_, idx) => (
-                      <Star key={idx} className="w-3 h-3 fill-current" />
-                    ))}
-                  </div>
-                  <p className="text-xs text-slate-900 leading-relaxed italic">
-                    &quot;{mock.quote}&quot;
-                  </p>
-                </div>
-                <div className="pt-2 border-t border-slate-200">
-                  <p className="text-xs font-medium text-slate-900">{mock.name}</p>
-                  <p className="text-[10px] text-emerald-400 font-mono">Đã Mua Sản Phẩm</p>
-                </div>
-              </div>
-            ))
+            <div className="md:col-span-3 p-6 rounded-lg bg-white/95 border border-slate-200 text-center text-xs text-slate-600">
+              Chưa có đánh giá nào cho sản phẩm này. Hãy mua sản phẩm để gửi đánh giá <strong className="text-emerald-700">Đã Mua Hàng</strong> đầu tiên!
+            </div>
           )}
         </div>
 
-        {/* Khung Gửi Đánh Giá Cho Người Dùng Đã Đăng Nhập */}
-        {currentUser && (
+        {/* Khung Gửi Đánh Giá Chỉ Dành Cho Người Đã Mua Sản Phẩm */}
+        {currentUser && isPurchased ? (
           <form onSubmit={handleReviewSubmit} className="p-5 rounded-lg bg-white/95 border border-slate-200 space-y-3 max-w-xl">
-            <h4 className="text-xs font-semibold text-slate-900">Gửi Đánh Giá Của Bạn</h4>
+            <h4 className="text-xs font-semibold text-slate-900 flex items-center gap-2">
+              <span>Gửi Đánh Giá Của Bạn</span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">
+                ✓ Đã Xác Thực Sở Hữu
+              </span>
+            </h4>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-600">Số sao đánh giá:</span>
               <select
@@ -632,6 +729,8 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                 <option value={5}>5 Sao - Xuất sắc</option>
                 <option value={4}>4 Sao - Tốt</option>
                 <option value={3}>3 Sao - Trung bình</option>
+                <option value={2}>2 Sao - Tạm ổn</option>
+                <option value={1}>1 Sao - Chưa hài lòng</option>
               </select>
             </div>
             <textarea
@@ -649,7 +748,11 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               {submittingReview ? "Đang gửi..." : "Gửi Đánh Giá"}
             </button>
           </form>
-        )}
+        ) : currentUser ? (
+          <p className="text-xs text-slate-500 font-mono">
+            * Chỉ khách hàng đã mua (hoặc nhận) sản phẩm này mới có thể gửi đánh giá Đã Mua Hàng.
+          </p>
+        ) : null}
       </section>
 
       {/* 07. BANNER KÊU GỌI HÀNH ĐỘNG "HOÀN THIỆN TRẢI NGHIỆM PHÁT TRIỂN" (MẪU OXARYN) */}
@@ -709,7 +812,12 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       <PurchaseModal
         isOpen={purchaseModalOpen}
         onClose={() => setPurchaseModalOpen(false)}
-        product={product}
+        product={{
+          ...product,
+          thumbnail: images[0],
+        }}
+        userBalance={currentUser?.walletBalance || 0}
+        vip={currentUser?.vip || null}
         onSuccess={() => {
           setIsPurchased(true);
           setPurchaseModalOpen(false);

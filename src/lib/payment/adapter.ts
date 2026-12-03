@@ -1,5 +1,7 @@
 import crypto from "crypto";
 import { prisma } from "../prisma";
+import { sendDiscordNotification } from "../discord";
+import { getVipStatus } from "../vip";
 
 export interface WebhookPayload {
   transactionCode: string;
@@ -36,7 +38,7 @@ export async function processDepositCompletion({
   }
 
   // Database Transaction to guarantee ACID consistency and idempotency
-  return await prisma.$transaction(async (tx) => {
+  const txResult = await prisma.$transaction(async (tx) => {
     const deposit = await tx.deposit.findUnique({
       where: { transactionCode: transactionCode.toUpperCase() },
       include: {
@@ -56,6 +58,7 @@ export async function processDepositCompletion({
         alreadyProcessed: true,
         deposit,
         newBalance: deposit.user?.wallet?.balance || 0,
+        finalCredit: 0,
       };
     }
 
@@ -73,8 +76,9 @@ export async function processDepositCompletion({
       });
     }
 
-    // Cộng tiền dựa trên số tiền thực tế nhận từ ngân hàng + 20% khuyến mãi
-    const bonusRate = 0.2;
+    // Cộng tiền: 20% khuyến mãi hệ thống + thưởng thêm theo cấp VIP hiện tại
+    const vip = getVipStatus(wallet.totalDeposited);
+    const bonusRate = 0.2 + vip.depositBonusPercent / 100;
     const finalCredit = Math.round(amount * (1 + bonusRate));
     const currentBalance = wallet.balance;
     const newBalance = currentBalance + finalCredit;
@@ -98,6 +102,7 @@ export async function processDepositCompletion({
       },
     });
 
+    const bonusPct = Math.round(bonusRate * 100);
     // 5. Ghi lịch sử biến động số dư
     await tx.walletTransaction.create({
       data: {
@@ -107,7 +112,7 @@ export async function processDepositCompletion({
         balanceBefore: currentBalance,
         balanceAfter: newBalance,
         referenceId: deposit.transactionCode,
-        description: `Nạp tiền VietQR (${deposit.transactionCode}) +20% Khuyến mại`,
+        description: `Nạp tiền VietQR (${deposit.transactionCode}) +${bonusPct}% (${vip.label})`,
         status: "COMPLETED",
       },
     });
@@ -117,9 +122,10 @@ export async function processDepositCompletion({
       await tx.notification.create({
         data: {
           userId: deposit.userId,
-          title: "Nạp tiền thành công! (+20% Khuyến mại)",
-          message: `Ví của bạn đã được cộng ${finalCredit.toLocaleString("vi-VN")} VNĐ (Gốc: ${amount.toLocaleString("vi-VN")} VNĐ + Thưởng 20%). Số dư mới: ${newBalance.toLocaleString("vi-VN")} VNĐ.`,
+          title: `Nạp tiền thành công! (+${bonusPct}%)`,
+          message: `Ví của bạn đã được cộng ${finalCredit.toLocaleString("vi-VN")} VNĐ (Gốc: ${amount.toLocaleString("vi-VN")} VNĐ + Thưởng ${bonusPct}%). Số dư mới: ${newBalance.toLocaleString("vi-VN")} VNĐ.`,
           type: "WALLET",
+          link: "/dashboard/wallet",
         },
       });
     } catch {
@@ -130,6 +136,28 @@ export async function processDepositCompletion({
       alreadyProcessed: false,
       deposit: updatedDeposit,
       newBalance,
+      finalCredit,
+      userEmail: deposit.user.email,
+      vipLabel: vip.label,
     };
   });
+
+  if (!txResult.alreadyProcessed && txResult.finalCredit > 0) {
+    await sendDiscordNotification({
+      title: "💳 Nạp Tiền VietQR (SePay) Thành Công",
+      level: "SUCCESS",
+      fields: [
+        { name: "Mã GD", value: txResult.deposit.transactionCode, inline: true },
+        { name: "Khách hàng", value: txResult.userEmail || txResult.deposit.userId, inline: true },
+        { name: "Gốc nhận", value: `${amount.toLocaleString("vi-VN")}đ`, inline: true },
+        {
+          name: "Thực cộng (+KM/VIP)",
+          value: `${txResult.finalCredit.toLocaleString("vi-VN")}đ (${txResult.vipLabel})`,
+          inline: true,
+        },
+      ],
+    });
+  }
+
+  return txResult;
 }

@@ -15,13 +15,22 @@ import {
   Percent,
   ShieldOff,
   AlertCircle,
+  Landmark,
+  Clock,
+  XCircle,
+  QrCode,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
+import { generateVietQRUrl, getBankBin } from "@/lib/payment/vietqr";
 
 export default function AdminSellersPage() {
+  const [sectionTab, setSectionTab] = useState<"SELLERS" | "PAYOUTS">("SELLERS");
   const [sellers, setSellers] = useState<any[]>([]);
   const [candidates, setCandidates] = useState<any[]>([]);
-  const [feePercent, setFeePercent] = useState<number>(0);
+  const [feePercent, setFeePercent] = useState<number>(20);
+  const [payouts, setPayouts] = useState<any[]>([]);
+  const [pendingPayoutCount, setPendingPayoutCount] = useState<number>(0);
+  const [payoutStatusFilter, setPayoutStatusFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [savingFee, setSavingFee] = useState(false);
@@ -37,48 +46,59 @@ export default function AdminSellersPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  // Hộp thông tin tài khoản vừa tạo / vừa reset để Admin copy gửi cho Seller
   const [issuedCreds, setIssuedCreds] = useState<{
     email: string;
     password: string;
     displayName?: string;
   } | null>(null);
 
-  // Modal quản lý Seller bất kỳ lúc nào (Khóa/Mở, Reset MK, Thu hồi quyền Seller)
   const [manageSeller, setManageSeller] = useState<any | null>(null);
   const [banReason, setBanReason] = useState("");
   const [hideProductsOnAction, setHideProductsOnAction] = useState(true);
   const [customResetPass, setCustomResetPass] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchSellers = useCallback(async () => {
+  // Modal VietQR chuyển khoản trả Seller nhanh
+  const [qrPayout, setQrPayout] = useState<any | null>(null);
+
+  const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(
-        `/api/admin/sellers?q=${encodeURIComponent(search)}`,
-        { cache: "no-store" }
-      );
-      if (res.status === 423) {
+      const [selRes, payRes] = await Promise.all([
+        fetch(`/api/admin/sellers?q=${encodeURIComponent(search)}`, { cache: "no-store" }),
+        fetch(`/api/admin/payouts?status=${encodeURIComponent(payoutStatusFilter)}`, {
+          cache: "no-store",
+        }),
+      ]);
+
+      if (selRes.status === 423 || payRes.status === 423) {
         window.dispatchEvent(new Event("adminVaultLocked"));
         return;
       }
-      const data = await res.json();
-      setSellers(data.sellers || []);
-      setCandidates(data.candidateUsers || []);
-      setFeePercent(data.sellerFeePercent ?? 0);
-      if (data.candidateUsers?.length > 0 && !upgradeUserId) {
-        setUpgradeUserId(data.candidateUsers[0].id);
+
+      const selData = await selRes.json();
+      setSellers(selData.sellers || []);
+      setCandidates(selData.candidateUsers || []);
+      setFeePercent(selData.sellerFeePercent ?? 20);
+      if (selData.candidateUsers?.length > 0 && !upgradeUserId) {
+        setUpgradeUserId(selData.candidateUsers[0].id);
+      }
+
+      if (payRes.ok) {
+        const payData = await payRes.json();
+        setPayouts(payData.payouts || []);
+        setPendingPayoutCount(payData.pendingCount || 0);
       }
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
-  }, [search, upgradeUserId]);
+  }, [search, payoutStatusFilter, upgradeUserId]);
 
   useEffect(() => {
-    fetchSellers();
-  }, [fetchSellers]);
+    fetchAll();
+  }, [fetchAll]);
 
   const handleCreateOrPromote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,7 +136,7 @@ export default function AdminSellersPage() {
       } else {
         alert(data.message || "Thành công!");
       }
-      await fetchSellers();
+      await fetchAll();
     } catch {
       setCreateError("Lỗi kết nối máy chủ");
     } finally {
@@ -134,7 +154,9 @@ export default function AdminSellersPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message || "Đã cập nhật phí sàn Seller");
+        alert(
+          `${data.message} (Seller nhận ${100 - feePercent}% · Chủ shop nhận ${feePercent}%)`
+        );
       } else {
         alert(data.error || "Lỗi cập nhật");
       }
@@ -172,10 +194,51 @@ export default function AdminSellersPage() {
       } else {
         alert(data.message || "Cập nhật thành công!");
       }
-      await fetchSellers();
+      await fetchAll();
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const handlePayoutAction = async (
+    payout: any,
+    action: "APPROVE" | "REJECT"
+  ) => {
+    let adminNote = "";
+    if (action === "REJECT") {
+      const reason = prompt(
+        `Nhập lý do từ chối lệnh rút ${payout.payoutCode} (${formatVND(
+          payout.amount
+        )}) để hoàn tiền về ví Seller:`
+      );
+      if (reason === null) return;
+      adminNote = reason.trim() || "Thông tin ngân hàng chưa hợp lệ";
+    } else if (
+      !confirm(
+        `Xác nhận bạn ĐÃ CHUYỂN KHOẢN ${formatVND(payout.amount)} tới ${
+          payout.bankName
+        } - ${payout.bankAccountNumber} (${payout.bankAccountName})?`
+      )
+    ) {
+      return;
+    }
+
+    const res = await fetch("/api/admin/payouts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        payoutId: payout.id,
+        action,
+        adminNote,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "Lỗi xử lý lệnh rút");
+      return;
+    }
+    setQrPayout(null);
+    await fetchAll();
   };
 
   const copyCredentials = () => {
@@ -192,10 +255,10 @@ export default function AdminSellersPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold text-[#F1F3F6] tracking-tight flex items-center gap-2">
             <Store className="w-5 h-5 text-[#38BDF8]" />
-            <span>Quản Lý & Cấp Tài Khoản Seller</span>
+            <span>Quản Lý Seller & Chi Trả Doanh Thu</span>
           </h1>
           <p className="text-xs text-[#929BAA] mt-1">
-            Admin tự khởi tạo, cấp mật khẩu, theo dõi doanh thu và khóa/thu hồi quyền Seller bất kỳ lúc nào.
+            Cấp tài khoản Seller, chia doanh thu ({100 - feePercent}% Seller / {feePercent}% Chủ shop) và duyệt lệnh rút tiền.
           </p>
         </div>
 
@@ -234,7 +297,34 @@ export default function AdminSellersPage() {
         </div>
       </div>
 
-      {/* Hộp hiển thị thông tin tài khoản Seller vừa tạo / vừa reset mật khẩu */}
+      {/* Tabs chuyển: Danh sách Seller | Lệnh Rút Tiền Seller */}
+      <div className="flex gap-2 border-b border-[#263554] pb-3 text-xs">
+        <button
+          onClick={() => setSectionTab("SELLERS")}
+          className={`px-4 py-2 rounded-lg font-semibold flex items-center gap-2 ${
+            sectionTab === "SELLERS"
+              ? "bg-[#38BDF8] text-[#0B111E]"
+              : "bg-[#162036] text-[#929BAA] hover:text-white"
+          }`}
+        >
+          <Store className="w-4 h-4" />
+          <span>Tài Khoản Seller ({sellers.length})</span>
+        </button>
+        <button
+          onClick={() => setSectionTab("PAYOUTS")}
+          className={`px-4 py-2 rounded-lg font-semibold flex items-center gap-2 ${
+            sectionTab === "PAYOUTS"
+              ? "bg-emerald-500 text-[#0B111E]"
+              : pendingPayoutCount > 0
+                ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                : "bg-[#162036] text-[#929BAA] hover:text-white"
+          }`}
+        >
+          <Landmark className="w-4 h-4" />
+          <span>Yêu Cầu Rút Tiền ({pendingPayoutCount} chờ)</span>
+        </button>
+      </div>
+
       {issuedCreds && (
         <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2 text-xs">
           <div className="flex items-center justify-between">
@@ -242,10 +332,7 @@ export default function AdminSellersPage() {
               <CheckCircle2 className="w-4 h-4" />
               Thông Tin Đăng Nhập Seller Sẵn Sàng Cấp Phát
             </span>
-            <button
-              onClick={() => setIssuedCreds(null)}
-              className="text-emerald-300 hover:text-white"
-            >
+            <button onClick={() => setIssuedCreds(null)} className="text-emerald-300 hover:text-white">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -261,7 +348,7 @@ export default function AdminSellersPage() {
           </div>
           <div className="flex items-center justify-between">
             <span className="text-[11px] text-emerald-200/80">
-              Hãy copy và gửi ngay cho Seller (hệ thống không lưu lại mật khẩu gốc sau khi đóng hộp này).
+              Hãy copy và gửi ngay cho Seller.
             </span>
             <button
               onClick={copyCredentials}
@@ -274,115 +361,268 @@ export default function AdminSellersPage() {
         </div>
       )}
 
-      {/* Search */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="relative max-w-sm flex-1">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#626D7D]" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm Seller theo email, tên shop, Roblox..."
-            className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#162036] border border-[#263554] text-xs text-[#F1F3F6]"
-          />
-        </div>
-        <button
-          onClick={fetchSellers}
-          className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] text-xs font-mono text-[#CBD5E1] flex items-center gap-1.5"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Làm mới</span>
-        </button>
-      </div>
+      {sectionTab === "SELLERS" ? (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <div className="relative max-w-sm flex-1">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#626D7D]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm Seller theo email, tên shop..."
+                className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#162036] border border-[#263554] text-xs text-[#F1F3F6]"
+              />
+            </div>
+            <button
+              onClick={fetchAll}
+              className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] text-xs font-mono text-[#CBD5E1] flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Làm mới</span>
+            </button>
+          </div>
 
-      {/* Bảng Seller */}
-      <div className="bg-[#162036] border border-[#263554] rounded-lg overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-xs font-mono text-[#929BAA]">
-            Đang tải danh sách Seller...
+          <div className="bg-[#162036] border border-[#263554] rounded-lg overflow-hidden">
+            {loading ? (
+              <div className="p-8 text-center text-xs font-mono text-[#929BAA]">
+                Đang tải danh sách Seller...
+              </div>
+            ) : sellers.length === 0 ? (
+              <div className="p-10 text-center text-xs text-[#929BAA]">
+                Chưa có tài khoản Seller nào.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0B111E] border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
+                    <tr>
+                      <th className="p-3">Tài Khoản Seller</th>
+                      <th className="p-3">Sản Phẩm</th>
+                      <th className="p-3">Doanh Thu Bán</th>
+                      <th className="p-3">Số Dư Ví Seller</th>
+                      <th className="p-3">Trạng Thái</th>
+                      <th className="p-3">Đăng Nhập Cuối</th>
+                      <th className="p-3 text-right">Quản Lý</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#263554]">
+                    {sellers.map((s) => (
+                      <tr key={s.id} className="hover:bg-[#1E2B48]/40">
+                        <td className="p-3">
+                          <p className="font-semibold text-[#F1F3F6]">{s.displayName}</p>
+                          <p className="text-[11px] font-mono text-[#38BDF8]">{s.email}</p>
+                        </td>
+                        <td className="p-3 font-mono">
+                          <p className="text-[#F1F3F6]">{s.totalProducts} tổng</p>
+                          <p className="text-[10px] text-[#929BAA]">
+                            <span className="text-emerald-400">{s.publishedCount} bán</span> ·{" "}
+                            <span className="text-amber-400">{s.pendingCount} chờ</span> ·{" "}
+                            <span className="text-rose-400">{s.rejectedCount} lỗi</span>
+                          </p>
+                        </td>
+                        <td className="p-3 font-mono">
+                          <p className="text-[#F1F3F6] font-semibold">
+                            {formatVND(s.grossRevenue)}
+                          </p>
+                          <p className="text-[10px] text-[#929BAA]">{s.totalSales} lượt bán</p>
+                        </td>
+                        <td className="p-3 font-mono text-emerald-400 font-semibold">
+                          {formatVND(s.walletBalance)}
+                        </td>
+                        <td className="p-3">
+                          {s.isBanned ? (
+                            <span className="px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/20 text-[10px] font-mono text-rose-400">
+                              ĐÃ KHÓA
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-400">
+                              HOẠT ĐỘNG
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 font-mono text-[10px] text-[#929BAA]">
+                          {s.lastLoginAt ? formatDate(s.lastLoginAt) : "Chưa đăng nhập"}
+                        </td>
+                        <td className="p-3 text-right">
+                          <button
+                            onClick={() => {
+                              setManageSeller(s);
+                              setBanReason(s.banReason || "");
+                              setCustomResetPass("");
+                            }}
+                            className="px-3 py-1.5 rounded bg-[#0B111E] hover:bg-[#1E2B48] border border-[#263554] text-xs font-medium text-[#F1F3F6]"
+                          >
+                            Quản lý
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        ) : sellers.length === 0 ? (
-          <div className="p-10 text-center space-y-2 text-xs text-[#929BAA]">
-            <Store className="w-8 h-8 text-[#626D7D] mx-auto" />
-            <p>Chưa có tài khoản Seller nào. Hãy bấm &ldquo;Tạo Tài Khoản Seller&rdquo; để cấp tài khoản đầu tiên!</p>
+        </>
+      ) : (
+        /* TAB LỆNH RÚT TIỀN SELLER */
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            {[
+              { key: "ALL", label: "Tất cả" },
+              { key: "PENDING", label: `Chờ chuyển (${pendingPayoutCount})` },
+              { key: "PAID", label: "Đã thanh toán" },
+              { key: "REJECTED", label: "Đã từ chối" },
+            ].map((st) => (
+              <button
+                key={st.key}
+                onClick={() => setPayoutStatusFilter(st.key)}
+                className={`px-3 py-1.5 rounded-lg font-mono ${
+                  payoutStatusFilter === st.key
+                    ? "bg-emerald-500 text-[#0B111E] font-semibold"
+                    : "bg-[#162036] text-[#929BAA] border border-[#263554]"
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#0B111E] border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
-                <tr>
-                  <th className="p-3">Tài Khoản Seller</th>
-                  <th className="p-3">Sản Phẩm</th>
-                  <th className="p-3">Lượt Bán / Doanh Thu</th>
-                  <th className="p-3">Số Dư Ví</th>
-                  <th className="p-3">Trạng Thái</th>
-                  <th className="p-3">Hoạt Động Cuối</th>
-                  <th className="p-3 text-right">Quản Lý</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#263554]">
-                {sellers.map((s) => (
-                  <tr key={s.id} className="hover:bg-[#1E2B48]/40">
-                    <td className="p-3">
-                      <p className="font-semibold text-[#F1F3F6]">{s.displayName}</p>
-                      <p className="text-[11px] font-mono text-[#38BDF8]">{s.email}</p>
-                      {s.robloxUsername && (
-                        <p className="text-[10px] font-mono text-[#626D7D]">
-                          Roblox: {s.robloxUsername}
-                        </p>
-                      )}
-                    </td>
-                    <td className="p-3 font-mono">
-                      <p className="text-[#F1F3F6]">{s.totalProducts} tổng</p>
-                      <p className="text-[10px] text-[#929BAA]">
-                        <span className="text-emerald-400">{s.publishedCount} bán</span> ·{" "}
-                        <span className="text-amber-400">{s.pendingCount} chờ</span> ·{" "}
-                        <span className="text-rose-400">{s.rejectedCount} từ chối</span>
-                      </p>
-                    </td>
-                    <td className="p-3 font-mono">
-                      <p className="text-[#F1F3F6] font-semibold">
-                        {formatVND(s.grossRevenue)}
-                      </p>
-                      <p className="text-[10px] text-[#929BAA]">{s.totalSales} lượt bán</p>
-                    </td>
-                    <td className="p-3 font-mono text-emerald-400 font-semibold">
-                      {formatVND(s.walletBalance)}
-                    </td>
-                    <td className="p-3">
-                      {s.isBanned ? (
-                        <span className="px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/20 text-[10px] font-mono text-rose-400">
-                          ĐÃ KHÓA
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-400">
-                          HOẠT ĐỘNG
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-3 font-mono text-[10px] text-[#929BAA]">
-                      {s.lastLoginAt ? formatDate(s.lastLoginAt) : "Chưa đăng nhập"}
-                      {s.lastIp ? ` (${s.lastIp})` : ""}
-                    </td>
-                    <td className="p-3 text-right">
-                      <button
-                        onClick={() => {
-                          setManageSeller(s);
-                          setBanReason(s.banReason || "");
-                          setCustomResetPass("");
-                        }}
-                        className="px-3 py-1.5 rounded bg-[#0B111E] hover:bg-[#1E2B48] border border-[#263554] text-xs font-medium text-[#F1F3F6]"
-                      >
-                        Quản lý
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+          <div className="bg-[#162036] border border-[#263554] rounded-lg overflow-hidden">
+            {payouts.length === 0 ? (
+              <div className="p-8 text-center text-xs text-[#929BAA] font-mono">
+                Không có lệnh rút tiền Seller nào.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0B111E] border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
+                    <tr>
+                      <th className="p-3">Mã / Thời Gian</th>
+                      <th className="p-3">Seller</th>
+                      <th className="p-3">Tài Khoản Nhận</th>
+                      <th className="p-3">Số Tiền</th>
+                      <th className="p-3">Trạng Thái</th>
+                      <th className="p-3 text-right">Duyệt Chi Trả</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#263554]">
+                    {payouts.map((p) => (
+                      <tr key={p.id} className="hover:bg-[#1E2B48]/40">
+                        <td className="p-3 font-mono">
+                          <p className="text-[#38BDF8] font-semibold">{p.payoutCode}</p>
+                          <p className="text-[10px] text-[#626D7D]">{formatDate(p.createdAt)}</p>
+                        </td>
+                        <td className="p-3">
+                          <p className="text-[#F1F3F6] font-medium">
+                            {p.seller?.profile?.displayName || "Seller"}
+                          </p>
+                          <p className="text-[10px] font-mono text-[#929BAA]">
+                            {p.seller?.email}
+                          </p>
+                        </td>
+                        <td className="p-3 font-mono">
+                          <p className="text-[#F1F3F6]">
+                            {p.bankName} · {p.bankAccountNumber}
+                          </p>
+                          <p className="text-[10px] text-[#929BAA]">{p.bankAccountName}</p>
+                          {p.note && (
+                            <p className="text-[10px] text-amber-300">Ghi chú: {p.note}</p>
+                          )}
+                        </td>
+                        <td className="p-3 font-mono font-bold text-emerald-400">
+                          {formatVND(p.amount)}
+                        </td>
+                        <td className="p-3">
+                          {p.status === "PAID" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-mono">
+                              <CheckCircle2 className="w-3 h-3" /> ĐÃ TRẢ
+                            </span>
+                          ) : p.status === "PENDING" ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-mono">
+                              <Clock className="w-3 h-3" /> CHỜ CHUYỂN
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[10px] font-mono">
+                              <XCircle className="w-3 h-3" /> TỪ CHỐI
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right whitespace-nowrap space-x-1.5">
+                          {p.status === "PENDING" && (
+                            <>
+                              <button
+                                onClick={() => setQrPayout(p)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 text-[11px] font-semibold"
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                                <span>Mã VietQR</span>
+                              </button>
+                              <button
+                                onClick={() => handlePayoutAction(p, "APPROVE")}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Đã Chuyển</span>
+                              </button>
+                              <button
+                                onClick={() => handlePayoutAction(p, "REJECT")}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[11px] font-semibold"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                <span>Từ chối</span>
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Modal QR Chuyển Trả Nhanh Cho Seller */}
+      {qrPayout && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-xl bg-[#0F172A] border border-[#263554] p-5 space-y-4 text-xs text-center">
+            <div className="flex items-center justify-between border-b border-[#263554] pb-3">
+              <h3 className="text-sm font-semibold text-[#F1F3F6]">
+                Quét VietQR Trả Seller ({qrPayout.payoutCode})
+              </h3>
+              <button onClick={() => setQrPayout(null)} className="text-[#929BAA] hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={generateVietQRUrl({
+                bankBin: getBankBin(qrPayout.bankName),
+                accountNumber: qrPayout.bankAccountNumber,
+                accountName: qrPayout.bankAccountName,
+                amount: qrPayout.amount,
+                transferContent: `TKSHOP PAYOUT ${qrPayout.payoutCode}`,
+              })}
+              alt="VietQR Seller Payout"
+              className="w-60 h-60 mx-auto rounded-lg bg-white p-2 object-contain"
+            />
+            <div className="text-left p-3 rounded bg-[#162036] border border-[#263554] font-mono space-y-1">
+              <p>Ngân hàng: <strong className="text-[#F1F3F6]">{qrPayout.bankName}</strong></p>
+              <p>STK: <strong className="text-[#38BDF8]">{qrPayout.bankAccountNumber}</strong></p>
+              <p>Chủ TK: <strong className="text-[#F1F3F6]">{qrPayout.bankAccountName}</strong></p>
+              <p>Số tiền: <strong className="text-emerald-400">{formatVND(qrPayout.amount)}</strong></p>
+            </div>
+            <button
+              onClick={() => handlePayoutAction(qrPayout, "APPROVE")}
+              className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0B111E] font-bold"
+            >
+              Xác Nhận Đã Chuyển Khoản Xong
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal Tạo / Nâng Cấp Seller */}
       {createModalOpen && (
@@ -393,10 +633,7 @@ export default function AdminSellersPage() {
                 <UserPlus className="w-4 h-4 text-[#38BDF8]" />
                 <span>Cấp Tài Khoản Seller Mới</span>
               </h3>
-              <button
-                onClick={() => setCreateModalOpen(false)}
-                className="text-[#929BAA] hover:text-white"
-              >
+              <button onClick={() => setCreateModalOpen(false)} className="text-[#929BAA] hover:text-white">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -437,9 +674,7 @@ export default function AdminSellersPage() {
               {createMode === "NEW" ? (
                 <>
                   <div>
-                    <label className="block text-[#929BAA] mb-1">
-                      Tên Shop / Seller *
-                    </label>
+                    <label className="block text-[#929BAA] mb-1">Tên Shop / Seller *</label>
                     <input
                       type="text"
                       required
@@ -450,9 +685,7 @@ export default function AdminSellersPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[#929BAA] mb-1">
-                      Email Đăng Nhập Seller *
-                    </label>
+                    <label className="block text-[#929BAA] mb-1">Email Đăng Nhập Seller *</label>
                     <input
                       type="email"
                       required
@@ -463,20 +696,17 @@ export default function AdminSellersPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[#929BAA] mb-1">
-                      Roblox Username (Tùy chọn)
-                    </label>
+                    <label className="block text-[#929BAA] mb-1">Roblox Username (Tùy chọn)</label>
                     <input
                       type="text"
                       value={robloxUsername}
                       onChange={(e) => setRobloxUsername(e.target.value)}
-                      placeholder="Username Roblox..."
                       className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6]"
                     />
                   </div>
                   <div>
                     <label className="block text-[#929BAA] mb-1">
-                      Mật Khẩu (Để trống = Hệ thống tự tạo ngẫu nhiên mạnh)
+                      Mật Khẩu (Để trống = Hệ thống tự sinh mạnh)
                     </label>
                     <input
                       type="text"
@@ -489,9 +719,7 @@ export default function AdminSellersPage() {
                 </>
               ) : (
                 <div>
-                  <label className="block text-[#929BAA] mb-1">
-                    Chọn tài khoản User để nâng lên Seller
-                  </label>
+                  <label className="block text-[#929BAA] mb-1">Chọn User nâng lên Seller</label>
                   <select
                     value={upgradeUserId}
                     onChange={(e) => setUpgradeUserId(e.target.value)}
@@ -527,7 +755,7 @@ export default function AdminSellersPage() {
         </div>
       )}
 
-      {/* Modal Quản Lý Tài Khoản Seller Bất Kỳ Lúc Nào */}
+      {/* Modal Quản Lý Tài Khoản Seller */}
       {manageSeller && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-xl bg-[#0F172A] border border-[#263554] p-5 space-y-4 text-xs">
@@ -538,15 +766,11 @@ export default function AdminSellersPage() {
                 </h3>
                 <p className="text-[11px] font-mono text-[#38BDF8]">{manageSeller.email}</p>
               </div>
-              <button
-                onClick={() => setManageSeller(null)}
-                className="text-[#929BAA] hover:text-white"
-              >
+              <button onClick={() => setManageSeller(null)} className="text-[#929BAA] hover:text-white">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Cấp lại mật khẩu mới */}
             <div className="p-3 rounded-lg bg-[#162036] border border-[#263554] space-y-2">
               <p className="font-semibold text-[#F1F3F6] flex items-center gap-1.5">
                 <KeyRound className="w-3.5 h-3.5 text-[#38BDF8]" />
@@ -572,7 +796,6 @@ export default function AdminSellersPage() {
               </button>
             </div>
 
-            {/* Khóa / Mở khóa Seller */}
             <div className="p-3 rounded-lg bg-[#162036] border border-[#263554] space-y-2">
               <p className="font-semibold text-[#F1F3F6] flex items-center gap-1.5">
                 <Ban className="w-3.5 h-3.5 text-rose-400" />
@@ -583,7 +806,7 @@ export default function AdminSellersPage() {
                   type="text"
                   value={banReason}
                   onChange={(e) => setBanReason(e.target.value)}
-                  placeholder="Lý do khóa Seller (nếu khóa)..."
+                  placeholder="Lý do khóa Seller..."
                   className="w-full px-3 py-1.5 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6]"
                 />
               )}
@@ -615,11 +838,7 @@ export default function AdminSellersPage() {
                 <button
                   disabled={actionLoading}
                   onClick={() => {
-                    if (
-                      confirm(
-                        `Thu hồi quyền Seller của ${manageSeller.email} về USER thường?`
-                      )
-                    ) {
+                    if (confirm(`Thu hồi quyền Seller của ${manageSeller.email} về USER?`)) {
                       handleSellerAction("REVOKE_SELLER_ROLE");
                     }
                   }}

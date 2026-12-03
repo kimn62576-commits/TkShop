@@ -16,6 +16,13 @@ export interface SessionUser {
   hasAdminPin?: boolean;
   adminVaultUnlocked?: boolean;
   tokenVersion?: number;
+  vip?: {
+    tier: string;
+    label: string;
+    discountPercent: number;
+    depositBonusPercent: number;
+    totalDeposited: number;
+  };
 }
 
 export type OrderStatus = "COMPLETED" | "FAILED" | "REFUNDED" | "CANCELLED";

@@ -40,9 +40,12 @@ model User {
   notifications   Notification[]
   downloadLogs    DownloadLog[]
   cardDeposits    CardDeposit[]
-  securityLogs    UserSecurityLog[]
-  activeVisitors  ActiveVisitor[]
-  sellerProducts  Product[]        @relation("SellerProducts")
+  securityLogs        UserSecurityLog[]
+  activeVisitors      ActiveVisitor[]
+  sellerProducts      Product[]            @relation("SellerProducts")
+  sellerPayouts       SellerPayout[]
+  passwordResetTokens PasswordResetToken[]
+  rewardClaims        RewardClaim[]
 
   @@map("users")
 }
@@ -333,14 +336,17 @@ model OrderItem {
 }
 
 model Review {
-  id         String   @id @default(cuid())
-  productId  String
-  userId     String
-  rating     Int      // 1-5
-  comment    String
-  isApproved Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id                 String    @id @default(cuid())
+  productId          String
+  userId             String
+  rating             Int       // 1-5
+  comment            String
+  isVerifiedPurchase Boolean   @default(true)
+  sellerReply        String?
+  repliedAt          DateTime?
+  isApproved         Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -581,4 +587,56 @@ model UserSecurityLog {
   @@index([userId, createdAt])
   @@index([eventType, createdAt])
   @@map("user_security_logs")
+}
+
+model SellerPayout {
+  id                String    @id @default(cuid())
+  payoutCode        String    @unique
+  sellerId          String
+  amount            Float
+  bankName          String
+  bankAccountNumber String
+  bankAccountName   String
+  status            String    @default("PENDING") // PENDING, PAID, REJECTED
+  note              String?
+  adminNote         String?
+  processedAt       DateTime?
+  processedBy       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  seller            User      @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, createdAt])
+  @@index([status])
+  @@map("seller_payouts")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  usedAt    DateTime?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([tokenHash])
+  @@map("password_reset_tokens")
+}
+
+model RewardClaim {
+  id           String   @id @default(cuid())
+  userId       String
+  milestoneKey String
+  rewardAmount Float
+  claimedAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, milestoneKey])
+  @@map("reward_claims")
 }

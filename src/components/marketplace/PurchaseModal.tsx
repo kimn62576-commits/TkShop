@@ -16,6 +16,11 @@ interface PurchaseModalProps {
     thumbnail?: string;
   };
   userBalance?: number;
+  vip?: {
+    tier: string;
+    label: string;
+    discountPercent: number;
+  } | null;
   onOpenDeposit: () => void;
   onSuccess: () => void;
 }
@@ -25,6 +30,7 @@ export default function PurchaseModal({
   onClose,
   product,
   userBalance = 0,
+  vip = null,
   onOpenDeposit,
   onSuccess,
 }: PurchaseModalProps) {
@@ -40,7 +46,12 @@ export default function PurchaseModal({
 
   if (!isOpen) return null;
 
-  const finalPrice = Math.max(0, product.price - couponDiscount);
+  const afterCoupon = Math.max(0, product.price - couponDiscount);
+  const vipDiscount =
+    vip && vip.discountPercent > 0 && afterCoupon > 0
+      ? Math.round((afterCoupon * vip.discountPercent) / 100)
+      : 0;
+  const finalPrice = Math.max(0, afterCoupon - vipDiscount);
   const isBalanceEnough = userBalance >= finalPrice;
 
   const handleApplyCoupon = () => {
@@ -215,9 +226,15 @@ export default function PurchaseModal({
                   <span className="font-mono">{formatVND(product.price)}</span>
                 </div>
                 {couponDiscount > 0 && (
-                  <div className="flex justify-between text-emerald-400">
+                  <div className="flex justify-between text-emerald-600">
                     <span>Mã giảm giá:</span>
                     <span className="font-mono">-{formatVND(couponDiscount)}</span>
+                  </div>
+                )}
+                {vipDiscount > 0 && vip && (
+                  <div className="flex justify-between text-amber-600 font-semibold">
+                    <span>Ưu đãi {vip.label} (-{vip.discountPercent}%):</span>
+                    <span className="font-mono">-{formatVND(vipDiscount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-xs font-semibold text-slate-900 border-t border-slate-200 pt-2">
@@ -259,11 +276,11 @@ export default function PurchaseModal({
                   </span>
                 </div>
                 
-                <p className="text-[11px] text-[#94A3B8] leading-relaxed">
-                  Toàn bộ mã nguồn, Model và Framework tại <strong className="text-blue-600">TKSHOP.VN</strong> đều được mã hóa <strong className="text-[#F8FAFC]">Watermark số định danh</strong> theo User ID. Mọi hành vi <strong>leak, share file trái phép qua Discord/Telegram hoặc bán lại</strong> sẽ bị:
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  Toàn bộ mã nguồn, Model và Framework tại <strong className="text-blue-600">TKSHOP.VN</strong> đều được mã hóa <strong className="text-slate-900">Watermark số định danh</strong> theo User ID. Mọi hành vi <strong>leak, share file trái phép qua Discord/Telegram hoặc bán lại</strong> sẽ bị:
                 </p>
 
-                <ul className="text-[10px] text-[#94A3B8] space-y-1 list-disc list-inside font-mono">
+                <ul className="text-[10px] text-slate-600 space-y-1 list-disc list-inside font-mono">
                   <li>Khóa vĩnh viễn tài khoản & tước quyền tải toàn bộ thư viện asset.</li>
                   <li>Tịch thu toàn bộ số dư ví hiện có không hoàn lại.</li>
                   <li>Đưa Roblox User ID / Discord ID vào danh sách đen (Blacklist).</li>
@@ -278,7 +295,7 @@ export default function PurchaseModal({
                     onChange={(e) => setAgreedToAntiLeak(e.target.checked)}
                     className="mt-0.5 w-4 h-4 rounded border-slate-200 bg-slate-50 text-blue-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
                   />
-                  <span className="text-xs text-[#F8FAFC] group-hover:text-blue-600 transition-colors font-medium">
+                  <span className="text-xs text-slate-900 group-hover:text-blue-600 transition-colors font-medium">
                     Tôi cam kết KHÔNG LEAK, KHÔNG BÁN LẠI. Nếu vi phạm tôi đồng ý bị khóa vĩnh viễn tài khoản và chịu mọi hình thức xử lý.
                   </span>
                 </label>

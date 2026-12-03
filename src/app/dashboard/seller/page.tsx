@@ -19,6 +19,9 @@ import {
   Package,
   AlertCircle,
   RefreshCw,
+  ArrowUpRight,
+  Star,
+  Landmark,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 
@@ -55,6 +58,32 @@ function ProductStatusBadge({ status }: { status: string }) {
   );
 }
 
+function PayoutStatusBadge({ status }: { status: string }) {
+  const s = (status || "").toUpperCase();
+  if (s === "PAID") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-400">
+        <CheckCircle2 className="w-3 h-3" />
+        ĐÃ CHUYỂN KHOẢN
+      </span>
+    );
+  }
+  if (s === "PENDING") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-[10px] font-mono text-amber-400">
+        <Clock className="w-3 h-3" />
+        CHỜ ADMIN CHUYỂN
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/20 text-[10px] font-mono text-rose-400">
+      <XCircle className="w-3 h-3" />
+      TỪ CHỐI (ĐÃ HOÀN VÍ)
+    </span>
+  );
+}
+
 async function compressImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -63,7 +92,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error("File ảnh không hợp lệ"));
       img.onload = () => {
-        const maxSide = 960;
+        const maxSide = 900;
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
         const width = Math.max(1, Math.round(img.width * scale));
         const height = Math.max(1, Math.round(img.height * scale));
@@ -76,7 +105,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const compressed = canvas.toDataURL("image/jpeg", 0.84);
+        const compressed = canvas.toDataURL("image/jpeg", 0.8);
         resolve(compressed);
       };
       img.src = String(reader.result);
@@ -86,15 +115,35 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 }
 
 export default function SellerPortalPage() {
+  const [sectionTab, setSectionTab] = useState<"PRODUCTS" | "PAYOUTS">("PRODUCTS");
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [stats, setStats] = useState<any>({});
+  const [commission, setCommission] = useState<{ feePercent: number; sharePercent: number }>({
+    feePercent: 20,
+    sharePercent: 80,
+  });
   const [sellerInfo, setSellerInfo] = useState<any>(null);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [forbiddenMsg, setForbiddenMsg] = useState<string | null>(null);
 
-  // Modal Đăng bán / Chỉnh sửa
+  // Payouts state
+  const [payoutsData, setPayoutsData] = useState<any>({
+    walletBalance: 0,
+    minWithdrawal: 50000,
+    pendingTotal: 0,
+    paidTotal: 0,
+    payouts: [],
+  });
+  const [withdrawAmount, setWithdrawAmount] = useState<number>(100000);
+  const [bankName, setBankName] = useState("MBBank");
+  const [bankAccountNumber, setBankAccountNumber] = useState("");
+  const [bankAccountName, setBankAccountName] = useState("");
+  const [withdrawNote, setWithdrawNote] = useState("");
+  const [withdrawing, setWithdrawing] = useState(false);
+
+  // Modal Đăng bán / Chỉnh sửa đa ảnh
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [title, setTitle] = useState("");
@@ -104,7 +153,8 @@ export default function SellerPortalPage() {
   const [originalPrice, setOriginalPrice] = useState<string>("");
   const [isFree, setIsFree] = useState(false);
   const [fileFormat, setFileFormat] = useState(".rbxm");
-  const [thumbnailUrl, setThumbnailUrl] = useState("");
+  const [images, setImages] = useState<string[]>([]);
+  const [imageUrlInput, setImageUrlInput] = useState("");
   const [description, setDescription] = useState("");
   const [downloadUrl, setDownloadUrl] = useState("");
   const [fileName, setFileName] = useState("");
@@ -129,12 +179,15 @@ export default function SellerPortalPage() {
   const fetchSellerData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(
-        `/api/seller/products?status=${encodeURIComponent(statusFilter)}`,
-        { cache: "no-store" }
-      );
-      const data = await res.json();
-      if (res.status === 403 || res.status === 401) {
+      const [prodRes, payRes] = await Promise.all([
+        fetch(`/api/seller/products?status=${encodeURIComponent(statusFilter)}`, {
+          cache: "no-store",
+        }),
+        fetch("/api/seller/payouts", { cache: "no-store" }),
+      ]);
+
+      const data = await prodRes.json();
+      if (prodRes.status === 403 || prodRes.status === 401) {
         setForbiddenMsg(
           data.error || "Tài khoản này chưa được Admin cấp quyền Seller."
         );
@@ -142,8 +195,14 @@ export default function SellerPortalPage() {
       }
       setForbiddenMsg(null);
       setSellerInfo(data.seller);
+      if (data.commission) setCommission(data.commission);
       setStats(data.stats || {});
       setProducts(data.products || []);
+
+      if (payRes.ok) {
+        const payJson = await payRes.json();
+        setPayoutsData(payJson);
+      }
     } catch (e) {
       console.error(e);
     } finally {
@@ -168,7 +227,8 @@ export default function SellerPortalPage() {
     setOriginalPrice("");
     setIsFree(false);
     setFileFormat(".rbxm");
-    setThumbnailUrl("");
+    setImages([]);
+    setImageUrlInput("");
     setDescription("");
     setDownloadUrl("");
     setFileName("");
@@ -188,27 +248,63 @@ export default function SellerPortalPage() {
     setOriginalPrice(p.originalPrice ? String(p.originalPrice) : "");
     setIsFree(Boolean(p.isFree));
     setFileFormat(p.fileFormat || ".rbxm");
-    setThumbnailUrl(p.images?.[0]?.imageUrl || "");
+    setImages((p.images || []).map((img: any) => img.imageUrl).filter(Boolean));
+    setImageUrlInput("");
     setDescription(p.description || "");
     setDownloadUrl(p.files?.[0]?.externalUrl || "");
     setFileName(p.files?.[0]?.fileName || "");
     setModalOpen(true);
   };
 
-  const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setFormError("Vui lòng chọn đúng file hình ảnh (PNG, JPG, WEBP).");
+  const handleMultiImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const remainingSlots = Math.max(0, 8 - images.length);
+    if (remainingSlots === 0) {
+      setFormError("Tối đa 8 ảnh cho mỗi sản phẩm.");
       return;
     }
+
     try {
-      const compressed = await compressImageToDataUrl(file);
-      setThumbnailUrl(compressed);
+      const selected = files.slice(0, remainingSlots);
+      const compressedList: string[] = [];
+      for (const file of selected) {
+        if (!file.type.startsWith("image/")) continue;
+        compressedList.push(await compressImageToDataUrl(file));
+      }
+      setImages((prev) => [...prev, ...compressedList].slice(0, 8));
       setFormError(null);
     } catch (err: any) {
       setFormError(err.message || "Lỗi xử lý ảnh");
+    } finally {
+      e.target.value = "";
     }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+    if (images.length >= 8) {
+      setFormError("Tối đa 8 ảnh cho mỗi sản phẩm.");
+      return;
+    }
+    setImages((prev) => [...prev, trimmed]);
+    setImageUrlInput("");
+    setFormError(null);
+  };
+
+  const handleSetCoverImage = (idx: number) => {
+    setImages((prev) => {
+      if (idx <= 0 || idx >= prev.length) return prev;
+      const copy = [...prev];
+      const [picked] = copy.splice(idx, 1);
+      return [picked, ...copy];
+    });
+  };
+
+  const handleRemoveImage = (idx: number) => {
+    setImages((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleAssetFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -233,8 +329,8 @@ export default function SellerPortalPage() {
     e.preventDefault();
     setFormError(null);
 
-    if (!thumbnailUrl.trim()) {
-      setFormError("Vui lòng tải ảnh sản phẩm từ máy hoặc nhập URL ảnh.");
+    if (images.length === 0) {
+      setFormError("Vui lòng chọn ít nhất 1 ảnh sản phẩm.");
       return;
     }
 
@@ -247,11 +343,11 @@ export default function SellerPortalPage() {
         subtitle: subtitle.trim() || null,
         categoryId,
         price: isFree ? 0 : Number(price || 0),
-        originalPrice:
-          !isFree && originalPrice ? Number(originalPrice) : null,
+        originalPrice: !isFree && originalPrice ? Number(originalPrice) : null,
         isFree,
         fileFormat,
-        thumbnailUrl: thumbnailUrl.trim(),
+        thumbnailUrl: images[0],
+        images,
         description:
           description.trim() || `Sản phẩm ${title.trim()} do Seller cung cấp.`,
         downloadUrl: downloadUrl.trim() || null,
@@ -287,11 +383,39 @@ export default function SellerPortalPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      if (res.ok) {
-        await fetchSellerData();
-      }
+      if (res.ok) await fetchSellerData();
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const handleRequestPayout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWithdrawing(true);
+    setToastMsg(null);
+    try {
+      const res = await fetch("/api/seller/payouts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: Number(withdrawAmount),
+          bankName,
+          bankAccountNumber,
+          bankAccountName,
+          note: withdrawNote,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Không thể gửi yêu cầu rút tiền");
+        return;
+      }
+      setToastMsg(data.message || "Đã gửi yêu cầu rút tiền thành công!");
+      setWithdrawNote("");
+      window.dispatchEvent(new Event("refreshUser"));
+      await fetchSellerData();
+    } finally {
+      setWithdrawing(false);
     }
   };
 
@@ -303,9 +427,6 @@ export default function SellerPortalPage() {
           Kênh Người Bán (Chỉ Dành Cho Seller Được Cấp Quyền)
         </h1>
         <p className="text-xs text-[#929BAA]">{forbiddenMsg}</p>
-        <p className="text-xs text-[#626D7D] font-mono">
-          Vui lòng liên hệ Admin để được cấp hoặc mở khóa tài khoản Seller.
-        </p>
         <Link
           href="/dashboard"
           className="inline-block px-4 py-2 rounded-lg bg-[#38BDF8] text-[#0B111E] text-xs font-semibold"
@@ -316,6 +437,10 @@ export default function SellerPortalPage() {
     );
   }
 
+  const estimatedSellerShare = isFree
+    ? 0
+    : Math.round(((Number(price) || 0) * commission.sharePercent) / 100);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -323,10 +448,10 @@ export default function SellerPortalPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold text-[#F1F3F6] tracking-tight flex items-center gap-2">
             <Store className="w-5 h-5 text-[#38BDF8]" />
-            <span>Kênh Đăng Bán Sản Phẩm (Seller Studio)</span>
+            <span>Kênh Đăng Bán & Rút Tiền Seller</span>
           </h1>
           <p className="text-xs text-[#929BAA] mt-1">
-            Đăng bán tài nguyên Roblox (ảnh, tên, giá bán, mô tả). Mọi sản phẩm sẽ lên Marketplace ngay sau khi Admin kiểm duyệt.
+            Tỷ lệ chia doanh thu: <strong className="text-emerald-400">Seller nhận {commission.sharePercent}%</strong> · Chủ shop {commission.feePercent}%. Up tối đa 8 ảnh/sản phẩm.
           </p>
         </div>
 
@@ -375,12 +500,6 @@ export default function SellerPortalPage() {
           </p>
         </div>
         <div className="p-4 rounded-lg bg-[#162036] border border-[#263554] space-y-1">
-          <span className="text-[10px] font-mono text-[#929BAA] uppercase">Bị Từ Chối</span>
-          <p className="text-xl font-bold font-mono text-rose-400">
-            {stats.rejected || 0}
-          </p>
-        </div>
-        <div className="p-4 rounded-lg bg-[#162036] border border-[#263554] space-y-1">
           <span className="text-[10px] font-mono text-[#929BAA] uppercase flex items-center gap-1">
             <TrendingUp className="w-3 h-3 text-[#38BDF8]" />
             Tổng Lượt Bán
@@ -389,168 +508,354 @@ export default function SellerPortalPage() {
             {stats.totalSales || 0}
           </p>
         </div>
-        <div className="p-4 rounded-lg bg-[#162036] border border-[#263554] space-y-1 col-span-2 lg:col-span-1">
-          <span className="text-[10px] font-mono text-[#929BAA] uppercase flex items-center gap-1">
-            <Wallet className="w-3 h-3 text-emerald-400" />
-            Doanh Thu / Số Dư Ví
+        <div className="p-4 rounded-lg bg-[#162036] border border-[#263554] space-y-1">
+          <span className="text-[10px] font-mono text-[#929BAA] uppercase">
+            Thực Nhận ({commission.sharePercent}%)
           </span>
           <p className="text-lg font-bold font-mono text-emerald-400">
             {formatVND(stats.totalRevenue || 0)}
           </p>
-          <span className="text-[10px] font-mono text-[#626D7D] block">
-            Ví hiện tại: {formatVND(sellerInfo?.walletBalance || 0)}
+        </div>
+        <div className="p-4 rounded-lg bg-[#162036] border border-emerald-500/30 space-y-1 col-span-2 lg:col-span-1">
+          <span className="text-[10px] font-mono text-emerald-400 uppercase flex items-center gap-1">
+            <Wallet className="w-3 h-3" />
+            Số Dư Có Thể Rút
           </span>
+          <p className="text-lg font-bold font-mono text-[#F1F3F6]">
+            {formatVND(payoutsData.walletBalance ?? sellerInfo?.walletBalance ?? 0)}
+          </p>
         </div>
       </div>
 
-      {/* Bộ lọc trạng thái */}
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        {[
-          { key: "ALL", label: `Tất cả (${stats.total || 0})` },
-          { key: "PENDING_REVIEW", label: `Chờ duyệt (${stats.pendingReview || 0})` },
-          { key: "PUBLISHED", label: `Đang bán (${stats.published || 0})` },
-          { key: "REJECTED", label: `Bị từ chối (${stats.rejected || 0})` },
-          { key: "ARCHIVED", label: `Đã ẩn (${stats.archived || 0})` },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setStatusFilter(tab.key)}
-            className={`px-3 py-1.5 rounded-lg font-mono transition-colors ${
-              statusFilter === tab.key
-                ? "bg-[#38BDF8] text-[#0B111E] font-semibold"
-                : "bg-[#162036] text-[#929BAA] border border-[#263554] hover:text-white"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Chuyển Tab: Sản Phẩm | Rút Tiền Ngân Hàng */}
+      <div className="flex gap-2 border-b border-[#263554] pb-3 text-xs">
+        <button
+          onClick={() => setSectionTab("PRODUCTS")}
+          className={`px-4 py-2 rounded-lg font-semibold flex items-center gap-2 transition-colors ${
+            sectionTab === "PRODUCTS"
+              ? "bg-[#38BDF8] text-[#0B111E]"
+              : "bg-[#162036] text-[#929BAA] hover:text-white"
+          }`}
+        >
+          <Package className="w-4 h-4" />
+          <span>Sản Phẩm Của Tôi ({stats.total || 0})</span>
+        </button>
+        <button
+          onClick={() => setSectionTab("PAYOUTS")}
+          className={`px-4 py-2 rounded-lg font-semibold flex items-center gap-2 transition-colors ${
+            sectionTab === "PAYOUTS"
+              ? "bg-emerald-500 text-[#0B111E]"
+              : "bg-[#162036] text-[#929BAA] hover:text-white"
+          }`}
+        >
+          <Landmark className="w-4 h-4" />
+          <span>Rút Tiền Ngân Hàng ({(payoutsData.payouts || []).length})</span>
+        </button>
       </div>
 
-      {/* Danh sách sản phẩm của Seller */}
-      <div className="bg-[#162036] border border-[#263554] rounded-lg overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-xs font-mono text-[#929BAA]">
-            Đang tải sản phẩm của bạn...
+      {sectionTab === "PRODUCTS" ? (
+        <>
+          {/* Bộ lọc trạng thái */}
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            {[
+              { key: "ALL", label: `Tất cả (${stats.total || 0})` },
+              { key: "PENDING_REVIEW", label: `Chờ duyệt (${stats.pendingReview || 0})` },
+              { key: "PUBLISHED", label: `Đang bán (${stats.published || 0})` },
+              { key: "REJECTED", label: `Bị từ chối (${stats.rejected || 0})` },
+              { key: "ARCHIVED", label: `Đã ẩn (${stats.archived || 0})` },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setStatusFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-lg font-mono transition-colors ${
+                  statusFilter === tab.key
+                    ? "bg-[#38BDF8] text-[#0B111E] font-semibold"
+                    : "bg-[#162036] text-[#929BAA] border border-[#263554] hover:text-white"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
-        ) : products.length === 0 ? (
-          <div className="p-10 text-center space-y-3">
-            <Package className="w-8 h-8 text-[#626D7D] mx-auto" />
-            <p className="text-xs text-[#929BAA]">
-              Chưa có sản phẩm nào trong mục này. Hãy bấm &ldquo;Đăng Bán Sản Phẩm&rdquo; để bắt đầu!
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#0B111E] border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
-                <tr>
-                  <th className="p-3">Sản phẩm</th>
-                  <th className="p-3">Danh mục</th>
-                  <th className="p-3">Giá bán</th>
-                  <th className="p-3">Đã bán</th>
-                  <th className="p-3">Kiểm duyệt</th>
-                  <th className="p-3">Ngày tạo</th>
-                  <th className="p-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#263554]">
-                {products.map((p) => (
-                  <tr key={p.id} className="hover:bg-[#1E2B48]/40">
-                    <td className="p-3">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={
-                            p.images?.[0]?.imageUrl ||
-                            "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100"
-                          }
-                          alt={p.title}
-                          className="w-11 h-11 rounded object-cover border border-[#263554] flex-shrink-0"
-                        />
-                        <div className="min-w-0 max-w-xs">
-                          <p className="font-medium text-[#F1F3F6] truncate">{p.title}</p>
-                          <p className="text-[10px] font-mono text-[#626D7D] truncate">
-                            {p.fileFormat} · /{p.slug}
-                          </p>
-                          {p.reviewNote && (
-                            <p className="text-[10px] font-mono text-amber-300 mt-0.5 truncate">
-                              Ghi chú Admin: {p.reviewNote}
-                            </p>
+
+          <div className="bg-[#162036] border border-[#263554] rounded-lg overflow-hidden">
+            {loading ? (
+              <div className="p-8 text-center text-xs font-mono text-[#929BAA]">
+                Đang tải sản phẩm của bạn...
+              </div>
+            ) : products.length === 0 ? (
+              <div className="p-10 text-center space-y-3">
+                <Package className="w-8 h-8 text-[#626D7D] mx-auto" />
+                <p className="text-xs text-[#929BAA]">
+                  Chưa có sản phẩm nào trong mục này.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0B111E] border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
+                    <tr>
+                      <th className="p-3">Sản phẩm & Ảnh</th>
+                      <th className="p-3">Danh mục</th>
+                      <th className="p-3">Giá bán / Thực nhận</th>
+                      <th className="p-3">Đã bán</th>
+                      <th className="p-3">Kiểm duyệt</th>
+                      <th className="p-3 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#263554]">
+                    {products.map((p) => (
+                      <tr key={p.id} className="hover:bg-[#1E2B48]/40">
+                        <td className="p-3">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={
+                                p.images?.[0]?.imageUrl ||
+                                "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100"
+                              }
+                              alt={p.title}
+                              className="w-12 h-12 rounded object-cover border border-[#263554] flex-shrink-0"
+                            />
+                            <div className="min-w-0 max-w-xs">
+                              <p className="font-medium text-[#F1F3F6] truncate">{p.title}</p>
+                              <p className="text-[10px] font-mono text-[#626D7D] truncate">
+                                {p.images?.length || 1} ảnh · {p.fileFormat}
+                              </p>
+                              {p.reviewNote && (
+                                <p className="text-[10px] font-mono text-amber-300 mt-0.5 truncate">
+                                  Admin: {p.reviewNote}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="p-3 text-[#CBD5E1] whitespace-nowrap">
+                          {p.category?.name}
+                        </td>
+                        <td className="p-3 font-mono whitespace-nowrap">
+                          {p.isFree ? (
+                            <span className="text-emerald-400 font-semibold">Miễn phí</span>
+                          ) : (
+                            <div>
+                              <span className="text-[#F1F3F6] font-semibold">
+                                {formatVND(p.price)}
+                              </span>
+                              <span className="block text-[10px] text-emerald-400">
+                                Nhận {formatVND(Math.round((p.price * commission.sharePercent) / 100))}
+                              </span>
+                            </div>
                           )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-3 text-[#CBD5E1] whitespace-nowrap">
-                      {p.category?.name}
-                    </td>
-                    <td className="p-3 font-mono font-semibold whitespace-nowrap">
-                      {p.isFree ? (
-                        <span className="text-emerald-400">Miễn phí</span>
-                      ) : (
-                        <span className="text-[#F1F3F6]">{formatVND(p.price)}</span>
-                      )}
-                    </td>
-                    <td className="p-3 font-mono text-[#38BDF8] whitespace-nowrap">
-                      {p.salesCount} lượt
-                    </td>
-                    <td className="p-3 whitespace-nowrap">
-                      <ProductStatusBadge status={p.status} />
-                    </td>
-                    <td className="p-3 font-mono text-[10px] text-[#929BAA] whitespace-nowrap">
-                      {formatDate(p.createdAt)}
-                    </td>
-                    <td className="p-3 text-right whitespace-nowrap space-x-1.5">
-                      {p.status === "PUBLISHED" && (
-                        <Link
-                          href={`/product/${p.slug}`}
-                          target="_blank"
-                          className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-[#1E2B48] border border-[#263554] text-[#38BDF8]"
-                          title="Xem trên Marketplace"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </Link>
-                      )}
-                      <button
-                        onClick={() => handleOpenEdit(p)}
-                        className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-[#1E2B48] border border-[#263554] text-[#CBD5E1]"
-                        title="Sửa & Gửi duyệt lại"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      {p.status !== "ARCHIVED" && (
-                        <button
-                          onClick={() => handleArchive(p.id)}
-                          className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-rose-500/20 border border-[#263554] text-rose-400"
-                          title="Ẩn khỏi sàn"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="p-3 font-mono text-[#38BDF8] whitespace-nowrap">
+                          {p.salesCount} lượt
+                        </td>
+                        <td className="p-3 whitespace-nowrap">
+                          <ProductStatusBadge status={p.status} />
+                        </td>
+                        <td className="p-3 text-right whitespace-nowrap space-x-1.5">
+                          {p.status === "PUBLISHED" && (
+                            <Link
+                              href={`/product/${p.slug}`}
+                              target="_blank"
+                              className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-[#1E2B48] border border-[#263554] text-[#38BDF8]"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </Link>
+                          )}
+                          <button
+                            onClick={() => handleOpenEdit(p)}
+                            className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-[#1E2B48] border border-[#263554] text-[#CBD5E1]"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          {p.status !== "ARCHIVED" && (
+                            <button
+                              onClick={() => handleArchive(p.id)}
+                              className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-rose-500/20 border border-[#263554] text-rose-400"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      ) : (
+        /* TAB RÚT TIỀN SELLER */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={handleRequestPayout}
+            className="lg:col-span-5 p-5 rounded-lg bg-[#162036] border border-[#263554] space-y-4 text-xs"
+          >
+            <div className="border-b border-[#263554] pb-3">
+              <h3 className="text-sm font-semibold text-[#F1F3F6] flex items-center gap-2">
+                <ArrowUpRight className="w-4 h-4 text-emerald-400" />
+                <span>Tạo Lệnh Rút Tiền Về Ngân Hàng</span>
+              </h3>
+              <p className="text-[11px] text-[#929BAA] mt-0.5">
+                Tối thiểu {formatVND(payoutsData.minWithdrawal || 50000)}/lần. Số dư khả dụng:{" "}
+                <strong className="text-emerald-400">
+                  {formatVND(payoutsData.walletBalance || 0)}
+                </strong>
+              </p>
+            </div>
 
-      {/* Modal Đăng Bán / Chỉnh Sửa */}
+            <div>
+              <label className="block text-[#CBD5E1] mb-1">Số Tiền Muốn Rút (VNĐ) *</label>
+              <input
+                type="number"
+                min={50000}
+                step={1000}
+                required
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(Number(e.target.value))}
+                className="w-full px-3 py-2 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6] font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[#CBD5E1] mb-1">Ngân Hàng / Ví Nhận *</label>
+              <select
+                value={bankName}
+                onChange={(e) => setBankName(e.target.value)}
+                className="w-full px-3 py-2 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6]"
+              >
+                <option value="MBBank">MBBank</option>
+                <option value="Vietcombank">Vietcombank</option>
+                <option value="Techcombank">Techcombank</option>
+                <option value="ACB">ACB</option>
+                <option value="BIDV">BIDV</option>
+                <option value="VietinBank">VietinBank</option>
+                <option value="VPBank">VPBank</option>
+                <option value="TPBank">TPBank</option>
+                <option value="Momo">Ví MoMo</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[#CBD5E1] mb-1">Số Tài Khoản / SĐT MoMo *</label>
+              <input
+                type="text"
+                required
+                value={bankAccountNumber}
+                onChange={(e) => setBankAccountNumber(e.target.value)}
+                placeholder="VD: 0394063917"
+                className="w-full px-3 py-2 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6] font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[#CBD5E1] mb-1">Tên Chủ Tài Khoản (Không Dấu) *</label>
+              <input
+                type="text"
+                required
+                value={bankAccountName}
+                onChange={(e) => setBankAccountName(e.target.value)}
+                placeholder="VD: NGUYEN VAN A"
+                className="w-full px-3 py-2 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6] uppercase font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[#CBD5E1] mb-1">Ghi chú thêm (nếu có)</label>
+              <input
+                type="text"
+                value={withdrawNote}
+                onChange={(e) => setWithdrawNote(e.target.value)}
+                placeholder="Chi nhánh hoặc lời nhắn tới Admin..."
+                className="w-full px-3 py-2 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={withdrawing || (payoutsData.walletBalance || 0) < 50000}
+              className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-[#0B111E] font-bold uppercase tracking-wide"
+            >
+              {withdrawing ? "Đang gửi yêu cầu..." : "Gửi Lệnh Rút Tiền"}
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 p-5 rounded-lg bg-[#162036] border border-[#263554] space-y-4">
+            <div className="flex items-center justify-between border-b border-[#263554] pb-3">
+              <h3 className="text-xs font-semibold text-[#F1F3F6] uppercase tracking-wider">
+                Lịch Sử Rút Tiền Seller
+              </h3>
+              <span className="text-[11px] font-mono text-[#929BAA]">
+                Đã nhận: <strong className="text-emerald-400">{formatVND(payoutsData.paidTotal || 0)}</strong> · Chờ:{" "}
+                <strong className="text-amber-400">{formatVND(payoutsData.pendingTotal || 0)}</strong>
+              </span>
+            </div>
+
+            {(payoutsData.payouts || []).length === 0 ? (
+              <p className="text-xs text-[#626D7D] py-8 text-center font-mono">
+                Bạn chưa gửi yêu cầu rút tiền nào.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
+                      <th className="py-2 pr-3">Mã Lệnh</th>
+                      <th className="py-2 pr-3">Ngân Hàng Nhận</th>
+                      <th className="py-2 pr-3">Số Tiền</th>
+                      <th className="py-2 pr-3">Trạng Thái</th>
+                      <th className="py-2 text-right">Ngày Tạo</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#263554]">
+                    {(payoutsData.payouts || []).map((p: any) => (
+                      <tr key={p.id}>
+                        <td className="py-2.5 pr-3 font-mono text-[#38BDF8]">
+                          {p.payoutCode}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <p className="text-[#F1F3F6] font-mono">
+                            {p.bankName} · {p.bankAccountNumber}
+                          </p>
+                          <p className="text-[10px] text-[#929BAA]">
+                            {p.bankAccountName}
+                            {p.adminNote ? ` · ${p.adminNote}` : ""}
+                          </p>
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono font-semibold text-[#F1F3F6]">
+                          {formatVND(p.amount)}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <PayoutStatusBadge status={p.status} />
+                        </td>
+                        <td className="py-2.5 text-right font-mono text-[10px] text-[#626D7D]">
+                          {formatDate(p.createdAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Đăng Bán / Chỉnh Sửa Đa Ảnh */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-2xl bg-[#0F172A] border border-[#263554] rounded-xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#263554] pb-3">
               <div>
                 <h3 className="text-sm font-semibold text-[#F1F3F6]">
-                  {editingProduct ? "Cập Nhật & Gửi Duyệt Lại Sản Phẩm" : "Đăng Bán Sản Phẩm Mới"}
+                  {editingProduct ? "Cập Nhật & Gửi Duyệt Lại" : "Đăng Bán Sản Phẩm Mới (Đa Ảnh)"}
                 </h3>
                 <p className="text-[11px] text-[#929BAA] mt-0.5">
-                  Sản phẩm sẽ chuyển vào hàng chờ Admin kiểm duyệt trước khi hiển thị công khai.
+                  Hỗ trợ tối đa 8 ảnh · Seller nhận {commission.sharePercent}% doanh thu mỗi lượt bán.
                 </p>
               </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="text-[#929BAA] hover:text-white"
-              >
+              <button onClick={() => setModalOpen(false)} className="text-[#929BAA] hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -563,52 +868,80 @@ export default function SellerPortalPage() {
             )}
 
             <form onSubmit={handleSave} className="space-y-4 text-xs">
-              {/* Khối chọn ảnh & preview */}
+              {/* Khối Up Đa Ảnh */}
               <div className="p-3.5 rounded-lg bg-[#162036] border border-[#263554] space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="font-semibold text-[#F1F3F6] flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4 text-[#38BDF8]" />
-                    <span>Ảnh Sản Phẩm (Bắt buộc)</span>
+                    <span>Thư Viện Ảnh Sản Phẩm ({images.length}/8 ảnh)</span>
                   </label>
-                  <label className="cursor-pointer px-3 py-1 rounded bg-[#1E2B48] hover:bg-[#263554] text-[#38BDF8] font-medium flex items-center gap-1.5">
+                  <label className="cursor-pointer px-3 py-1 rounded bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] font-bold flex items-center gap-1.5">
                     <Upload className="w-3.5 h-3.5" />
-                    <span>Chọn ảnh từ máy</span>
+                    <span>Chọn Nhiều Ảnh Từ Máy</span>
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={handleImageFileSelect}
+                      multiple
+                      onChange={handleMultiImageSelect}
                       className="hidden"
                     />
                   </label>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-3 items-start">
-                  <div className="w-28 h-20 rounded-lg bg-[#0B111E] border border-[#263554] overflow-hidden flex items-center justify-center flex-shrink-0">
-                    {thumbnailUrl ? (
-                      <img
-                        src={thumbnailUrl}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-[10px] font-mono text-[#626D7D]">
-                        Chưa có ảnh
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex-1 w-full space-y-1.5">
-                    <input
-                      type="text"
-                      value={thumbnailUrl}
-                      onChange={(e) => setThumbnailUrl(e.target.value)}
-                      placeholder="Hoặc dán link URL ảnh (https://...)"
-                      className="w-full px-3 py-2 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6] font-mono text-[11px]"
-                    />
-                    <p className="text-[10px] text-[#626D7D]">
-                      Có thể chọn trực tiếp ảnh từ máy tính hoặc dán URL ảnh (khuyến nghị tỉ lệ 16:9).
-                    </p>
-                  </div>
+                {/* Thêm ảnh bằng URL */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={imageUrlInput}
+                    onChange={(e) => setImageUrlInput(e.target.value)}
+                    placeholder="Hoặc dán URL ảnh (https://...) rồi bấm Thêm..."
+                    className="flex-1 px-3 py-1.5 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6] font-mono text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    className="px-3 py-1.5 rounded bg-[#1E2B48] hover:bg-[#263554] text-[#38BDF8] font-semibold"
+                  >
+                    + Thêm Ảnh
+                  </button>
                 </div>
+
+                {/* Lưới Preview Đa Ảnh */}
+                {images.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                    {images.map((url, idx) => (
+                      <div
+                        key={idx}
+                        className={`relative aspect-[4/3] rounded-lg overflow-hidden border bg-[#0B111E] group ${
+                          idx === 0 ? "border-[#38BDF8] ring-1 ring-[#38BDF8]" : "border-[#263554]"
+                        }`}
+                      >
+                        <img src={url} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-cover" />
+                        {idx === 0 ? (
+                          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#38BDF8] text-[#0B111E] text-[9px] font-bold flex items-center gap-0.5">
+                            <Star className="w-2.5 h-2.5 fill-current" />
+                            Ảnh Bìa
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleSetCoverImage(idx)}
+                            className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-white text-[9px] opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            Đặt bìa
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveImage(idx)}
+                          className="absolute top-1 right-1 p-1 rounded-full bg-rose-600/90 text-white hover:bg-rose-500"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -633,7 +966,7 @@ export default function SellerPortalPage() {
                     type="text"
                     value={subtitle}
                     onChange={(e) => setSubtitle(e.target.value)}
-                    placeholder="Tối ưu Mobile/PC, có hướng dẫn..."
+                    placeholder="Tối ưu Mobile/PC..."
                     className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6]"
                   />
                 </div>
@@ -641,9 +974,7 @@ export default function SellerPortalPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold text-[#CBD5E1] mb-1">
-                    Danh Mục
-                  </label>
+                  <label className="block font-semibold text-[#CBD5E1] mb-1">Danh Mục</label>
                   <select
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
@@ -670,12 +1001,15 @@ export default function SellerPortalPage() {
                     onChange={(e) => setPrice(Number(e.target.value))}
                     className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] font-mono disabled:opacity-50"
                   />
+                  {!isFree && (
+                    <span className="text-[10px] font-mono text-emerald-400 block mt-0.5">
+                      Thực nhận ({commission.sharePercent}%): {formatVND(estimatedSellerShare)}
+                    </span>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#CBD5E1] mb-1">
-                    Định Dạng File
-                  </label>
+                  <label className="block font-semibold text-[#CBD5E1] mb-1">Định Dạng File</label>
                   <select
                     value={fileFormat}
                     onChange={(e) => setFileFormat(e.target.value)}
@@ -710,7 +1044,6 @@ export default function SellerPortalPage() {
                       min={0}
                       value={originalPrice}
                       onChange={(e) => setOriginalPrice(e.target.value)}
-                      placeholder="VD: 150000"
                       className="w-full px-3 py-1.5 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] font-mono"
                     />
                   </div>
@@ -726,12 +1059,11 @@ export default function SellerPortalPage() {
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Mô tả tính năng, cách cài đặt và lưu ý cho người mua..."
+                  placeholder="Mô tả tính năng, cách cài đặt..."
                   className="w-full p-3 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6]"
                 />
               </div>
 
-              {/* File tải / Link tải */}
               <div className="p-3 rounded-lg bg-[#162036] border border-[#263554] space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="font-semibold text-[#CBD5E1]">
@@ -740,33 +1072,21 @@ export default function SellerPortalPage() {
                   <label className="cursor-pointer px-2.5 py-1 rounded bg-[#1E2B48] hover:bg-[#263554] text-[11px] text-[#38BDF8] flex items-center gap-1">
                     <Upload className="w-3 h-3" />
                     <span>Đính kèm file nhỏ</span>
-                    <input
-                      type="file"
-                      onChange={handleAssetFileSelect}
-                      className="hidden"
-                    />
+                    <input type="file" onChange={handleAssetFileSelect} className="hidden" />
                   </label>
                 </div>
                 <input
                   type="text"
-                  value={downloadUrl.startsWith("data:") ? `[Đã đính kèm file: ${fileName || "asset"}]` : downloadUrl}
+                  value={
+                    downloadUrl.startsWith("data:")
+                      ? `[Đã đính kèm file: ${fileName || "asset"}]`
+                      : downloadUrl
+                  }
                   onChange={(e) => setDownloadUrl(e.target.value)}
                   readOnly={downloadUrl.startsWith("data:")}
-                  placeholder="Dán link Google Drive / Mega / Discord CDN hoặc bấm Đính kèm file..."
+                  placeholder="Dán link Google Drive / Mega hoặc bấm Đính kèm file..."
                   className="w-full px-3 py-2 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6] font-mono text-[11px]"
                 />
-                {downloadUrl.startsWith("data:") && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDownloadUrl("");
-                      setFileName("");
-                    }}
-                    className="text-[10px] text-rose-400 hover:underline"
-                  >
-                    Xóa file đính kèm
-                  </button>
-                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-[#263554]">
