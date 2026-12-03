@@ -48,6 +48,11 @@ export async function GET(req: NextRequest) {
       recentCards,
       recentSecurityLogs,
       failedAttempts24h,
+      pendingReviewProducts,
+      pendingPayoutAgg,
+      openTicketsCount,
+      totalSellers,
+      feeSetting,
     ] = await Promise.all([
       prisma.order.aggregate({
         where: { status: "COMPLETED" },
@@ -159,6 +164,17 @@ export async function GET(req: NextRequest) {
           createdAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
         },
       }),
+      prisma.product.count({ where: { status: "PENDING_REVIEW" } }),
+      prisma.sellerPayout.aggregate({
+        where: { status: "PENDING" },
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
+      prisma.supportTicket.count({
+        where: { status: { in: ["OPEN", "IN_PROGRESS"] } },
+      }),
+      prisma.user.count({ where: { role: "SELLER" } }),
+      prisma.websiteSetting.findUnique({ where: { key: "SELLER_FEE_PERCENT" } }),
     ]);
 
     const depositByStatus = Object.fromEntries(
@@ -280,6 +296,10 @@ export async function GET(req: NextRequest) {
 
     const totalCompletedDeposits = depositByStatus["COMPLETED"]?.amount || 0;
     const totalCardSuccessReceived = cardByStatus["SUCCESS"]?.received || 0;
+    const sellerFeePercent = Math.max(
+      0,
+      Math.min(50, parseFloat(feeSetting?.value ?? "20") ?? 20)
+    );
 
     return NextResponse.json({
       stats: {
@@ -291,6 +311,7 @@ export async function GET(req: NextRequest) {
         failedOrders: failedOrdersCount,
         refundedOrders: refundedOrdersCount,
         totalUsers,
+        totalSellers,
         bannedUsers,
         newUsersToday,
         newUsers7d,
@@ -326,6 +347,16 @@ export async function GET(req: NextRequest) {
         },
         security: {
           failedAttempts24h,
+        },
+        actionQueue: {
+          pendingReviewProducts,
+          pendingPayoutsCount: pendingPayoutAgg._count._all,
+          pendingPayoutsAmount: pendingPayoutAgg._sum.amount || 0,
+          openTickets: openTicketsCount,
+        },
+        commission: {
+          sellerFeePercent,
+          sellerSharePercent: Math.max(0, 100 - sellerFeePercent),
         },
       },
       onlineVisitors: onlineVisitorsRaw.map((v) => ({

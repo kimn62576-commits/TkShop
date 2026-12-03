@@ -31,6 +31,9 @@ import {
   AlertCircle,
   RefreshCw,
   Store,
+  Radio,
+  ExternalLink,
+  Cpu,
 } from "lucide-react";
 
 interface AdminAuthState {
@@ -48,12 +51,29 @@ interface AdminAuthState {
   };
 }
 
+const ROUTE_TITLES: Record<string, string> = {
+  "/admin": "Trung Tâm Điều Hành",
+  "/admin/logs": "Nhật Ký & Toàn Bộ Giao Dịch",
+  "/admin/products": "Quản Lý & Kiểm Duyệt Sản Phẩm",
+  "/admin/sellers": "Quản Lý Seller & Chi Trả 80/20",
+  "/admin/categories": "Danh Mục Tài Nguyên",
+  "/admin/orders": "Đơn Hàng & Hoàn Tiền",
+  "/admin/users": "Người Dùng & Phân Quyền RBAC",
+  "/admin/cards": "Gạch Thẻ Cào Tự Động",
+  "/admin/deposits": "Giao Dịch Nạp VietQR",
+  "/admin/wallet": "Điều Chỉnh Số Dư Ví",
+  "/admin/coupons": "Mã Giảm Giá",
+  "/admin/tickets": "Hỗ Trợ Khách Hàng",
+  "/admin/settings": "Cấu Hình Hệ Thống",
+};
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/admin";
   const router = useRouter();
   const [authState, setAuthState] = useState<AdminAuthState | null>(null);
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [clockText, setClockText] = useState<string>("");
 
   // 2FA Vault Gate state
   const [pinInput, setPinInput] = useState("");
@@ -70,6 +90,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [newPin, setNewPin] = useState("");
   const [secSaving, setSecSaving] = useState(false);
   const [secMsg, setSecMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    const updateClock = () => {
+      setClockText(
+        new Date().toLocaleTimeString("vi-VN", {
+          hour12: false,
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      );
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const checkAdminAuth = useCallback(async () => {
     try {
@@ -91,7 +127,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     checkAdminAuth();
   }, [checkAdminAuth]);
 
-  // Lắng nghe sự kiện khóa Vault nếu API trả về 423
   useEffect(() => {
     const onVaultLocked = () => {
       checkAdminAuth();
@@ -188,83 +223,87 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading || !authState) {
     return (
-      <div className="min-h-screen bg-[#0B111E] flex items-center justify-center text-xs font-mono text-[#929BAA]">
-        Đang xác thực quyền hạn & lớp bảo mật Vault 2FA...
+      <div className="min-h-screen bg-[#050912] flex flex-col items-center justify-center gap-3 text-xs font-mono text-sky-400">
+        <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center animate-pulse">
+          <Cpu className="w-5 h-5" />
+        </div>
+        <span>ĐANG KHỞI TẠO PHIÊN BẢO MẬT ADMIN COMMAND...</span>
       </div>
     );
   }
 
-  // MÀN HÌNH KHÓA BẢO MẬT ADMIN VAULT 2FA (Lớp 2 bắt buộc)
+  // MÀN HÌNH KHÓA BẢO MẬT ADMIN VAULT 2FA (CYBER CLEARANCE GATE)
   if (!authState.unlocked) {
     const rateBlocked = authState.rateLimit && !authState.rateLimit.allowed;
     return (
-      <div className="min-h-screen bg-[#0B111E] text-[#F1F3F6] flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-xl bg-[#0F172A] border border-[#263554] shadow-2xl p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-[#263554] pb-4">
+      <div className="min-h-screen bg-[#050912] text-[#F1F3F6] flex items-center justify-center p-4 relative overflow-hidden">
+        <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.14),_transparent_50%),radial-gradient(circle_at_bottom_right,_rgba(99,102,241,0.14),_transparent_50%)]" />
+        <div className="relative w-full max-w-md rounded-2xl bg-[#0A1120]/90 backdrop-blur-2xl border border-sky-500/25 shadow-[0_0_60px_rgba(14,165,233,0.16)] p-6 sm:p-7 space-y-5">
+          <div className="h-1 absolute top-0 left-6 right-6 rounded-b bg-gradient-to-r from-sky-400 via-cyan-300 to-indigo-500" />
+
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-4 pt-1">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-[#162036] border border-[#38BDF8]/30 flex items-center justify-center text-[#38BDF8]">
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.2)]">
                 <Lock className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="text-sm font-bold tracking-wide uppercase text-[#F1F3F6]">
-                  ADMIN VAULT 2FA
+                <h1 className="text-sm font-bold tracking-widest uppercase text-white">
+                  TKSHOP VAULT 2FA
                 </h1>
-                <p className="text-[11px] font-mono text-[#929BAA]">
-                  Xác thực lớp 2 để vào Bảng Quản Trị
+                <p className="text-[11px] font-mono text-sky-400/90">
+                  LỚP XÁC THỰC BẢO MẬT TỐI CAO
                 </p>
               </div>
             </div>
-            <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono text-emerald-400">
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-400">
               {authState.role}
             </span>
           </div>
 
-          <div className="p-3 rounded-lg bg-[#162036] border border-[#263554] text-xs space-y-1">
+          <div className="p-3.5 rounded-xl bg-[#0F192D] border border-slate-800 text-xs space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[#929BAA]">Tài khoản phiên hiện tại:</span>
-              <span className="font-mono text-[#F1F3F6] font-medium">
-                {authState.email}
-              </span>
+              <span className="text-slate-400">Quản trị viên:</span>
+              <span className="font-mono text-white font-semibold">{authState.email}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#929BAA]">Token Version:</span>
-              <span className="font-mono text-[#38BDF8]">
-                v{authState.tokenVersion} · Rate-Limit Active
+              <span className="text-slate-400">Phiên xác thực:</span>
+              <span className="font-mono text-sky-400">
+                Token v{authState.tokenVersion} · Anti-BruteForce
               </span>
             </div>
           </div>
 
           {!authState.hasAdminPin ? (
-            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-start gap-2">
+            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-start gap-2.5">
               <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>
-                Tài khoản Admin này chưa được kích hoạt Mã PIN Bảo Mật 2FA trong cơ sở dữ liệu. Vui lòng đăng nhập bằng tài khoản Super Admin gốc.
+                Tài khoản này chưa được cấp Mã PIN Bảo Mật 2FA. Vui lòng đăng nhập bằng tài khoản Super Admin gốc.
               </span>
             </div>
           ) : (
             <form onSubmit={handleUnlockVault} className="space-y-4">
               {gateError && (
-                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-start gap-2">
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                   <span>{gateError}</span>
                 </div>
               )}
 
               {rateBlocked && (
-                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
                   {authState.rateLimit?.reason}
                 </div>
               )}
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-[#CBD5E1] flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-[#38BDF8]" />
-                    <span>Mã PIN Bảo Mật Admin (Vault PIN)</span>
+                  <label className="text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Nhập Mã PIN Admin Vault</span>
                   </label>
                   {authState.rateLimit && authState.rateLimit.allowed && (
-                    <span className="text-[10px] font-mono text-[#929BAA]">
-                      Còn {authState.rateLimit.remaining}/5 lần thử
+                    <span className="text-[10px] font-mono text-slate-400">
+                      Còn {authState.rateLimit.remaining}/5 lượt thử
                     </span>
                   )}
                 </div>
@@ -273,42 +312,42 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     type={showPin ? "text" : "password"}
                     value={pinInput}
                     onChange={(e) => setPinInput(e.target.value)}
-                    placeholder="Nhập mã PIN bảo mật 2FA..."
+                    placeholder="TK-XXXX-XXXX"
                     autoFocus
                     disabled={Boolean(rateBlocked) || unlocking}
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-lg bg-[#162036] border border-[#263554] text-sm font-mono text-[#F1F3F6] focus:outline-none focus:border-[#38BDF8]"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#050912] border border-slate-700 text-sm font-mono tracking-wider text-white focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/50"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPin(!showPin)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#929BAA] hover:text-white"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                   >
                     {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-[11px] text-[#626D7D]">
-                  Cookie mở khóa chỉ tồn tại 4 giờ (`HttpOnly`, `SameSite=Strict`) và bị khóa ngay nếu thử sai 5 lần.
+                <p className="text-[11px] text-slate-500">
+                  Cookie Vault `HttpOnly` tự hết hạn sau 4 giờ và khóa sau 5 lần nhập sai.
                 </p>
               </div>
 
               <button
                 type="submit"
                 disabled={Boolean(rateBlocked) || unlocking}
-                className="w-full py-2.5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] disabled:opacity-50 text-[#0B111E] font-semibold text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 disabled:opacity-50 text-slate-950 font-bold text-xs uppercase tracking-wider transition-all shadow-[0_0_25px_rgba(56,189,248,0.35)] flex items-center justify-center gap-2 cursor-pointer"
               >
                 {unlocking ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />
                 ) : (
                   <ShieldCheck className="w-4 h-4" />
                 )}
-                <span>{unlocking ? "Đang xác thực..." : "Mở Khóa Bảng Quản Trị"}</span>
+                <span>{unlocking ? "Đang giải mã phiên..." : "Mở Khóa Command Center"}</span>
               </button>
             </form>
           )}
 
-          <div className="flex items-center justify-between pt-2 border-t border-[#263554] text-xs">
-            <Link href="/" className="text-[#929BAA] hover:text-white">
-              ← Quay về Trang chủ
+          <div className="flex items-center justify-between pt-3 border-t border-slate-800/80 text-xs">
+            <Link href="/" className="text-slate-400 hover:text-white transition-colors">
+              ← Về Trang Chủ
             </Link>
             <button
               onClick={handleLogout}
@@ -323,118 +362,151 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const adminNav = [
-    { href: "/admin", label: "Tổng Quan & Online", icon: LayoutDashboard },
-    { href: "/admin/logs", label: "Nhật Ký & Toàn Bộ GD", icon: History },
-    { href: "/admin/products", label: "Quản Lý & Duyệt SP", icon: Package },
-    { href: "/admin/sellers", label: "Quản Lý & Cấp Seller", icon: Store },
-    { href: "/admin/categories", label: "Danh Mục Tài Nguyên", icon: FolderTree },
-    { href: "/admin/orders", label: "Đơn Hàng & Hoàn Tiền", icon: ShoppingBag },
-    { href: "/admin/users", label: "Người Dùng & Phân Quyền", icon: Users },
-    { href: "/admin/cards", label: "Gạch Thẻ Cào Tự Động", icon: CreditCard },
-    { href: "/admin/deposits", label: "Giao Dịch Nạp VietQR", icon: QrCode },
-    { href: "/admin/wallet", label: "Điều Chỉnh Số Dư Ví", icon: Wallet },
-    { href: "/admin/coupons", label: "Mã Giảm Giá", icon: Tag },
-    { href: "/admin/tickets", label: "Hỗ Trợ Khách Hàng", icon: MessageSquare },
-    { href: "/admin/settings", label: "Cấu Hình Hệ Thống", icon: Settings },
+  const navGroups = [
+    {
+      label: "ĐIỀU HÀNH",
+      items: [
+        { href: "/admin", label: "Tổng Quan Live", icon: LayoutDashboard },
+        { href: "/admin/logs", label: "Nhật Ký & Toàn Bộ GD", icon: History },
+      ],
+    },
+    {
+      label: "KINH DOANH & SELLER",
+      items: [
+        { href: "/admin/products", label: "Sản Phẩm & Duyệt Bài", icon: Package },
+        { href: "/admin/sellers", label: "Seller & Chi Trả 80/20", icon: Store },
+        { href: "/admin/categories", label: "Danh Mục Tài Nguyên", icon: FolderTree },
+        { href: "/admin/orders", label: "Đơn Hàng & Hoàn Tiền", icon: ShoppingBag },
+      ],
+    },
+    {
+      label: "CỔNG NẠP & TÀI CHÍNH",
+      items: [
+        { href: "/admin/cards", label: "Gạch Thẻ Cào", icon: CreditCard },
+        { href: "/admin/deposits", label: "Nạp VietQR SePay", icon: QrCode },
+        { href: "/admin/wallet", label: "Điều Chỉnh Số Dư Ví", icon: Wallet },
+        { href: "/admin/coupons", label: "Mã Giảm Giá", icon: Tag },
+      ],
+    },
+    {
+      label: "AN NINH & HỆ THỐNG",
+      items: [
+        { href: "/admin/tickets", label: "Hỗ Trợ Khách Hàng", icon: MessageSquare },
+        { href: "/admin/users", label: "Người Dùng RBAC", icon: Users },
+        { href: "/admin/settings", label: "Cấu Hình Hệ Thống", icon: Settings },
+      ],
+    },
   ];
 
+  const allNavItems = navGroups.flatMap((g) => g.items);
+  const pageTitle = ROUTE_TITLES[pathname] || "Admin Command Center";
+
   return (
-    <div className="min-h-screen bg-[#0B111E] text-[#F1F3F6] flex flex-col md:flex-row">
-      {/* Admin Sidebar */}
-      <aside className="hidden md:flex md:w-64 flex-col bg-[#0F172A] border-r border-[#263554] flex-shrink-0">
-        {/* Brand */}
-        <div className="h-14 flex items-center gap-2 px-4 border-b border-[#263554]">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <img
-              src="/tkshop-logo.png"
-              alt="TKSHOP.VN"
-              className="h-8 w-auto object-contain transition-transform group-hover:scale-105"
-            />
+    <div className="min-h-screen bg-[#050912] text-[#F1F3F6] flex flex-col md:flex-row relative">
+      {/* Ambient Cyber Glow Backdrop */}
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.06),_transparent_55%),radial-gradient(ellipse_at_bottom_left,_rgba(99,102,241,0.06),_transparent_55%)]" />
+
+      {/* Sidebar Desktop */}
+      <aside className="hidden md:flex md:w-64 flex-col bg-[#080E1B]/95 backdrop-blur-xl border-r border-slate-800/80 flex-shrink-0 relative z-10">
+        {/* Brand Header */}
+        <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800/80">
+          <Link href="/admin" className="flex items-center gap-2.5 group">
+            <div className="p-1.5 rounded-lg bg-[#0F192D] border border-sky-500/30 shadow-[0_0_15px_rgba(56,189,248,0.15)]">
+              <img
+                src="/tkshop-logo.png"
+                alt="TKSHOP.VN"
+                className="h-6 w-auto object-contain transition-transform group-hover:scale-105"
+              />
+            </div>
             <div>
-              <span className="font-bold text-[11px] tracking-wider uppercase text-[#F1F3F6] block">
-                TKSHOP.VN
+              <span className="font-bold text-xs tracking-wider uppercase text-white block">
+                TKSHOP COMMAND
               </span>
               <span className="text-[9px] text-emerald-400 font-mono flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" />
-                VAULT 2FA UNLOCKED
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                VAULT 2FA ACTIVE
               </span>
             </div>
           </Link>
         </div>
 
-        {/* Security Status Card */}
-        <div className="mx-2.5 mt-2.5 p-2.5 rounded-lg bg-[#162036] border border-[#263554] text-[11px] space-y-1">
+        {/* Admin Identity Panel */}
+        <div className="mx-3 mt-3 p-3 rounded-xl bg-gradient-to-br from-[#0F182B] to-[#0A1120] border border-slate-800 space-y-2 shadow-inner">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[#38BDF8] font-semibold">
+            <span className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 font-mono text-[10px] font-bold text-sky-400">
               {authState.role}
             </span>
-            <span className="font-mono text-[10px] text-[#626D7D]">
+            <span className="font-mono text-[10px] text-slate-500">
               Token v{authState.tokenVersion}
             </span>
           </div>
-          <p className="text-[#CBD5E1] truncate font-mono text-[10px]">
-            {authState.email}
-          </p>
-          <div className="flex items-center gap-1.5 pt-1">
+          <p className="text-slate-200 truncate font-mono text-[11px]">{authState.email}</p>
+          <div className="grid grid-cols-2 gap-1.5 pt-1">
             <button
               onClick={() => {
                 setSecMsg(null);
                 setSecurityModalOpen(true);
               }}
-              className="flex-1 py-1 px-2 rounded bg-[#1E2B48] hover:bg-[#263554] text-[10px] text-[#38BDF8] font-medium transition-colors"
+              className="py-1.5 px-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[10px] text-sky-300 font-medium transition-colors"
             >
               Đổi MK / PIN
             </button>
             <button
               onClick={handleLockVault}
               title="Khóa nhanh Admin Vault 2FA"
-              className="py-1 px-2 rounded bg-amber-500/10 hover:bg-amber-500/20 text-[10px] text-amber-400 font-medium transition-colors flex items-center gap-1"
+              className="py-1.5 px-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-[10px] text-amber-300 font-medium transition-colors flex items-center justify-center gap-1"
             >
               <Lock className="w-3 h-3" />
-              <span>Khóa</span>
+              <span>Khóa Vault</span>
             </button>
           </div>
         </div>
 
-        {/* Navigation Items */}
-        <nav className="flex-1 p-2.5 space-y-0.5 overflow-y-auto">
-          {adminNav.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
-                  isActive
-                    ? "bg-[#162036] text-[#F1F3F6] border border-[#263554]"
-                    : "text-[#929BAA] hover:bg-[#162036]/50 hover:text-white"
-                }`}
-              >
-                <Icon
-                  className={`w-3.5 h-3.5 ${
-                    isActive ? "text-[#38BDF8]" : "text-[#626D7D]"
-                  }`}
-                />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+        {/* Grouped Navigation */}
+        <nav className="flex-1 px-3 py-3 space-y-4 overflow-y-auto">
+          {navGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <div className="px-2.5 text-[9px] font-mono font-bold tracking-widest text-slate-500 uppercase">
+                {group.label}
+              </div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                      isActive
+                        ? "bg-gradient-to-r from-sky-500/20 to-indigo-500/10 text-white border border-sky-500/40 shadow-[0_0_20px_rgba(56,189,248,0.12)]"
+                        : "text-slate-400 hover:bg-slate-800/50 hover:text-slate-100 border border-transparent"
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 ${
+                        isActive ? "text-sky-400" : "text-slate-500"
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
-        {/* Footer Link */}
-        <div className="p-3 border-t border-[#263554] space-y-1 text-xs">
+        {/* Sidebar Footer */}
+        <div className="p-3 border-t border-slate-800/80 space-y-1 text-xs">
           <Link
             href="/marketplace"
-            className="flex items-center justify-between px-2.5 py-1.5 text-[#929BAA] hover:text-[#F1F3F6] transition-colors"
+            className="flex items-center justify-between px-3 py-2 rounded-xl text-slate-400 hover:bg-slate-800/50 hover:text-white transition-colors"
           >
-            <span>Về Cửa Hàng</span>
+            <span>Xem Cửa Hàng</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </Link>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 text-rose-400 hover:bg-rose-500/10 rounded transition-colors"
+            className="w-full flex items-center gap-2 px-3 py-2 text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Đăng Xuất</span>
@@ -442,26 +514,57 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       </aside>
 
-      {/* Main Admin Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      {/* Main Content Shell */}
+      <div className="flex-1 flex flex-col min-w-0 relative z-10">
+        {/* Desktop Top Command Bar */}
+        <header className="hidden md:flex h-16 bg-[#080E1B]/80 backdrop-blur-xl border-b border-slate-800/80 px-6 items-center justify-between sticky top-0 z-20">
+          <div className="flex items-center gap-3">
+            <span className="px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-[10px] font-mono text-sky-400">
+              NOC CONSOLE
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+            <span className="text-xs font-semibold text-white">{pageTitle}</span>
+          </div>
+
+          <div className="flex items-center gap-3 text-[11px] font-mono">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
+              <span>ENCRYPTED 2FA</span>
+            </div>
+            {clockText && (
+              <div className="px-2.5 py-1 rounded-lg bg-[#0F182B] border border-slate-800 text-slate-300">
+                {clockText} ICT
+              </div>
+            )}
+            <Link
+              href="/"
+              target="_blank"
+              className="px-2.5 py-1 rounded-lg bg-[#0F182B] hover:bg-slate-800 border border-slate-700 text-slate-200 flex items-center gap-1 transition-colors"
+            >
+              <span>Shop Live</span>
+              <ExternalLink className="w-3 h-3 text-sky-400" />
+            </Link>
+          </div>
+        </header>
+
         {/* Mobile Header */}
-        <div className="md:hidden h-14 bg-[#0F172A] border-b border-[#263554] px-4 flex items-center justify-between">
+        <div className="md:hidden h-14 bg-[#080E1B] border-b border-slate-800 px-4 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span className="font-semibold text-xs tracking-wider uppercase text-[#F1F3F6]">
-              Admin Vault 2FA
+            <span className="font-semibold text-xs tracking-wider uppercase text-white">
+              TKSHOP COMMAND
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={handleLockVault}
-              className="p-1.5 rounded bg-amber-500/10 text-amber-400 text-[10px] font-mono"
+              className="px-2 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[10px] font-mono"
             >
               Khóa
             </button>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="p-1.5 rounded text-[#929BAA] hover:text-white"
+              className="p-1.5 rounded text-slate-300 hover:text-white"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -470,13 +573,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* Mobile Nav Dropdown */}
         {mobileOpen && (
-          <div className="md:hidden bg-[#0F172A] border-b border-[#263554] p-4 space-y-1 text-xs">
-            {adminNav.map((item) => (
+          <div className="md:hidden bg-[#080E1B] border-b border-slate-800 p-4 space-y-1 text-xs z-30">
+            {allNavItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="block py-1.5 text-[#929BAA] hover:text-white"
+                className={`block px-3 py-2 rounded-lg ${
+                  pathname === item.href
+                    ? "bg-sky-500/15 text-sky-300 font-semibold"
+                    : "text-slate-300 hover:text-white"
+                }`}
               >
                 {item.label}
               </Link>
@@ -484,26 +591,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         )}
 
-        {/* Page Content Viewport */}
-        <main className="flex-1 p-5 sm:p-8 max-w-7xl w-full mx-auto">
+        {/* Viewport */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
           {children}
         </main>
       </div>
 
-      {/* Modal Quản Lý Bảo Mật Admin 2FA */}
+      {/* Modal Bảo Mật Admin 2FA */}
       {securityModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-xl bg-[#0F172A] border border-[#263554] p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#263554] pb-3">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-[#0A1120] border border-sky-500/30 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-[#38BDF8]" />
-                <h3 className="text-sm font-semibold text-[#F1F3F6]">
-                  Bảo Mật Tài Khoản Admin Cấp Cao
+                <Shield className="w-4 h-4 text-sky-400" />
+                <h3 className="text-sm font-semibold text-white">
+                  Bảo Mật Tài Khoản Super Admin
                 </h3>
               </div>
               <button
                 onClick={() => setSecurityModalOpen(false)}
-                className="text-[#929BAA] hover:text-white"
+                className="text-slate-400 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -522,10 +629,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     setSecurityTab(t.key as any);
                     setSecMsg(null);
                   }}
-                  className={`flex-1 py-1.5 rounded font-medium transition-colors ${
+                  className={`flex-1 py-1.5 rounded-lg font-medium transition-colors ${
                     securityTab === t.key
-                      ? "bg-[#38BDF8] text-[#0B111E]"
-                      : "bg-[#162036] text-[#929BAA] hover:text-white"
+                      ? "bg-sky-400 text-slate-950 font-bold"
+                      : "bg-[#0F192D] text-slate-300 hover:text-white"
                   }`}
                 >
                   {t.label}
@@ -535,7 +642,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             {secMsg && (
               <div
-                className={`p-2.5 rounded text-xs flex items-center gap-2 ${
+                className={`p-2.5 rounded-xl text-xs flex items-center gap-2 ${
                   secMsg.type === "ok"
                     ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-400"
                     : "bg-rose-500/10 border border-rose-500/30 text-rose-400"
@@ -553,7 +660,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <form onSubmit={handleSecurityUpdate} className="space-y-3 text-xs">
               {securityTab !== "SESSIONS" && (
                 <div>
-                  <label className="block text-[#929BAA] mb-1">
+                  <label className="block text-slate-300 mb-1">
                     Mật khẩu Admin hiện tại
                   </label>
                   <input
@@ -561,13 +668,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     required
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6]"
+                    className="w-full px-3 py-2 rounded-lg bg-[#050912] border border-slate-700 text-white"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-[#929BAA] mb-1">
+                <label className="block text-slate-300 mb-1">
                   Mã PIN 2FA hiện tại
                 </label>
                 <input
@@ -575,13 +682,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   required
                   value={currentPin}
                   onChange={(e) => setCurrentPin(e.target.value)}
-                  className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] font-mono"
+                  className="w-full px-3 py-2 rounded-lg bg-[#050912] border border-slate-700 text-white font-mono"
                 />
               </div>
 
               {securityTab === "PIN" && (
                 <div>
-                  <label className="block text-[#929BAA] mb-1">
+                  <label className="block text-slate-300 mb-1">
                     Mã PIN 2FA mới (tối thiểu 6 ký tự)
                   </label>
                   <input
@@ -590,14 +697,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     minLength={6}
                     value={newPin}
                     onChange={(e) => setNewPin(e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] font-mono"
+                    className="w-full px-3 py-2 rounded-lg bg-[#050912] border border-slate-700 text-white font-mono"
                   />
                 </div>
               )}
 
               {securityTab === "PASSWORD" && (
                 <div>
-                  <label className="block text-[#929BAA] mb-1">
+                  <label className="block text-slate-300 mb-1">
                     Mật khẩu Admin mới (tối thiểu 12 ký tự)
                   </label>
                   <input
@@ -606,21 +713,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     minLength={12}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6]"
+                    className="w-full px-3 py-2 rounded-lg bg-[#050912] border border-slate-700 text-white"
                   />
                 </div>
               )}
 
               {securityTab === "SESSIONS" && (
-                <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded">
-                  Thao tác này sẽ tăng Token Version ngay lập tức và đăng xuất toàn bộ các thiết bị / cookie cũ khác của tài khoản Admin này.
+                <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-lg">
+                  Tăng Token Version ngay lập tức và đăng xuất toàn bộ các phiên / thiết bị Admin cũ khác.
                 </p>
               )}
 
               <button
                 type="submit"
                 disabled={secSaving}
-                className="w-full py-2 rounded bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] font-semibold transition-colors"
+                className="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold transition-colors"
               >
                 {secSaving ? "Đang xử lý..." : "Xác Nhận & Thu Hồi Phiên Cũ"}
               </button>
