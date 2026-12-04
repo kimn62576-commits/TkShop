@@ -17,49 +17,49 @@ export default function Footer() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             
             <div className="flex items-start gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-sky-500/15 text-blue-600 dark:text-sky-400 flex items-center justify-center flex-shrink-0">
-                <ShieldCheck className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-sky-500/15 flex items-center justify-center flex-shrink-0">
+                <img src="/gifs/shield-lock.gif" alt="Anti-Leak" className="w-7 h-7 object-contain" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Mã Nguồn Đã Kiểm Định</h4>
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">License Key & Watermark Thật</h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                  100% không backdoor, không script độc hại, kiểm duyệt gắt gao trước khi lên kệ.
+                  100% không backdoor, cấp key xác thực PlaceId + đóng dấu chống leak từng đơn hàng.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
-                <Download className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 flex items-center justify-center flex-shrink-0">
+                <img src="/gifs/flash-fire.gif" alt="Fast" className="w-7 h-7 object-contain" />
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Tải Về Tức Thì 24/7</h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                  Hệ thống tự động bàn giao file .rbxm và .luau vào thư viện ngay sau khi thanh toán.
+                  Mua đơn lẻ hoặc Combo giảm tới 15%, tự động bàn giao file & license ngay lập tức.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
-                <QrCode className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-500/15 flex items-center justify-center flex-shrink-0">
+                <img src="/gifs/coin-spin.gif" alt="Coin" className="w-7 h-7 object-contain" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Nạp Tiền VietQR Tự Động</h4>
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Nạp VietQR + Affiliate 5%</h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                  Quét mã QR ngân hàng nhận số dư ví tức thì 3-5 giây, khuyến mãi nạp +20%.
+                  Quét VietQR nhận số dư sau 3-5 giây, mời bạn bè kiếm hoa hồng 5% trọn đời.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0">
-                <RefreshCw className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-500/15 flex items-center justify-center flex-shrink-0">
+                <img src="/gifs/cyber-mascot.gif" alt="Mascot" className="w-7 h-7 object-contain" />
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Cập Nhật Miễn Phí Trọn Đời</h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                  Tải lại miễn phí mọi phiên bản sửa lỗi khi Roblox Studio cập nhật engine mới.
+                  Nhận thông báo tức thì khi Creator ra bản vá mới cho Studio 2026+.
                 </p>
               </div>
             </div>

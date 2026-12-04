@@ -79,7 +79,14 @@ export default function FloatingShopBadge() {
               </button>
 
               <div className="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-1">
-                <span>Hỗ Trợ Discord / Zalo</span>
+                <Link
+                  href="/dashboard/affiliate"
+                  onClick={() => setIsOpen(false)}
+                  className="text-amber-600 font-bold hover:underline flex items-center gap-1"
+                >
+                  <img src="/gifs/coin-spin.gif" alt="Coin" className="w-3.5 h-3.5 object-contain" />
+                  Mời Bạn +5%
+                </Link>
                 <Link
                   href="/support"
                   className="text-blue-600 hover:underline flex items-center gap-1"
@@ -91,25 +98,25 @@ export default function FloatingShopBadge() {
           </div>
         )}
 
-        {/* Nút Kích Hoạt Góc Dưới Với Animated Logo */}
+        {/* Nút Kích Hoạt Góc Dưới Với Animated Logo + Mascot GIF */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="group relative flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/95 hover:bg-blue-50 border border-slate-200 hover:border-[#38BDF8] shadow-2xl backdrop-blur-md transition-all duration-200"
+          className="group relative flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 hover:bg-blue-50 dark:bg-[#0D1528]/95 dark:hover:bg-[#162036] border border-slate-200 dark:border-sky-500/40 hover:border-[#38BDF8] shadow-2xl backdrop-blur-md transition-all duration-200"
         >
-          {/* Logo Brand Animated */}
+          {/* Mascot Chibi Cyber GIF */}
           <img
-            src="/tkshop-logo-animated-sm.webp"
-            alt="TKSHOP.VN Live Animation"
-            className="h-7 w-auto object-contain transition-transform group-hover:scale-105 drop-shadow-[0_2px_8px_rgba(139,158,255,0.4)]"
+            src="/gifs/cyber-mascot.gif"
+            alt="TKSHOP Mascot"
+            className="h-8 w-8 object-contain transition-transform group-hover:scale-110"
           />
 
-          <div className="hidden sm:flex items-center gap-2 text-xs font-medium">
+          <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-slate-900">TKSHOP Live</span>
+            <span className="text-slate-900 dark:text-white">TKSHOP Live</span>
           </div>
 
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 text-blue-600">
-            ANIMATED
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-blue-600 dark:text-sky-300 font-bold">
+            24/7
           </span>
         </button>
       </div>

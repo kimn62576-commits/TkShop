@@ -58,8 +58,8 @@ export default function LeaderboardSection() {
       {/* ── HEADER ── */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800/80 bg-gradient-to-r from-amber-500/5 via-transparent to-transparent">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shadow-md shadow-amber-500/30 flex-shrink-0 animate-bounce">
-            <Trophy className="w-4 h-4 fill-current" />
+          <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-400/30 flex items-center justify-center shadow-md shadow-amber-500/20 flex-shrink-0">
+            <img src="/gifs/vip-crown.gif" alt="Crown" className="w-7 h-7 object-contain" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">

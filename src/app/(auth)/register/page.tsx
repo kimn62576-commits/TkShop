@@ -1,19 +1,35 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, User, ArrowRight, AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Lock, Mail, User, ArrowRight, AlertCircle, Eye, EyeOff, Loader2, Gift } from "lucide-react";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
+import { REF_STORAGE_KEY } from "@/components/common/RefTracker";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlRef = params.get("ref");
+      const savedRef = localStorage.getItem(REF_STORAGE_KEY);
+      const activeRef = urlRef || savedRef || "";
+      if (activeRef) {
+        setReferralCode(activeRef.trim().toUpperCase());
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,6 +44,7 @@ export default function RegisterPage() {
           displayName,
           email,
           password,
+          referralCode: referralCode.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -168,6 +185,20 @@ export default function RegisterPage() {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <Gift className="w-3.5 h-3.5 text-amber-400" />
+                <span>Mã giới thiệu (Tùy chọn)</span>
+              </label>
+              <input
+                type="text"
+                placeholder="VD: KHAN-A1B2C3"
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-800 rounded-xl text-xs font-mono text-amber-300 placeholder-slate-600 focus:outline-none focus:border-sky-500 uppercase"
+              />
             </div>
 
             <button

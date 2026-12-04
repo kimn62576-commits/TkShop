@@ -46,6 +46,15 @@ model User {
   sellerPayouts       SellerPayout[]
   passwordResetTokens PasswordResetToken[]
   rewardClaims        RewardClaim[]
+  referralCode        String?              @unique
+  referredById        String?
+  referredBy          User?                @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals           User[]               @relation("UserReferrals")
+  licenses            ProductLicense[]
+  commissionsEarned   ReferralCommission[] @relation("ReferrerCommissions")
+  commissionsGenerated ReferralCommission[] @relation("BuyerCommissions")
+  sellerFollowers     SellerFollow[]       @relation("SellerFollowers")
+  followingSellers    SellerFollow[]       @relation("FollowingSellers")
 
   @@map("users")
 }
@@ -124,8 +133,13 @@ model Product {
   features           String           // JSON string array of features
   installationGuide  String?          // Markdown installation guide
   price              Float            @default(0)
+  extendedPrice      Float?           // Giá bản quyền Studio / Extended không giới hạn dự án
   originalPrice      Float?           // For strikethrough discount
   discountPercent    Int              @default(0)
+  flashSalePrice     Float?           // Giá Flash Sale giới hạn thời gian
+  flashSaleEndsAt    DateTime?        // Thời điểm kết thúc Flash Sale
+  demoGameUrl        String?          // Link Game Roblox test thử trước khi mua
+  previewVideoUrl    String?          // Link YouTube / Video giới thiệu
   isFree             Boolean          @default(false)
   isFeatured         Boolean          @default(false)
   isTrending         Boolean          @default(false)
@@ -158,6 +172,7 @@ model Product {
   reviews            Review[]
   wishlists          Wishlist[]
   downloadLogs       DownloadLog[]
+  licenses           ProductLicense[]
 
   @@index([sellerId])
   @@index([status])
@@ -318,6 +333,8 @@ model Order {
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   items          OrderItem[]
   couponUsage    CouponUsage?
+  licenses       ProductLicense[]
+  commissions    ReferralCommission[]
 
   @@map("orders")
 }
@@ -327,10 +344,11 @@ model OrderItem {
   orderId     String
   productId   String
   price       Float
-  licenseType String   @default("STANDARD") // STANDARD, COMMERCIAL
+  licenseType String   @default("STANDARD") // STANDARD, EXTENDED
 
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  licenses    ProductLicense[]
 
   @@map("order_items")
 }
@@ -488,16 +506,18 @@ model WebsiteSetting {
 }
 
 model DownloadLog {
-  id           String   @id @default(cuid())
-  userId       String
-  productId    String
-  fileName     String
-  ipAddress    String?
-  userAgent    String?
-  downloadedAt DateTime @default(now())
+  id            String   @id @default(cuid())
+  userId        String
+  productId     String
+  fileName      String
+  watermarkCode String?
+  licenseKey    String?
+  ipAddress     String?
+  userAgent     String?
+  downloadedAt  DateTime @default(now())
 
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@map("download_logs")
 }
@@ -639,4 +659,69 @@ model RewardClaim {
 
   @@unique([userId, milestoneKey])
   @@map("reward_claims")
+}
+
+model ProductLicense {
+  id                   String    @id @default(cuid())
+  licenseKey           String    @unique // e.g. TKS-A9F2-48C1-B7D3-99XY
+  orderId              String
+  orderItemId          String
+  userId               String
+  productId            String
+  sellerId             String?
+  licenseType          String    @default("STANDARD") // STANDARD (1 Place), EXTENDED (5 Places)
+  maxPlaces            Int       @default(1)
+  allowedPlaces        String    @default("[]") // JSON array of Roblox PlaceIds / UniverseIds
+  allowedRobloxUserIds String    @default("[]") // JSON array of Roblox UserIds
+  watermarkCode        String    // Traceable anti-leak code embedded in scripts
+  status               String    @default("ACTIVE") // ACTIVE, SUSPENDED, REVOKED
+  revokeReason         String?
+  lastVerifiedAt       DateTime?
+  lastPlaceId          String?
+  verifyCount          Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  order                Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem            OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product              Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([userId, productId])
+  @@index([watermarkCode])
+  @@index([status])
+  @@map("product_licenses")
+}
+
+model ReferralCommission {
+  id               String   @id @default(cuid())
+  referrerId       String
+  buyerId          String
+  orderId          String
+  orderNumber      String
+  orderAmount      Float
+  commissionRate   Float    @default(5)
+  commissionAmount Float
+  createdAt        DateTime @default(now())
+
+  referrer         User     @relation("ReferrerCommissions", fields: [referrerId], references: [id], onDelete: Cascade)
+  buyer            User     @relation("BuyerCommissions", fields: [buyerId], references: [id], onDelete: Cascade)
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([referrerId, createdAt])
+  @@map("referral_commissions")
+}
+
+model SellerFollow {
+  id         String   @id @default(cuid())
+  followerId String
+  sellerId   String
+  createdAt  DateTime @default(now())
+
+  follower   User     @relation("FollowingSellers", fields: [followerId], references: [id], onDelete: Cascade)
+  seller     User     @relation("SellerFollowers", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, sellerId])
+  @@index([sellerId])
+  @@map("seller_follows")
 }

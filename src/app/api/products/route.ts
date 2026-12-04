@@ -10,6 +10,7 @@ export async function GET(req: NextRequest) {
     const categorySlug = searchParams.get("category");
     const tagSlug = searchParams.get("tag");
     const isFree = searchParams.get("isFree");
+    const flashSale = searchParams.get("flashSale");
     const minPrice = searchParams.get("minPrice");
     const maxPrice = searchParams.get("maxPrice");
     const sort = searchParams.get("sort") || "newest";
@@ -20,6 +21,11 @@ export async function GET(req: NextRequest) {
     const where: any = {
       status: "PUBLISHED",
     };
+
+    if (flashSale === "true") {
+      where.flashSalePrice = { not: null };
+      where.flashSaleEndsAt = { gt: new Date() };
+    }
 
     if (q) {
       where.OR = [
@@ -93,8 +99,13 @@ export async function GET(req: NextRequest) {
       slug: p.slug,
       subtitle: p.subtitle,
       price: p.price,
+      extendedPrice: p.extendedPrice,
       originalPrice: p.originalPrice,
       discountPercent: p.discountPercent,
+      flashSalePrice: p.flashSalePrice,
+      flashSaleEndsAt: p.flashSaleEndsAt,
+      demoGameUrl: p.demoGameUrl,
+      previewVideoUrl: p.previewVideoUrl,
       isFree: p.isFree,
       isFeatured: p.isFeatured,
       isTrending: p.isTrending,
@@ -104,7 +115,9 @@ export async function GET(req: NextRequest) {
       salesCount: p.salesCount,
       fileFormat: p.fileFormat,
       creatorName: p.creatorName,
+      sellerId: p.sellerId,
       category: p.category,
+      images: p.images,
       thumbnail: p.images[0]?.imageUrl || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800",
       createdAt: p.createdAt,
     }));

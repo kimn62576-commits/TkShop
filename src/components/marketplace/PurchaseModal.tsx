@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { X, ShoppingBag, ShieldCheck, ShieldAlert, Tag, CheckCircle2, AlertCircle, RefreshCw, Wallet, Download } from "lucide-react";
+import { X, ShoppingBag, ShieldCheck, ShieldAlert, Tag, CheckCircle2, AlertCircle, RefreshCw, Wallet, Download, KeyRound } from "lucide-react";
 import { formatVND } from "@/lib/utils";
+import { getEffectiveProductPrice, LicenseTier } from "@/lib/license";
 
 interface PurchaseModalProps {
   isOpen: boolean;
@@ -12,9 +13,14 @@ interface PurchaseModalProps {
     id: string;
     title: string;
     price: number;
+    extendedPrice?: number | null;
+    flashSalePrice?: number | null;
+    flashSaleEndsAt?: string | Date | null;
+    isFree?: boolean;
     fileFormat?: string;
     thumbnail?: string;
   };
+  licenseType?: LicenseTier;
   userBalance?: number;
   vip?: {
     tier: string;
@@ -29,6 +35,7 @@ export default function PurchaseModal({
   isOpen,
   onClose,
   product,
+  licenseType = "STANDARD",
   userBalance = 0,
   vip = null,
   onOpenDeposit,
@@ -38,15 +45,21 @@ export default function PurchaseModal({
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponApplied, setCouponApplied] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successOrder, setSuccessOrder] = useState<string | null>(null);
+  const [issuedLicense, setIssuedLicense] = useState<{
+    licenseKey: string;
+    watermarkCode: string;
+  } | null>(null);
   const [agreedToAntiLeak, setAgreedToAntiLeak] = useState(false);
 
   if (!isOpen) return null;
 
-  const afterCoupon = Math.max(0, product.price - couponDiscount);
+  const effectivePrice = getEffectiveProductPrice(product, licenseType);
+  const afterCoupon = Math.max(0, effectivePrice - couponDiscount);
   const vipDiscount =
     vip && vip.discountPercent > 0 && afterCoupon > 0
       ? Math.round((afterCoupon * vip.discountPercent) / 100)
@@ -54,20 +67,31 @@ export default function PurchaseModal({
   const finalPrice = Math.max(0, afterCoupon - vipDiscount);
   const isBalanceEnough = userBalance >= finalPrice;
 
-  const handleApplyCoupon = () => {
+  const handleApplyCoupon = async () => {
     if (!couponCode.trim()) return;
     setCouponError(null);
+    setCheckingCoupon(true);
 
-    const code = couponCode.trim().toUpperCase();
-    if (code === "WELCOME10") {
-      const discount = Math.round((product.price * 10) / 100);
-      setCouponDiscount(discount);
-      setCouponApplied(true);
-    } else if (code === "ROBLOXDEV") {
-      setCouponDiscount(Math.min(product.price, 50000));
-      setCouponApplied(true);
-    } else {
-      setCouponError("Mã giảm giá không hợp lệ hoặc đã hết lượt sử dụng.");
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: couponCode.trim().toUpperCase(),
+          subtotal: effectivePrice,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCouponError(data.error || "Mã giảm giá không hợp lệ hoặc đã hết lượt sử dụng.");
+      } else {
+        setCouponDiscount(data.discountAmount || 0);
+        setCouponApplied(true);
+      }
+    } catch {
+      setCouponError("Không kiểm tra được mã giảm giá");
+    } finally {
+      setCheckingCoupon(false);
     }
   };
 
@@ -85,6 +109,7 @@ export default function PurchaseModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId: product.id,
+          licenseType,
           couponCode: couponApplied ? couponCode.trim().toUpperCase() : undefined,
         }),
       });
@@ -95,6 +120,12 @@ export default function PurchaseModal({
       }
 
       setSuccessOrder(data.orderNumber);
+      if (Array.isArray(data.licenses) && data.licenses[0]) {
+        setIssuedLicense({
+          licenseKey: data.licenses[0].licenseKey,
+          watermarkCode: data.licenses[0].watermarkCode,
+        });
+      }
       window.dispatchEvent(new Event("refreshUser"));
       onSuccess();
     } catch (err: any) {
@@ -131,15 +162,25 @@ export default function PurchaseModal({
         <div className="p-5">
           {successOrder ? (
             <div className="text-center py-4 space-y-4">
-              <div className="w-12 h-12 mx-auto rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                <CheckCircle2 className="w-6 h-6" />
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                <img src="/gifs/shield-lock.gif" alt="Verified" className="w-10 h-10 object-contain" />
               </div>
               <div>
                 <h4 className="text-base font-semibold text-slate-900">Thanh Toán Thành Công!</h4>
                 <p className="text-xs text-slate-600 mt-1 font-mono">
                   Mã đơn hàng: <strong className="text-blue-600">{successOrder}</strong>
                 </p>
-                <p className="text-xs text-slate-600 mt-0.5">
+                {issuedLicense && (
+                  <div className="mt-2 p-2.5 rounded-lg bg-slate-50 border border-emerald-500/30 text-left font-mono text-[11px] space-y-1">
+                    <div className="text-emerald-600 font-bold flex items-center gap-1">
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>License Key ({licenseType}):</span>
+                    </div>
+                    <div className="text-slate-900 font-bold break-all">{issuedLicense.licenseKey}</div>
+                    <div className="text-[10px] text-slate-500">Watermark ID: {issuedLicense.watermarkCode}</div>
+                  </div>
+                )}
+                <p className="text-xs text-slate-600 mt-2">
                   Giấy phép bản quyền đã được kích hoạt và lưu vào thư viện của bạn.
                 </p>
               </div>
@@ -180,10 +221,12 @@ export default function PurchaseModal({
                 />
                 <div className="flex-1 min-w-0">
                   <h4 className="text-xs font-medium text-slate-900 truncate">{product.title}</h4>
-                  <p className="text-[11px] text-slate-600 font-mono">Định dạng: {product.fileFormat || ".rbxm"}</p>
+                  <p className="text-[11px] text-slate-600 font-mono">
+                    Gói: {licenseType === "EXTENDED" ? "Studio (5 Places)" : "Tiêu Chuẩn (1 Place)"} · {product.fileFormat || ".rbxm"}
+                  </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-semibold text-slate-900 font-mono">{formatVND(product.price)}</span>
+                  <span className="text-xs font-semibold text-slate-900 font-mono">{formatVND(effectivePrice)}</span>
                 </div>
               </div>
 
@@ -207,10 +250,10 @@ export default function PurchaseModal({
                   <button
                     type="button"
                     onClick={handleApplyCoupon}
-                    disabled={couponApplied || !couponCode.trim()}
+                    disabled={couponApplied || checkingCoupon || !couponCode.trim()}
                     className="px-3 py-1.5 bg-blue-50 hover:bg-[#263554] text-slate-900 text-xs font-medium rounded border border-slate-200 transition-colors disabled:opacity-40"
                   >
-                    {couponApplied ? "Đã Áp Dụng" : "Áp Dụng"}
+                    {couponApplied ? "Đã Áp Dụng" : checkingCoupon ? "..." : "Áp Dụng"}
                   </button>
                 </div>
                 {couponError && <p className="text-[11px] text-rose-400 mt-1">{couponError}</p>}
@@ -222,8 +265,8 @@ export default function PurchaseModal({
               {/* Tóm Tắt Chi Phí */}
               <div className="bg-slate-50 border border-slate-200 rounded p-3 space-y-2 text-xs">
                 <div className="flex justify-between text-slate-600">
-                  <span>Giá gốc:</span>
-                  <span className="font-mono">{formatVND(product.price)}</span>
+                  <span>Giá gói {licenseType === "EXTENDED" ? "Studio" : "Tiêu Chuẩn"}:</span>
+                  <span className="font-mono">{formatVND(effectivePrice)}</span>
                 </div>
                 {couponDiscount > 0 && (
                   <div className="flex justify-between text-emerald-600">

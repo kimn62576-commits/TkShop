@@ -19,10 +19,14 @@ const sellerProductSchema = z.object({
   subtitle: z.string().trim().max(200).optional().nullable(),
   categoryId: z.string().min(1, "Vui lòng chọn danh mục"),
   price: z.number().min(0, "Giá bán không hợp lệ").max(500000000),
+  extendedPrice: z.number().min(0).max(500000000).optional().nullable(),
   originalPrice: z.number().min(0).max(500000000).optional().nullable(),
   isFree: z.boolean().optional(),
   fileFormat: z.string().optional(),
   robloxVersion: z.string().trim().max(50).optional(),
+  demoGameUrl: z.string().trim().max(500).optional().nullable(),
+  previewVideoUrl: z.string().trim().max(500).optional().nullable(),
+  installationGuide: z.string().trim().max(15000).optional().nullable(),
   thumbnailUrl: z.string().trim().max(1500000).optional(),
   images: z.array(z.string().trim().max(1500000)).max(8).optional(),
   description: z
@@ -160,6 +164,10 @@ export async function POST(req: NextRequest) {
     const parsed = sellerProductSchema.safeParse({
       ...body,
       price: Number(body?.price ?? 0),
+      extendedPrice:
+        body?.extendedPrice !== undefined && body?.extendedPrice !== null && body?.extendedPrice !== ""
+          ? Number(body.extendedPrice)
+          : null,
       originalPrice:
         body?.originalPrice !== undefined && body?.originalPrice !== null && body?.originalPrice !== ""
           ? Number(body.originalPrice)
@@ -228,9 +236,13 @@ export async function POST(req: NextRequest) {
             "Chờ Admin phê duyệt trước khi hiển thị công khai",
           ]),
           price: finalPrice,
+          extendedPrice: !isFree && data.extendedPrice && data.extendedPrice > finalPrice ? Math.round(data.extendedPrice) : null,
           originalPrice: finalOriginal,
           discountPercent,
           isFree,
+          demoGameUrl: data.demoGameUrl || null,
+          previewVideoUrl: data.previewVideoUrl || null,
+          installationGuide: data.installationGuide || null,
           status: "PENDING_REVIEW",
           categoryId: data.categoryId,
           robloxVersion: data.robloxVersion || "Studio v0.640+",
@@ -355,6 +367,10 @@ export async function PUT(req: NextRequest) {
     const parsed = sellerProductSchema.safeParse({
       ...body,
       price: Number(body?.price ?? existing.price),
+      extendedPrice:
+        body?.extendedPrice !== undefined && body?.extendedPrice !== null && body?.extendedPrice !== ""
+          ? Number(body.extendedPrice)
+          : null,
       originalPrice:
         body?.originalPrice !== undefined && body?.originalPrice !== null && body?.originalPrice !== ""
           ? Number(body.originalPrice)
@@ -400,9 +416,13 @@ export async function PUT(req: NextRequest) {
           description: data.description,
           categoryId: data.categoryId,
           price: finalPrice,
+          extendedPrice: !isFree && data.extendedPrice && data.extendedPrice > finalPrice ? Math.round(data.extendedPrice) : null,
           originalPrice: finalOriginal,
           discountPercent,
           isFree,
+          demoGameUrl: data.demoGameUrl !== undefined ? data.demoGameUrl || null : existing.demoGameUrl,
+          previewVideoUrl: data.previewVideoUrl !== undefined ? data.previewVideoUrl || null : existing.previewVideoUrl,
+          installationGuide: data.installationGuide !== undefined ? data.installationGuide || null : existing.installationGuide,
           fileFormat: format,
           robloxVersion: data.robloxVersion || existing.robloxVersion,
           status: "PENDING_REVIEW",

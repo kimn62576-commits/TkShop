@@ -127,22 +127,19 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] as const }}
           className="flex items-center justify-between flex-wrap gap-2 px-1"
         >
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/5 dark:bg-white/5 border border-slate-300/80 dark:border-white/10 backdrop-blur-md shadow-xs text-[11px] font-bold tracking-wide uppercase text-slate-700 dark:text-slate-300">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full bg-slate-900/5 dark:bg-white/5 border border-slate-300/80 dark:border-white/10 backdrop-blur-md shadow-xs text-[11px] font-bold tracking-wide uppercase text-slate-700 dark:text-slate-300">
+            <img src="/gifs/roblox-cube.gif" alt="Roblox Cube" className="w-5 h-5 object-contain" />
             <span>HỆ THỐNG MODEL ROBLOX STUDIO CHÍNH HÃNG • TỰ ĐỘNG 24/7</span>
           </div>
 
           <div className="hidden md:flex items-center gap-3 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Bảo mật chống leak ID</span>
+            <span className="flex items-center gap-1.5">
+              <img src="/gifs/shield-lock.gif" alt="Anti-Leak" className="w-4 h-4 object-contain" />
+              <span>License Key & Watermark Chống Leak</span>
             </span>
             <span>•</span>
             <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-bold">
-              <Zap className="w-3.5 h-3.5 fill-current" />
+              <img src="/gifs/flash-fire.gif" alt="Fast" className="w-4 h-4 object-contain" />
               <span>Giao dịch tức thì 3s</span>
             </span>
           </div>
@@ -157,9 +154,9 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
               {/* Tiêu đề thẻ Top Nạp */}
               <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100 dark:border-slate-800/80">
                 <div className="flex items-center gap-2">
-                  <span className="text-amber-500 font-bold text-base select-none">⭐</span>
+                  <img src="/gifs/vip-crown.gif" alt="Top VIP" className="w-6 h-6 object-contain" />
                   <h3 className="font-bold text-xs sm:text-sm tracking-wide uppercase text-slate-900 dark:text-slate-100">
-                    TOP NẠP TIỀN THÁNG 11
+                    TOP NẠP TIỀN THÁNG 12
                   </h3>
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-sky-400 font-semibold border border-blue-500/20">

@@ -16,7 +16,8 @@ interface LogAdminParams {
     | "DEPOSIT"
     | "CARD"
     | "SECURITY"
-    | "ADMIN_AUTH";
+    | "ADMIN_AUTH"
+    | "LICENSE";
   targetId?: string | null;
   details: Record<string, unknown> | string;
   ipAddress?: string | null;

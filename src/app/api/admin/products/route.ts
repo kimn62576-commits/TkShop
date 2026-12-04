@@ -196,7 +196,12 @@ export async function PUT(req: NextRequest) {
       subtitle,
       description,
       price,
+      extendedPrice,
       originalPrice,
+      flashSalePrice,
+      flashSaleEndsAt,
+      demoGameUrl,
+      previewVideoUrl,
       isFree,
       isFeatured,
       isTrending,
@@ -253,6 +258,24 @@ export async function PUT(req: NextRequest) {
             link: "/dashboard/seller",
           },
         });
+
+        if (action === "APPROVE") {
+          const followers = await prisma.sellerFollow.findMany({
+            where: { sellerId: target.sellerId },
+            select: { followerId: true },
+          });
+          if (followers.length > 0) {
+            await prisma.notification.createMany({
+              data: followers.map((f) => ({
+                userId: f.followerId,
+                title: "Creator bạn theo dõi vừa ra model mới!",
+                message: `"${target.title}" vừa được duyệt lên sàn TKSHOP.VN.`,
+                type: "INFO",
+                link: `/product/${moderated.slug}`,
+              })),
+            });
+          }
+        }
       }
 
       await Promise.all([
@@ -295,7 +318,20 @@ export async function PUT(req: NextRequest) {
         ...(subtitle !== undefined && { subtitle }),
         ...(description && { description }),
         ...(price !== undefined && { price: isFree ? 0 : Number(price) }),
-        ...(originalPrice !== undefined && { originalPrice: Number(originalPrice) }),
+        ...(extendedPrice !== undefined && {
+          extendedPrice: extendedPrice === null || extendedPrice === "" ? null : Number(extendedPrice),
+        }),
+        ...(originalPrice !== undefined && {
+          originalPrice: originalPrice === null || originalPrice === "" ? null : Number(originalPrice),
+        }),
+        ...(flashSalePrice !== undefined && {
+          flashSalePrice: flashSalePrice === null || flashSalePrice === "" ? null : Number(flashSalePrice),
+        }),
+        ...(flashSaleEndsAt !== undefined && {
+          flashSaleEndsAt: flashSaleEndsAt ? new Date(flashSaleEndsAt) : null,
+        }),
+        ...(demoGameUrl !== undefined && { demoGameUrl: demoGameUrl || null }),
+        ...(previewVideoUrl !== undefined && { previewVideoUrl: previewVideoUrl || null }),
         ...(isFree !== undefined && { isFree }),
         ...(isFeatured !== undefined && { isFeatured }),
         ...(isTrending !== undefined && { isTrending }),

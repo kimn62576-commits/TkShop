@@ -34,7 +34,12 @@ export default function AdminProductsPage() {
   const [subtitle, setSubtitle] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [price, setPrice] = useState(0);
+  const [extendedPrice, setExtendedPrice] = useState<string>("");
   const [originalPrice, setOriginalPrice] = useState(0);
+  const [flashSalePrice, setFlashSalePrice] = useState<string>("");
+  const [flashSaleEndsAt, setFlashSaleEndsAt] = useState<string>("");
+  const [demoGameUrl, setDemoGameUrl] = useState("");
+  const [previewVideoUrl, setPreviewVideoUrl] = useState("");
   const [isFree, setIsFree] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
   const [isTrending, setIsTrending] = useState(false);
@@ -95,7 +100,12 @@ export default function AdminProductsPage() {
     setTitle("");
     setSubtitle("");
     setPrice(100000);
+    setExtendedPrice("");
     setOriginalPrice(150000);
+    setFlashSalePrice("");
+    setFlashSaleEndsAt("");
+    setDemoGameUrl("");
+    setPreviewVideoUrl("");
     setIsFree(false);
     setIsFeatured(false);
     setIsTrending(false);
@@ -113,7 +123,14 @@ export default function AdminProductsPage() {
     setSubtitle(p.subtitle || "");
     setCategoryId(p.categoryId);
     setPrice(p.price);
+    setExtendedPrice(p.extendedPrice != null ? String(p.extendedPrice) : "");
     setOriginalPrice(p.originalPrice || 0);
+    setFlashSalePrice(p.flashSalePrice != null ? String(p.flashSalePrice) : "");
+    setFlashSaleEndsAt(
+      p.flashSaleEndsAt ? new Date(p.flashSaleEndsAt).toISOString().slice(0, 16) : ""
+    );
+    setDemoGameUrl(p.demoGameUrl || "");
+    setPreviewVideoUrl(p.previewVideoUrl || "");
     setIsFree(p.isFree);
     setIsFeatured(p.isFeatured);
     setIsTrending(p.isTrending);
@@ -140,7 +157,12 @@ export default function AdminProductsPage() {
             subtitle,
             categoryId,
             price,
+            extendedPrice: extendedPrice === "" ? null : Number(extendedPrice),
             originalPrice,
+            flashSalePrice: flashSalePrice === "" ? null : Number(flashSalePrice),
+            flashSaleEndsAt: flashSaleEndsAt ? new Date(flashSaleEndsAt).toISOString() : null,
+            demoGameUrl: demoGameUrl.trim() || null,
+            previewVideoUrl: previewVideoUrl.trim() || null,
             isFree,
             isFeatured,
             isTrending,
@@ -556,6 +578,104 @@ export default function AdminProductsPage() {
                     onChange={(e) => setOriginalPrice(Number(e.target.value))}
                     className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
                   />
+                </div>
+              </div>
+
+              {/* Flash Sale & Giá Studio */}
+              <div className="p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/25 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-bold text-rose-400">
+                    ⚡ Cấu Hình Flash Sale & Gói Studio / Demo
+                  </span>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!flashSalePrice && price > 0) {
+                          setFlashSalePrice(String(Math.round((price * 0.7) / 1000) * 1000));
+                        }
+                        setFlashSaleEndsAt(new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 16));
+                      }}
+                      className="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-mono text-[10px]"
+                    >
+                      +24h Flash (-30%)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!flashSalePrice && price > 0) {
+                          setFlashSalePrice(String(Math.round((price * 0.75) / 1000) * 1000));
+                        }
+                        setFlashSaleEndsAt(new Date(Date.now() + 72 * 3600 * 1000).toISOString().slice(0, 16));
+                      }}
+                      className="px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-mono text-[10px]"
+                    >
+                      +72h Cuối Tuần
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-dark-muted mb-1">
+                      Giá Flash Sale (VND)
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="Bỏ trống nếu không sale"
+                      value={flashSalePrice}
+                      onChange={(e) => setFlashSalePrice(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-dark-muted mb-1">
+                      Kết Thúc Flash Sale
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={flashSaleEndsAt}
+                      onChange={(e) => setFlashSaleEndsAt(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-dark-muted mb-1">
+                      Giá Bản Quyền Studio (5 Places)
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="Tự tính x1.8 nếu để trống"
+                      value={extendedPrice}
+                      onChange={(e) => setExtendedPrice(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-white font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-dark-muted mb-1">
+                      Link Game Roblox Test Thử (Demo Place URL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="https://www.roblox.com/games/..."
+                      value={demoGameUrl}
+                      onChange={(e) => setDemoGameUrl(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-dark-muted mb-1">
+                      Link Video Preview (YouTube / MP4)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="https://youtube.com/watch?v=..."
+                      value={previewVideoUrl}
+                      onChange={(e) => setPreviewVideoUrl(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-white"
+                    />
+                  </div>
                 </div>
               </div>
 

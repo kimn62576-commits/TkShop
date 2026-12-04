@@ -22,6 +22,8 @@ import {
   ArrowUpRight,
   Star,
   Landmark,
+  Rocket,
+  Gamepad2,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 
@@ -150,9 +152,13 @@ export default function SellerPortalPage() {
   const [subtitle, setSubtitle] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [price, setPrice] = useState<number>(50000);
+  const [extendedPrice, setExtendedPrice] = useState<string>("");
   const [originalPrice, setOriginalPrice] = useState<string>("");
   const [isFree, setIsFree] = useState(false);
   const [fileFormat, setFileFormat] = useState(".rbxm");
+  const [demoGameUrl, setDemoGameUrl] = useState("");
+  const [previewVideoUrl, setPreviewVideoUrl] = useState("");
+  const [installationGuide, setInstallationGuide] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState("");
   const [description, setDescription] = useState("");
@@ -161,6 +167,13 @@ export default function SellerPortalPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Release Version Modal state
+  const [versionTarget, setVersionTarget] = useState<any | null>(null);
+  const [verNumber, setVerNumber] = useState("v1.1.0");
+  const [verChangelog, setVerChangelog] = useState("");
+  const [verDownloadUrl, setVerDownloadUrl] = useState("");
+  const [releasingVer, setReleasingVer] = useState(false);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -224,9 +237,13 @@ export default function SellerPortalPage() {
     setTitle("");
     setSubtitle("");
     setPrice(50000);
+    setExtendedPrice("");
     setOriginalPrice("");
     setIsFree(false);
     setFileFormat(".rbxm");
+    setDemoGameUrl("");
+    setPreviewVideoUrl("");
+    setInstallationGuide("");
     setImages([]);
     setImageUrlInput("");
     setDescription("");
@@ -245,9 +262,13 @@ export default function SellerPortalPage() {
     setSubtitle(p.subtitle || "");
     setCategoryId(p.categoryId || categories[0]?.id || "");
     setPrice(p.price || 0);
+    setExtendedPrice(p.extendedPrice ? String(p.extendedPrice) : "");
     setOriginalPrice(p.originalPrice ? String(p.originalPrice) : "");
     setIsFree(Boolean(p.isFree));
     setFileFormat(p.fileFormat || ".rbxm");
+    setDemoGameUrl(p.demoGameUrl || "");
+    setPreviewVideoUrl(p.previewVideoUrl || "");
+    setInstallationGuide(p.installationGuide || "");
     setImages((p.images || []).map((img: any) => img.imageUrl).filter(Boolean));
     setImageUrlInput("");
     setDescription(p.description || "");
@@ -343,9 +364,13 @@ export default function SellerPortalPage() {
         subtitle: subtitle.trim() || null,
         categoryId,
         price: isFree ? 0 : Number(price || 0),
+        extendedPrice: !isFree && extendedPrice ? Number(extendedPrice) : null,
         originalPrice: !isFree && originalPrice ? Number(originalPrice) : null,
         isFree,
         fileFormat,
+        demoGameUrl: demoGameUrl.trim() || null,
+        previewVideoUrl: previewVideoUrl.trim() || null,
+        installationGuide: installationGuide.trim() || null,
         thumbnailUrl: images[0],
         images,
         description:
@@ -455,7 +480,17 @@ export default function SellerPortalPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {sellerInfo?.id && (
+            <Link
+              href={`/seller/${sellerInfo.id}`}
+              target="_blank"
+              className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] hover:border-emerald-400 text-xs font-semibold text-emerald-400 flex items-center gap-1.5"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Xem Gian Hàng Public</span>
+            </Link>
+          )}
           <button
             onClick={fetchSellerData}
             className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] hover:border-[#38BDF8] text-xs font-mono text-[#CBD5E1] flex items-center gap-1.5"
@@ -654,13 +689,27 @@ export default function SellerPortalPage() {
                         </td>
                         <td className="p-3 text-right whitespace-nowrap space-x-1.5">
                           {p.status === "PUBLISHED" && (
-                            <Link
-                              href={`/product/${p.slug}`}
-                              target="_blank"
-                              className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-[#1E2B48] border border-[#263554] text-[#38BDF8]"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </Link>
+                            <>
+                              <button
+                                onClick={() => {
+                                  setVersionTarget(p);
+                                  setVerNumber("v1.1.0");
+                                  setVerChangelog("");
+                                  setVerDownloadUrl("");
+                                }}
+                                title="Phát hành bản cập nhật mới & thông báo người mua"
+                                className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-emerald-500/20 border border-[#263554] text-emerald-400"
+                              >
+                                <Rocket className="w-3.5 h-3.5" />
+                              </button>
+                              <Link
+                                href={`/product/${p.slug}`}
+                                target="_blank"
+                                className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-[#1E2B48] border border-[#263554] text-[#38BDF8]"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </Link>
+                            </>
                           )}
                           <button
                             onClick={() => handleOpenEdit(p)}
@@ -1035,19 +1084,62 @@ export default function SellerPortalPage() {
                 </label>
 
                 {!isFree && (
-                  <div>
-                    <label className="block text-[11px] text-[#929BAA] mb-1">
-                      Giá gốc trước giảm (nếu có)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={originalPrice}
-                      onChange={(e) => setOriginalPrice(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] font-mono"
-                    />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] text-[#929BAA] mb-1">
+                        Giá gốc trước giảm
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={originalPrice}
+                        onChange={(e) => setOriginalPrice(e.target.value)}
+                        className="w-full px-3 py-1.5 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-amber-400 mb-1">
+                        Giá gói Studio (5 Places)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="Mặc định x1.8"
+                        value={extendedPrice}
+                        onChange={(e) => setExtendedPrice(e.target.value)}
+                        className="w-full px-3 py-1.5 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] font-mono"
+                      />
+                    </div>
                   </div>
                 )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1 flex items-center gap-1">
+                    <Gamepad2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Link Game Roblox Demo (Nếu có)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={demoGameUrl}
+                    onChange={(e) => setDemoGameUrl(e.target.value)}
+                    placeholder="https://www.roblox.com/games/..."
+                    className="w-full px-3 py-1.5 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#CBD5E1] mb-1">
+                    Link Video YouTube Showcase (Nếu có)
+                  </label>
+                  <input
+                    type="text"
+                    value={previewVideoUrl}
+                    onChange={(e) => setPreviewVideoUrl(e.target.value)}
+                    placeholder="https://youtube.com/watch?v=..."
+                    className="w-full px-3 py-1.5 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6] text-xs"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1059,8 +1151,21 @@ export default function SellerPortalPage() {
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Mô tả tính năng, cách cài đặt..."
+                  placeholder="Mô tả tính năng nổi bật..."
                   className="w-full p-3 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#CBD5E1] mb-1">
+                  Hướng Dẫn Cài Đặt Vào Studio (Tùy chọn)
+                </label>
+                <textarea
+                  rows={2}
+                  value={installationGuide}
+                  onChange={(e) => setInstallationGuide(e.target.value)}
+                  placeholder="VD: Kéo folder ACS vào ReplicatedStorage, bật Allow HTTP Requests..."
+                  className="w-full p-2.5 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6]"
                 />
               </div>
 
@@ -1106,6 +1211,106 @@ export default function SellerPortalPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Modal Phát Hành Phiên Bản Cập Nhật Mới */}
+      {versionTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-[#0F172A] border border-[#263554] rounded-xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#263554] pb-3">
+              <div className="flex items-center gap-2">
+                <Rocket className="w-4 h-4 text-emerald-400" />
+                <h3 className="text-sm font-bold text-white truncate max-w-xs">
+                  Phát Hành Bản Cập Nhật: {versionTarget.title}
+                </h3>
+              </div>
+              <button
+                onClick={() => setVersionTarget(null)}
+                className="text-[#929BAA] hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[#CBD5E1] font-semibold mb-1">Số phiên bản *</label>
+                <input
+                  type="text"
+                  value={verNumber}
+                  onChange={(e) => setVerNumber(e.target.value)}
+                  placeholder="VD: v1.2.0"
+                  className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[#CBD5E1] font-semibold mb-1">
+                  Nội dung cập nhật (Changelog) *
+                </label>
+                <textarea
+                  rows={3}
+                  value={verChangelog}
+                  onChange={(e) => setVerChangelog(e.target.value)}
+                  placeholder="VD: Sửa lỗi lag khi đông người chơi, tối ưu 60 FPS..."
+                  className="w-full p-2.5 rounded bg-[#162036] border border-[#263554] text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[#CBD5E1] font-semibold mb-1">
+                  Link tải file mới (Tùy chọn, để trống nếu giữ link cũ)
+                </label>
+                <input
+                  type="text"
+                  value={verDownloadUrl}
+                  onChange={(e) => setVerDownloadUrl(e.target.value)}
+                  placeholder="https://drive.google.com/..."
+                  className="w-full px-3 py-2 rounded bg-[#162036] border border-[#263554] text-white font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#263554] text-xs">
+              <button
+                type="button"
+                onClick={() => setVersionTarget(null)}
+                className="px-4 py-2 rounded bg-[#162036] text-[#CBD5E1]"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={releasingVer || !verNumber.trim() || verChangelog.trim().length < 5}
+                onClick={async () => {
+                  setReleasingVer(true);
+                  try {
+                    const res = await fetch("/api/seller/products/version", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        productId: versionTarget.id,
+                        versionNumber: verNumber.trim(),
+                        changelog: verChangelog.trim(),
+                        downloadUrl: verDownloadUrl.trim() || undefined,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                      setToastMsg(data.message);
+                      setVersionTarget(null);
+                      await fetchSellerData();
+                    } else {
+                      alert(data.error || "Không thể phát hành cập nhật");
+                    }
+                  } finally {
+                    setReleasingVer(false);
+                  }
+                }}
+                className="px-4 py-2 rounded bg-emerald-500 hover:bg-emerald-400 text-[#0B111E] font-bold disabled:opacity-50"
+              >
+                {releasingVer ? "Đang gửi..." : "Phát Hành & Báo Khách"}
+              </button>
+            </div>
           </div>
         </div>
       )}

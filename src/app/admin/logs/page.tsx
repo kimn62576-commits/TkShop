@@ -11,6 +11,8 @@ import {
   XCircle,
   Clock,
   FileText,
+  KeyRound,
+  Ban,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 
@@ -63,10 +65,12 @@ function LogStatusBadge({ status }: { status: string }) {
 }
 
 export default function AdminLogsPage() {
-  const [tab, setTab] = useState<"TRANSACTIONS" | "SECURITY" | "ADMIN" | "ONLINE">("TRANSACTIONS");
+  const [tab, setTab] = useState<"TRANSACTIONS" | "LICENSES" | "SECURITY" | "ADMIN" | "ONLINE">("TRANSACTIONS");
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [data, setData] = useState<any>(null);
+  const [licensesData, setLicensesData] = useState<any[]>([]);
+  const [updatingLicId, setUpdatingLicId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchLogs = useCallback(async () => {
@@ -75,21 +79,52 @@ export default function AdminLogsPage() {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       if (statusFilter !== "ALL") params.set("status", statusFilter);
-      const res = await fetch(`/api/admin/logs?${params.toString()}`, {
-        cache: "no-store",
-      });
-      if (res.status === 423) {
+      const [res, licRes] = await Promise.all([
+        fetch(`/api/admin/logs?${params.toString()}`, { cache: "no-store" }),
+        fetch(`/api/admin/licenses?q=${encodeURIComponent(q.trim())}`, { cache: "no-store" }),
+      ]);
+      if (res.status === 423 || licRes.status === 423) {
         window.dispatchEvent(new Event("adminVaultLocked"));
         return;
       }
       const json = await res.json();
       setData(json);
+      if (licRes.ok) {
+        const licJson = await licRes.json();
+        setLicensesData(licJson.licenses || []);
+      }
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
   }, [q, statusFilter]);
+
+  const handleToggleLicense = async (lic: any) => {
+    const nextStatus = lic.status === "ACTIVE" ? "REVOKED" : "ACTIVE";
+    const reason =
+      nextStatus === "REVOKED"
+        ? window.prompt("Nhập lý do thu hồi License (VD: Phát hiện leak file):", "Phát hiện leak tài nguyên")
+        : null;
+    if (nextStatus === "REVOKED" && reason === null) return;
+    setUpdatingLicId(lic.id);
+    try {
+      const res = await fetch("/api/admin/licenses", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          licenseId: lic.id,
+          status: nextStatus,
+          revokeReason: reason || undefined,
+        }),
+      });
+      if (res.ok) {
+        await fetchLogs();
+      }
+    } finally {
+      setUpdatingLicId(null);
+    }
+  };
 
   useEffect(() => {
     fetchLogs();
@@ -126,6 +161,7 @@ export default function AdminLogsPage() {
         <div className="flex flex-wrap gap-1.5 text-xs">
           {[
             { key: "TRANSACTIONS", label: `Giao Dịch (${transactions.length})`, icon: History },
+            { key: "LICENSES", label: `Chống Leak & Key (${licensesData.length})`, icon: KeyRound },
             { key: "SECURITY", label: `An Ninh & Đăng Nhập (${securityLogs.length})`, icon: ShieldAlert },
             { key: "ONLINE", label: `Đang Online (${onlineVisitors.length})`, icon: Globe },
             { key: "ADMIN", label: `Audit Admin (${adminLogs.length})`, icon: FileText },
@@ -225,6 +261,78 @@ export default function AdminLogsPage() {
                       </td>
                       <td className="p-3 text-right font-mono text-[10px] text-[#626D7D]">
                         {formatDate(tx.createdAt)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : tab === "LICENSES" ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-[#0F172A] border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
+                  <th className="p-3">License Key / Watermark</th>
+                  <th className="p-3">Người Mua</th>
+                  <th className="p-3">Sản Phẩm / Đơn</th>
+                  <th className="p-3">PlaceId & Verify</th>
+                  <th className="p-3">Trạng Thái</th>
+                  <th className="p-3 text-right">Thu Hồi / Mở</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#263554]">
+                {licensesData.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-center text-[#626D7D] font-mono">
+                      Chưa có License DRM nào hoặc không khớp từ khóa tìm kiếm.
+                    </td>
+                  </tr>
+                ) : (
+                  licensesData.map((lic: any) => (
+                    <tr key={lic.id} className="hover:bg-[#1E2B48]/40">
+                      <td className="p-3 font-mono">
+                        <div className="text-[#38BDF8] font-bold">{lic.licenseKey}</div>
+                        <div className="text-[10px] text-amber-400">WM: {lic.watermarkCode}</div>
+                      </td>
+                      <td className="p-3 text-[#F1F3F6]">{lic.user?.email}</td>
+                      <td className="p-3">
+                        <div className="text-[#F1F3F6] font-medium">{lic.product?.title}</div>
+                        <div className="text-[10px] font-mono text-[#929BAA]">
+                          {lic.order?.orderNumber} · {lic.licenseType} ({lic.maxPlaces} Places)
+                        </div>
+                      </td>
+                      <td className="p-3 font-mono text-[11px] text-[#CBD5E1]">
+                        <div>Places: {lic.allowedPlaces}</div>
+                        <div className="text-[10px] text-emerald-400">
+                          Verify: {lic.verifyCount} lần
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                            lic.status === "ACTIVE"
+                              ? "bg-emerald-500/15 text-emerald-400"
+                              : "bg-rose-500/15 text-rose-400"
+                          }`}
+                        >
+                          {lic.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right">
+                        <button
+                          type="button"
+                          disabled={updatingLicId === lic.id}
+                          onClick={() => handleToggleLicense(lic)}
+                          className={`px-2.5 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 ${
+                            lic.status === "ACTIVE"
+                              ? "bg-rose-500/15 hover:bg-rose-500/30 text-rose-400"
+                              : "bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400"
+                          }`}
+                        >
+                          <Ban className="w-3 h-3" />
+                          <span>{lic.status === "ACTIVE" ? "Thu hồi Key" : "Khôi phục"}</span>
+                        </button>
                       </td>
                     </tr>
                   ))

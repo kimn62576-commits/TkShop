@@ -6,15 +6,16 @@ import EditorialWorkflow from "@/components/home/EditorialWorkflow";
 import LeaderboardSection from "@/components/home/LeaderboardSection";
 import HomeNewsSection from "@/components/home/HomeNewsSection";
 import HomeFAQ from "@/components/home/HomeFAQ";
+import FlashSaleSection from "@/components/home/FlashSaleSection";
 
-export const revalidate = 60;
+export const revalidate = 30;
 
 export default async function HomePage() {
+  const now = new Date();
   const [
     categories, 
     featuredProducts, 
-    recentProducts, 
-    bestSellerProducts
+    flashSaleProducts
   ] = await Promise.all([
     prisma.productCategory.findMany({
       where: { isActive: true },
@@ -31,18 +32,13 @@ export default async function HomePage() {
       },
     }),
     prisma.product.findMany({
-      where: { status: "PUBLISHED" },
-      take: 4,
-      orderBy: { createdAt: "desc" },
-      include: {
-        category: { select: { name: true, slug: true } },
-        images: { where: { isThumbnail: true }, take: 1 },
+      where: {
+        status: "PUBLISHED",
+        flashSalePrice: { not: null },
+        flashSaleEndsAt: { gt: now },
       },
-    }),
-    prisma.product.findMany({
-      where: { status: "PUBLISHED", isBestSeller: true },
       take: 4,
-      orderBy: { ratingAverage: "desc" },
+      orderBy: { flashSaleEndsAt: "asc" },
       include: {
         category: { select: { name: true, slug: true } },
         images: { where: { isThumbnail: true }, take: 1 },
@@ -55,6 +51,11 @@ export default async function HomePage() {
       
       {/* 01. CINEMATIC EDITORIAL HERO SECTION */}
       <EditorialHero />
+
+      {/* 01B. FLASH SALE ĐẾM NGƯỢC (HIỆN KHI CÓ DEAL GIỜ VÀNG) */}
+      {flashSaleProducts.length > 0 && (
+        <FlashSaleSection products={flashSaleProducts as any} />
+      )}
 
       {/* 02. ASYMMETRIC CURATED BENTO SHOWCASE */}
       <EditorialShowcase products={featuredProducts as any} categories={categories as any} />

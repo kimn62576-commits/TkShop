@@ -2,6 +2,7 @@ import React from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import FloatingShopBadge from "@/components/common/FloatingShopBadge";
+import LiveActivityToast from "@/components/common/LiveActivityToast";
 
 export default function PublicLayout({
   children,
@@ -13,6 +14,7 @@ export default function PublicLayout({
       <Navbar />
       <main className="flex-1">{children}</main>
       <Footer />
+      <LiveActivityToast />
       <FloatingShopBadge />
     </div>
   );

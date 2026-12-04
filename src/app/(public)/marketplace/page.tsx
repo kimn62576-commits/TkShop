@@ -28,6 +28,7 @@ function MarketplaceContent() {
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [selectedFormat, setSelectedFormat] = useState("all");
+  const [flashSaleOnly, setFlashSaleOnly] = useState(false);
 
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -48,7 +49,7 @@ function MarketplaceContent() {
 
   useEffect(() => {
     fetchProducts();
-  }, [selectedCategory, isFree, sort, page, selectedFormat]);
+  }, [selectedCategory, isFree, sort, page, selectedFormat, flashSaleOnly]);
 
   const fetchCategories = async () => {
     try {
@@ -77,6 +78,7 @@ function MarketplaceContent() {
       if (q) params.set("q", q);
       if (selectedCategory && selectedCategory !== "all") params.set("category", selectedCategory);
       if (isFree !== "all") params.set("isFree", isFree === "free" ? "true" : "false");
+      if (flashSaleOnly) params.set("flashSale", "true");
       if (minPrice) params.set("minPrice", minPrice);
       if (maxPrice) params.set("maxPrice", maxPrice);
       params.set("sort", sort);
@@ -112,6 +114,7 @@ function MarketplaceContent() {
     setSelectedCategory("all");
     setIsFree("all");
     setSelectedFormat("all");
+    setFlashSaleOnly(false);
     setSort("newest");
     setMinPrice("");
     setMaxPrice("");
@@ -125,7 +128,7 @@ function MarketplaceContent() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <img src="/gifs/roblox-cube.gif" alt="Studio" className="w-5 h-5 object-contain" />
             <span className="text-[11px] font-mono text-slate-600 uppercase tracking-wider">
               HỆ SINH THÁI ROBLOX STUDIO
             </span>
@@ -211,8 +214,24 @@ function MarketplaceContent() {
             </div>
 
             {/* Lọc Theo Mức Giá */}
-            <div className="border-t border-slate-200 pt-4">
-              <label className="block text-xs font-mono text-slate-600 mb-2 uppercase">
+            <div className="border-t border-slate-200 pt-4 space-y-3">
+              <button
+                type="button"
+                onClick={() => { setFlashSaleOnly(!flashSaleOnly); setPage(1); }}
+                className={`w-full px-3 py-2 rounded-xl border text-xs font-black flex items-center justify-between transition-all cursor-pointer ${
+                  flashSaleOnly
+                    ? "bg-gradient-to-r from-rose-500 to-orange-500 text-white border-rose-400 shadow"
+                    : "bg-rose-500/10 border-rose-500/30 text-rose-600 hover:bg-rose-500/20"
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <img src="/gifs/flash-fire.gif" alt="Flash" className="w-4 h-4 object-contain" />
+                  <span>Chỉ Hiện Flash Sale</span>
+                </span>
+                <span className="text-[10px] font-mono">{flashSaleOnly ? "BẬT" : "TẤT CẢ"}</span>
+              </button>
+
+              <label className="block text-xs font-mono text-slate-600 uppercase">
                 Mức Giá
               </label>
               <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 rounded border border-slate-200 text-xs">

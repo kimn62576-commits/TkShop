@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { 
-  Search, Wallet, Plus, User, Library, ShoppingBag, 
+  Search, Wallet, Plus, User, Library, ShoppingBag, ShoppingCart, Gift,
   Settings, Shield, LogOut, ChevronDown, Menu, X, Command,
   Zap, ShieldCheck, PhoneCall, Home, HelpCircle, Award, CreditCard, Layers, Sparkles, Bell, Newspaper, Store
 } from "lucide-react";
@@ -15,10 +15,13 @@ import WelcomeAnnouncementModal from "../common/WelcomeAnnouncementModal";
 import ThemeToggle from "../common/ThemeToggle";
 import RequireLoginModal from "../auth/RequireLoginModal";
 import { NotificationBell } from "./NotificationBell";
+import { useCart } from "../cart/CartContext";
+import DailyCheckInButton from "../common/DailyCheckInButton";
 
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
+  const { count: cartCount, openCart } = useCart();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -44,13 +47,19 @@ export default function Navbar() {
   useEffect(() => {
     fetchUser();
     const handleRefresh = () => fetchUser();
-    const handleOpenDepositEvent = () => handleOpenDeposit();
     window.addEventListener("refreshUser", handleRefresh);
-    window.addEventListener("openDepositModal", handleOpenDepositEvent);
     return () => {
       window.removeEventListener("refreshUser", handleRefresh);
-      window.removeEventListener("openDepositModal", handleOpenDepositEvent);
     };
+  }, []);
+
+  useEffect(() => {
+    const handleOpenDepositEvent = () => {
+      if (!user) setRequireLoginOpen(true);
+      else setDepositModalOpen(true);
+    };
+    window.addEventListener("openDepositModal", handleOpenDepositEvent);
+    return () => window.removeEventListener("openDepositModal", handleOpenDepositEvent);
   }, [user]);
 
   const fetchUser = async () => {
@@ -373,7 +382,21 @@ export default function Navbar() {
             </div>
 
             {/* User Section / Authentication - LUÔN flex-shrink-0 ĐẢM BẢO KHÔNG BAO GIỜ BỊ CHE KHUẤT */}
-            <div className="flex-shrink-0 z-30 flex items-center gap-2">
+            <div className="flex-shrink-0 z-30 flex items-center gap-1.5 sm:gap-2">
+              {user && <DailyCheckInButton />}
+              <button
+                type="button"
+                onClick={openCart}
+                title="Giỏ hàng Combo (Mua 3+ món giảm 15%)"
+                className="relative p-2 rounded-full bg-slate-100 dark:bg-[#162036] hover:bg-slate-200 dark:hover:bg-[#1E2B48] border border-slate-300 dark:border-[#263554] hover:border-sky-500/60 text-slate-700 dark:text-slate-200 transition-all cursor-pointer"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[10px] font-mono font-black flex items-center justify-center shadow">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
               {user && <NotificationBell />}
               {loading ? (
                 <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
@@ -440,6 +463,15 @@ export default function Navbar() {
                         >
                           <Wallet className="w-4 h-4 text-amber-500" />
                           <span>Lịch Sử Giao Dịch Ví</span>
+                        </Link>
+
+                        <Link
+                          href="/dashboard/affiliate"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 font-bold transition-colors"
+                        >
+                          <Gift className="w-4 h-4" />
+                          <span>Mời Bạn Kiếm +5% Hoa Hồng</span>
                         </Link>
 
                         {(user.role === "SELLER" || user.role === "ADMIN" || user.role === "SUPER_ADMIN") && (

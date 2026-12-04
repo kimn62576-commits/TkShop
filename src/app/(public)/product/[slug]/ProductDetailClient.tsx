@@ -3,12 +3,19 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { 
-  Star, ShieldCheck, ShieldAlert, Download, ShoppingBag, CheckCircle2, 
+  Star, ShieldCheck, ShieldAlert, Download, ShoppingBag, ShoppingCart, CheckCircle2, 
   Layers, Code2, FolderTree, Cpu, User, Heart, MessageSquare, 
   ChevronRight, ArrowRight, AlertCircle, Sparkles, Send, Copy, Check,
-  Zap, Clock, FileCode, CheckCheck, RefreshCw, Box
+  Zap, Clock, FileCode, CheckCheck, RefreshCw, Box, Gamepad2, Play, Store
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
+import {
+  getActiveBasePrice,
+  getExtendedLicensePrice,
+  getEffectiveProductPrice,
+  isFlashSaleActive,
+} from "@/lib/license";
+import { useCart } from "@/components/cart/CartContext";
 import ProductCard from "@/components/marketplace/ProductCard";
 import PurchaseModal from "@/components/marketplace/PurchaseModal";
 import DepositModal from "@/components/wallet/DepositModal";
@@ -26,9 +33,20 @@ export default function ProductDetailClient({
   currentUser,
   relatedProducts,
 }: ProductDetailClientProps) {
+  const { addItem, isInCart } = useCart();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [licenseType, setLicenseType] = useState<"standard" | "extended">("standard");
+  const [licenseType, setLicenseType] = useState<"STANDARD" | "EXTENDED">("STANDARD");
   const [isPurchased, setIsPurchased] = useState(initialPurchased);
+
+  const flashActive = isFlashSaleActive(product);
+  const standardPrice = getActiveBasePrice(product);
+  const extendedPrice = getExtendedLicensePrice(product);
+  const selectedPrice = getEffectiveProductPrice(product, licenseType);
+  const compareOriginal = flashActive
+    ? product.price
+    : product.originalPrice && product.originalPrice > selectedPrice
+      ? product.originalPrice
+      : null;
   const [codeCopied, setCodeCopied] = useState(false);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [activeTechTab, setActiveTechTab] = useState<"code" | "install" | "changelog">("code");
@@ -288,25 +306,31 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           {/* Giá Bán & Ghi Chú Giao Hàng Số */}
           <div className="space-y-1 pt-2 border-t border-slate-200">
             <div className="flex items-baseline gap-3 flex-wrap">
-              <span className="text-3xl font-semibold text-slate-900">
-                {product.isFree ? "Miễn Phí" : formatVND(product.price)}
+              <span className={`text-3xl font-semibold ${flashActive ? "text-rose-500" : "text-slate-900"}`}>
+                {selectedPrice === 0 ? "Miễn Phí" : formatVND(selectedPrice)}
               </span>
-              {product.originalPrice && product.originalPrice > product.price && !product.isFree && (
-                <span className="text-sm text-slate-400 line-through font-mono">
-                  {formatVND(product.originalPrice)}
+              {flashActive && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[11px] font-mono font-bold text-rose-500">
+                  <img src="/gifs/flash-fire.gif" alt="Flash" className="w-3.5 h-3.5 object-contain" />
+                  FLASH SALE
                 </span>
               )}
-              {!product.isFree && currentUser?.vip?.discountPercent > 0 && (
+              {compareOriginal && compareOriginal > selectedPrice && !product.isFree && (
+                <span className="text-sm text-slate-400 line-through font-mono">
+                  {formatVND(compareOriginal)}
+                </span>
+              )}
+              {selectedPrice > 0 && currentUser?.vip?.discountPercent > 0 && (
                 <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[11px] font-mono font-semibold text-amber-700">
                   {currentUser.vip.label}: -{currentUser.vip.discountPercent}% →{" "}
                   {formatVND(
-                    Math.round(product.price * (1 - currentUser.vip.discountPercent / 100))
+                    Math.round(selectedPrice * (1 - currentUser.vip.discountPercent / 100))
                   )}
                 </span>
               )}
             </div>
             <p className="text-xs text-slate-600">
-              Tải về kỹ thuật số tức thì · 100% mã nguồn sạch, không backdoor
+              Cấp License Key + Watermark DRM tức thì · 100% mã nguồn sạch
             </p>
           </div>
 
@@ -316,37 +340,41 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => setLicenseType("standard")}
+                onClick={() => setLicenseType("STANDARD")}
                 className={`p-3 rounded border text-left transition-all ${
-                  licenseType === "standard"
-                    ? "border-[#38BDF8] bg-white/95 text-slate-900"
+                  licenseType === "STANDARD"
+                    ? "border-[#38BDF8] bg-white/95 text-slate-900 ring-2 ring-[#38BDF8]/30"
                     : "border-slate-200 bg-slate-100/90 text-slate-600 hover:border-blue-400"
                 }`}
               >
                 <div className="text-xs font-medium">Bản Quyền Tiêu Chuẩn</div>
-                <div className="text-[10px] text-slate-400 mt-0.5 font-mono">Dự Án Đơn / 1 Game</div>
+                <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
+                  1 Roblox Place · {standardPrice === 0 ? "Miễn phí" : formatVND(standardPrice)}
+                </div>
               </button>
 
               <button
                 type="button"
-                onClick={() => setLicenseType("extended")}
+                onClick={() => setLicenseType("EXTENDED")}
                 className={`p-3 rounded border text-left transition-all ${
-                  licenseType === "extended"
-                    ? "border-[#38BDF8] bg-white/95 text-slate-900"
-                    : "border-slate-200 bg-slate-100/90 text-slate-600 hover:border-blue-400"
+                  licenseType === "EXTENDED"
+                    ? "border-amber-500 bg-white/95 text-slate-900 ring-2 ring-amber-400/30"
+                    : "border-slate-200 bg-slate-100/90 text-slate-600 hover:border-amber-400"
                 }`}
               >
                 <div className="text-xs font-medium">Bản Quyền Studio</div>
-                <div className="text-[10px] text-slate-400 mt-0.5 font-mono">Sử Dụng Không Giới Hạn</div>
+                <div className="text-[10px] text-amber-600 mt-0.5 font-mono">
+                  Tối đa 5 Places · {extendedPrice === 0 ? "Miễn phí" : formatVND(extendedPrice)}
+                </div>
               </button>
             </div>
           </div>
 
           {/* Cam Kết Bản Quyền & Cảnh Báo Chống Leak */}
-          <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-100/90 border border-amber-500/30 text-[11px] text-[#94A3B8]">
-            <ShieldCheck className="w-4 h-4 text-amber-400 flex-shrink-0" />
+          <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-100/90 border border-emerald-500/30 text-[11px] text-slate-700">
+            <img src="/gifs/shield-lock.gif" alt="Anti-Leak" className="w-6 h-6 object-contain flex-shrink-0" />
             <span>
-              <strong className="text-amber-400">Chính sách chống leak:</strong> Mã nguồn gắn watermark số định danh. Nghiêm cấm chia sẻ hoặc bán lại dưới mọi hình thức.
+              <strong className="text-emerald-600">Chống leak & DRM thật:</strong> Cấp License Key riêng + gắn watermark số vào mã nguồn `.lua`/`.rbxmx`.
             </span>
           </div>
 
@@ -354,33 +382,99 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           <div className="space-y-3 pt-2">
             {isPurchased ? (
               <div className="space-y-2">
-                <div className="p-3 rounded bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center gap-2">
+                <div className="p-3 rounded bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 flex items-center gap-2">
                   <CheckCheck className="w-4 h-4 flex-shrink-0" />
                   <span>Bạn đã sở hữu tài nguyên này. Bản quyền vĩnh viễn đang hoạt động.</span>
                 </div>
-                <a
-                  href={`/api/download/${product.id}`}
-                  className="w-full py-3 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] text-xs font-semibold rounded flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Tải Về Gói File ({product.files?.[0]?.fileSize || product.fileFormat})</span>
-                </a>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <a
+                    href={`/api/download/${product.id}`}
+                    className="py-3 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] text-xs font-semibold rounded flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Tải File ({product.files?.[0]?.fileSize || product.fileFormat})</span>
+                  </a>
+                  <Link
+                    href="/dashboard/library"
+                    className="py-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <span>Quản Lý License Key</span>
+                  </Link>
+                </div>
               </div>
-            ) : currentUser ? (
-              <button
-                type="button"
-                onClick={() => setPurchaseModalOpen(true)}
-                className="w-full py-3 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] text-xs font-semibold rounded flex items-center justify-center gap-2 transition-colors tracking-wide"
-              >
-                <span>{product.isFree ? "Nhận Tài Nguyên Miễn Phí" : "Mua Ngay"}</span>
-              </button>
             ) : (
-              <Link
-                href="/login"
-                className="w-full py-3 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] text-xs font-semibold rounded flex items-center justify-center gap-2 transition-colors tracking-wide"
-              >
-                <span>Đăng Nhập Để Mua Tài Nguyên</span>
-              </Link>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {currentUser ? (
+                  <button
+                    type="button"
+                    onClick={() => setPurchaseModalOpen(true)}
+                    className="py-3 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] text-xs font-bold rounded flex items-center justify-center gap-2 transition-colors tracking-wide cursor-pointer"
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>{product.isFree ? "Nhận Miễn Phí" : "Mua Ngay"}</span>
+                  </button>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="py-3 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] text-xs font-bold rounded flex items-center justify-center gap-2 transition-colors tracking-wide"
+                  >
+                    <span>Đăng Nhập Để Mua</span>
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    addItem({
+                      productId: product.id,
+                      slug: product.slug,
+                      title: product.title,
+                      price: product.price,
+                      extendedPrice: product.extendedPrice,
+                      flashSalePrice: product.flashSalePrice,
+                      flashSaleEndsAt: product.flashSaleEndsAt
+                        ? String(product.flashSaleEndsAt)
+                        : null,
+                      isFree: product.isFree,
+                      fileFormat: product.fileFormat,
+                      thumbnail: images[0],
+                      licenseType,
+                    })
+                  }
+                  className="py-3 px-4 rounded bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  <span>{isInCart(product.id) ? "Đã Trong Giỏ (Mở)" : "Thêm Vào Giỏ (Combo)"}</span>
+                </button>
+              </div>
+            )}
+
+            {(product.demoGameUrl || product.previewVideoUrl) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {product.demoGameUrl && (
+                  <a
+                    href={product.demoGameUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2.5 px-3 rounded border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Gamepad2 className="w-4 h-4" />
+                    <span>Vào Game Roblox Test Thử</span>
+                  </a>
+                )}
+                {product.previewVideoUrl && (
+                  <a
+                    href={product.previewVideoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2.5 px-3 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Xem Video Demo Showcase</span>
+                  </a>
+                )}
+              </div>
             )}
 
             {/* Nút Phụ: Yêu Thích */}
@@ -399,8 +493,21 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           </div>
 
           {/* Tóm Tắt Thông Số Kỹ Thuật Nhanh */}
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs font-mono text-slate-600">
-            <span>Tác giả: <strong className="text-slate-900 font-normal">{product.creatorName || "Studio Đã Xác Thực"}</strong></span>
+          <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs font-mono text-slate-600 flex-wrap gap-2">
+            <span>
+              Tác giả:{" "}
+              {product.sellerId ? (
+                <Link
+                  href={`/seller/${product.sellerId}`}
+                  className="text-blue-600 hover:underline font-bold inline-flex items-center gap-1"
+                >
+                  <Store className="w-3 h-3" />
+                  <span>{product.creatorName || "Creator Shop"}</span>
+                </Link>
+              ) : (
+                <strong className="text-slate-900 font-normal">{product.creatorName || "Studio Đã Xác Thực"}</strong>
+              )}
+            </span>
             <span>Định dạng: <strong className="text-slate-900 font-normal">{product.fileFormat}</strong></span>
             <span>Phiên bản: <strong className="text-slate-900 font-normal">{product.robloxVersion || "Studio 2026+"}</strong></span>
           </div>
@@ -596,27 +703,54 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
         {activeTechTab === "install" && (
           <div className="space-y-4 text-xs text-slate-600 max-w-3xl leading-relaxed">
             <h4 className="text-sm font-semibold text-slate-900">Quy Trình Cài Đặt Từng Bước:</h4>
-            <ol className="list-decimal list-inside space-y-2">
-              <li>Khởi chạy dự án game của bạn trong <strong>Roblox Studio</strong> (phiên bản 0.640 trở lên).</li>
-              <li>Nhấp chuột phải vào dịch vụ <code>ReplicatedStorage</code> trên cửa sổ Explorer và chọn <strong>Insert from File</strong>.</li>
-              <li>Chọn file <code>{product.slug}.rbxm</code> mà bạn vừa tải xuống từ thư viện.</li>
-              <li>Kéo các module logic server vào <code>ServerScriptService</code> và module giao diện/hiệu ứng client vào <code>StarterPlayerScripts</code>.</li>
-              <li>Khởi tạo module bằng cú pháp <code>require(ReplicatedStorage.{product.slug.replace(/[^a-zA-Z0-9]/g, "_")}).Initialize()</code> để khởi động hệ thống.</li>
-            </ol>
+            {product.installationGuide ? (
+              <div
+                className="whitespace-pre-line leading-relaxed"
+                dangerouslySetInnerHTML={{
+                  __html: product.installationGuide.replace(/\n/g, "<br/>"),
+                }}
+              />
+            ) : (
+              <ol className="list-decimal list-inside space-y-2">
+                <li>Khởi chạy dự án game của bạn trong <strong>Roblox Studio</strong> (phiên bản 0.640 trở lên).</li>
+                <li>Nhấp chuột phải vào dịch vụ <code>ReplicatedStorage</code> trên cửa sổ Explorer và chọn <strong>Insert from File</strong>.</li>
+                <li>Chọn file <code>{product.slug}.rbxm</code> mà bạn vừa tải xuống từ thư viện.</li>
+                <li>Kéo các module logic server vào <code>ServerScriptService</code> và module giao diện/hiệu ứng client vào <code>StarterPlayerScripts</code>.</li>
+                <li>Khởi tạo module bằng cú pháp <code>require(ReplicatedStorage.{product.slug.replace(/[^a-zA-Z0-9]/g, "_")}).Initialize()</code> để khởi động hệ thống.</li>
+              </ol>
+            )}
           </div>
         )}
 
         {activeTechTab === "changelog" && (
-          <div className="space-y-3 text-xs">
-            <div className="flex items-center gap-3">
-              <span className="font-mono font-semibold text-slate-900 px-2 py-0.5 rounded bg-slate-50 border border-slate-200">
-                {product.files?.[0]?.version || "v1.2.0"}
-              </span>
-              <span className="text-slate-400 font-mono">Bản phát hành tương thích Roblox Studio mới nhất</span>
-            </div>
-            <p className="text-slate-600">
-              Tối ưu hóa pipeline raycasting cho phiên bản Roblox Studio 2026. Bổ sung chú thích kiểu tĩnh nghiêm ngặt và đồng bộ khử trễ giữa client và server.
-            </p>
+          <div className="space-y-4 text-xs">
+            {Array.isArray(product.versions) && product.versions.length > 0 ? (
+              product.versions.map((ver: any) => (
+                <div key={ver.id} className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono font-bold text-blue-600 px-2 py-0.5 rounded bg-white border border-slate-200">
+                      {ver.versionNumber}
+                    </span>
+                    <span className="text-slate-400 font-mono text-[11px]">
+                      {formatDate(ver.releaseDate)}
+                    </span>
+                  </div>
+                  <p className="text-slate-700 whitespace-pre-line">{ver.changelog}</p>
+                </div>
+              ))
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <span className="font-mono font-semibold text-slate-900 px-2 py-0.5 rounded bg-slate-50 border border-slate-200">
+                    {product.files?.[0]?.version || "v1.0.0"}
+                  </span>
+                  <span className="text-slate-400 font-mono">Bản phát hành tương thích Roblox Studio mới nhất</span>
+                </div>
+                <p className="text-slate-600">
+                  Chuẩn hóa Luau OOP và hỗ trợ xác thực License Key + Watermark DRM.
+                </p>
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -816,11 +950,11 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           ...product,
           thumbnail: images[0],
         }}
+        licenseType={licenseType}
         userBalance={currentUser?.walletBalance || 0}
         vip={currentUser?.vip || null}
         onSuccess={() => {
           setIsPurchased(true);
-          setPurchaseModalOpen(false);
         }}
         onOpenDeposit={() => {
           setPurchaseModalOpen(false);

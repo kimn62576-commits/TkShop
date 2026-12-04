@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { 
   Boxes, LayoutDashboard, Library, Wallet, ShoppingBag, 
-  Heart, Settings, Shield, LogOut, ChevronRight, Menu, X, Plus, Store 
+  Heart, Settings, Shield, LogOut, ChevronRight, Menu, X, Plus, Store, Gift 
 } from "lucide-react";
 import { SessionUser } from "@/types";
 import { formatVND } from "@/lib/utils";
@@ -67,6 +67,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { href: "/dashboard/library", label: "Kho Asset Của Tôi", icon: Library },
     { href: "/dashboard/wallet", label: "Ví Tiền & Nạp QR", icon: Wallet },
     { href: "/dashboard/orders", label: "Lịch Sử Đơn Hàng", icon: ShoppingBag },
+    { href: "/dashboard/affiliate", label: "Mời Bạn (+5% Hoa Hồng)", icon: Gift },
     { href: "/dashboard/wishlist", label: "Sản Phẩm Yêu Thích", icon: Heart },
     { href: "/dashboard/settings", label: "Cài Đặt Tài Khoản", icon: Settings },
   ];

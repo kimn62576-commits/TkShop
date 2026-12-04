@@ -5,6 +5,9 @@ import AtmosphericBackground from "@/components/common/AtmosphericBackground";
 import SmoothScroll from "@/components/motion/SmoothScroll";
 import CustomCursor from "@/components/motion/CustomCursor";
 import { PresenceTracker } from "@/components/PresenceTracker";
+import { CartProvider } from "@/components/cart/CartContext";
+import CartDrawer from "@/components/cart/CartDrawer";
+import RefTracker from "@/components/common/RefTracker";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -50,19 +53,23 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased text-slate-800 dark:text-slate-100 relative min-h-screen selection:bg-blue-500 selection:text-white transition-colors duration-300`}
       >
-        <SmoothScroll>
-          {/* Con trỏ chuột tương tác tuỳ biến (Custom Cursor) */}
-          <CustomCursor />
-          <PresenceTracker />
+        <CartProvider>
+          <RefTracker />
+          <SmoothScroll>
+            {/* Con trỏ chuột tương tác tuỳ biến (Custom Cursor) */}
+            <CustomCursor />
+            <PresenceTracker />
 
-          {/* Nền Đồ Họa Tự Động Thích Ứng Theo Chế Độ Dark / Light Mode */}
-          <AtmosphericBackground />
-          
-          {/* Nội Dung Trang Web Nằm Nổi Phía Trên */}
-          <div className="relative z-10 flex flex-col min-h-screen">
-            {children}
-          </div>
-        </SmoothScroll>
+            {/* Nền Đồ Họa Tự Động Thích Ứng Theo Chế Độ Dark / Light Mode */}
+            <AtmosphericBackground />
+
+            {/* Nội Dung Trang Web Nằm Nổi Phía Trên */}
+            <div className="relative z-10 flex flex-col min-h-screen">
+              {children}
+            </div>
+          </SmoothScroll>
+          <CartDrawer />
+        </CartProvider>
       </body>
     </html>
   );

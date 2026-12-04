@@ -55,7 +55,7 @@ export default function EditorialShowcase({ products, categories }: EditorialSho
         <div>
           <ScrollReveal>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 text-[10px] font-mono font-bold uppercase tracking-wider mb-2">
-              <Sparkles className="w-3.5 h-3.5" />
+              <img src="/gifs/roblox-cube.gif" alt="Asset" className="w-4 h-4 object-contain" />
               <span>BỘ SƯU TẬP TUYỂN CHỌN</span>
             </div>
           </ScrollReveal>
