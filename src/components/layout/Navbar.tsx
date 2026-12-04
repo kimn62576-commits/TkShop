@@ -127,25 +127,25 @@ export default function Navbar() {
       <WelcomeAnnouncementModal onOpenDeposit={handleOpenDeposit} />
 
       {/* 02. DẢI THÔNG BÁO TRÊN CÙNG (TOP ANNOUNCEMENT BAR) */}
-      <div className="bg-slate-100 dark:bg-[#050811] border-b border-slate-200 dark:border-[#141F36] text-xs text-slate-700 dark:text-slate-300 py-1.5 px-4 sm:px-8 shadow-inner transition-colors duration-300">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <span className="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-400">
-              <Zap className="w-3.5 h-3.5 fill-amber-500 dark:fill-amber-400 animate-bounce" /> 
-              <span>Nạp VietQR / MoMo Tự Động +10% Đến +20%</span>
+      <div className="bg-slate-100 dark:bg-[#050811] border-b border-slate-200 dark:border-[#141F36] text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 py-1.5 px-3 sm:px-8 shadow-inner transition-colors duration-300 overflow-x-clip">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-4 min-w-0">
+            <span className="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-400 truncate">
+              <Zap className="w-3.5 h-3.5 fill-amber-500 dark:fill-amber-400 animate-bounce flex-shrink-0" />
+              <span className="truncate">Nạp VietQR / MoMo Tự Động +10% Đến +20%</span>
             </span>
-            <span className="hidden md:flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" /> 
+            <span className="hidden md:flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium flex-shrink-0">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
               <span>Giao dịch tự động 24/7 tức thì</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-4">
-            <a 
-              href="https://zalo.me/0394063917" 
-              target="_blank" 
+          <div className="hidden sm:flex items-center gap-4 flex-shrink-0">
+            <a
+              href="https://zalo.me/0394063917"
+              target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 font-bold transition-colors"
+              className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 font-bold transition-colors whitespace-nowrap"
             >
               <PhoneCall className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
               <span>Hotline / Zalo: 0394.063.917</span>
@@ -154,7 +154,7 @@ export default function Navbar() {
               href="https://discord.gg/94j4kJF3Ht"
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5865F2] font-bold transition-colors"
+              className="hidden md:flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-[#5865F2] font-bold transition-colors whitespace-nowrap"
             >
               <span>Discord: TKhang098</span>
             </a>
@@ -164,15 +164,15 @@ export default function Navbar() {
 
       {/* 03. THANH HEADER ĐIỀU HƯỚNG CHÍNH */}
       <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0B111E]/95 backdrop-blur-xl border-b border-slate-200/90 dark:border-[#1E2B48] shadow-sm dark:shadow-2xl shadow-black/50 transition-colors duration-300">
-        <div className="max-w-6xl xl:max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3 overflow-visible">
+        <div className="max-w-6xl xl:max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
           
           {/* Logo TKSHOP.VN Hoạt Họa */}
-          <Link href="/" className="flex items-center gap-2.5 flex-shrink-0 group">
-            <div className="relative h-10 flex items-center transition-transform duration-200 group-hover:scale-105">
+          <Link href="/" className="flex items-center gap-2 flex-shrink-0 group min-w-0">
+            <div className="relative h-8 sm:h-10 flex items-center transition-transform duration-200 group-hover:scale-105">
               <img
                 src="/tkshop-logo-animated-sm.webp"
                 alt="TKSHOP.VN"
-                className="h-9 w-auto object-contain drop-shadow-[0_0_12px_rgba(56,189,248,0.4)]"
+                className="h-7 sm:h-9 w-auto object-contain drop-shadow-[0_0_12px_rgba(56,189,248,0.4)]"
               />
             </div>
             <div className="hidden sm:flex flex-col border-l border-slate-300 dark:border-slate-700/80 pl-2.5">
@@ -305,41 +305,40 @@ export default function Navbar() {
             </div>
           </nav>
 
-          {/* Right Action Controls: Nạp Tiền VIP 3D Coin, ThemeToggle, Quick Search, User Profile */}
-          <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0 z-20">
+          {/* Right Action Controls: Nạp Tiền VIP, ThemeToggle, Quick Search, Cart, Bell, User */}
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 z-20 min-w-0">
             
-            {/* ================= NÚT NẠP TIỀN VIP CÓ ẢNH TIỀN VIỆT NAM VNĐ PNG ================= */}
+            {/* ================= NÚT NẠP TIỀN VIP (GỌN TRÊN MOBILE, ĐẦY ĐỦ TRÊN SM+) ================= */}
             <button
               onClick={handleOpenDeposit}
-              className="relative overflow-hidden group flex items-center gap-2 pl-2 pr-3 sm:pr-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400 hover:from-amber-300 hover:via-yellow-300 hover:to-orange-400 text-slate-950 shadow-[0_0_18px_rgba(245,158,11,0.55)] hover:shadow-[0_0_28px_rgba(245,158,11,0.85)] border-2 border-yellow-200/90 transition-all duration-300 active:scale-95 whitespace-nowrap cursor-pointer select-none flex-shrink-0"
+              className="relative overflow-hidden group flex items-center gap-1 sm:gap-2 pl-1.5 pr-2 sm:pl-2 sm:pr-3.5 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400 hover:from-amber-300 hover:via-yellow-300 hover:to-orange-400 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.5)] border border-yellow-200/90 sm:border-2 transition-all duration-300 active:scale-95 whitespace-nowrap cursor-pointer select-none flex-shrink-0"
               title="Nạp tiền tự động vào ví (Nhận thêm +20% khuyến mãi)"
             >
-              {/* Hiệu ứng tia sáng lướt qua (Shimmer Beam Animation) */}
               <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
 
-              {/* ẢNH TIỀN 500K VIỆT NAM SẮC NÉT */}
-              <div className="relative w-8 h-6 flex-shrink-0 flex items-center justify-center group-hover:scale-115 group-hover:-rotate-3 transition-transform duration-300">
+              <div className="relative w-5 h-4 sm:w-8 sm:h-6 flex-shrink-0 flex items-center justify-center">
                 <img
                   src="/money-vnd-sm.png"
                   alt="Tiền 500k VNĐ"
-                  className="w-8 h-auto object-contain relative z-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                  className="w-5 sm:w-8 h-auto object-contain relative z-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                 />
               </div>
 
-              {/* Chữ Nạp Tiền & Huy Hiệu +20% */}
-              <div className="flex items-center gap-1.5 leading-none">
-                <span className="font-black text-xs tracking-wider uppercase text-slate-950 drop-shadow-[0_1px_1px_rgba(255,255,255,0.4)]">
-                  Nạp Tiền
+              <div className="flex items-center gap-1 sm:gap-1.5 leading-none">
+                <span className="font-black text-[11px] sm:text-xs tracking-tight sm:tracking-wider uppercase text-slate-950">
+                  Nạp<span className="hidden sm:inline"> Tiền</span>
                 </span>
-                <span className="px-1.5 py-0.5 rounded-full bg-slate-950 text-amber-300 text-[10px] font-mono font-black border border-amber-400/60 shadow-xs flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
+                <span className="px-1 sm:px-1.5 py-0.5 rounded-full bg-slate-950 text-amber-300 text-[9px] sm:text-[10px] font-mono font-black border border-amber-400/60 flex items-center gap-0.5 sm:gap-1">
+                  <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                   <span>+20%</span>
                 </span>
               </div>
             </button>
 
-            {/* Nút Bật/Tắt Dark Mode / Light Mode */}
-            <ThemeToggle />
+            {/* ThemeToggle hiển thị từ màn hình sm+ (trên mobile nằm trong menu ☰) */}
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
 
             {/* Quick Search Input */}
             <div ref={searchRef} className="relative hidden xl:block w-32 xl:w-36">
@@ -427,7 +426,7 @@ export default function Navbar() {
 
                   {/* User Dropdown Menu */}
                   {dropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#0E172A] border border-slate-200 dark:border-[#1E2E4E] rounded-2xl shadow-2xl p-2 z-50 text-xs animate-in zoom-in-95 duration-150">
+                    <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[4.25rem] sm:top-full sm:mt-2 w-auto sm:w-64 bg-white dark:bg-[#0E172A] border border-slate-200 dark:border-[#1E2E4E] rounded-2xl shadow-2xl p-2 z-50 text-xs animate-in zoom-in-95 duration-150">
                       <div className="p-3 border-b border-slate-200 dark:border-[#1E2E4E]">
                         <p className="font-bold text-slate-900 dark:text-white text-sm truncate">{user.displayName}</p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{user.email}</p>
@@ -510,16 +509,16 @@ export default function Navbar() {
                   )}
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="flex items-center gap-1 sm:gap-2">
                   <Link
                     href="/login"
-                    className="px-3 py-1.5 rounded-full text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#162036] border border-slate-300 dark:border-slate-700/80 hover:border-sky-500 transition-all whitespace-nowrap"
+                    className="px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#162036] border border-slate-300 dark:border-slate-700/80 hover:border-sky-500 transition-all whitespace-nowrap"
                   >
                     Đăng Nhập
                   </Link>
                   <Link
                     href="/register"
-                    className="px-3.5 py-1.5 rounded-full text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-xs transition-all whitespace-nowrap"
+                    className="hidden sm:inline-flex px-3.5 py-1.5 rounded-full text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-xs transition-all whitespace-nowrap"
                   >
                     Đăng Ký
                   </Link>
@@ -530,7 +529,8 @@ export default function Navbar() {
             {/* Mobile Menu Toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#162036] transition-colors"
+              aria-label="Mở menu điều hướng"
+              className="lg:hidden p-1.5 sm:p-2 rounded-xl text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#162036] border border-slate-300 dark:border-[#263554] hover:border-sky-500 transition-colors flex-shrink-0"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -540,7 +540,47 @@ export default function Navbar() {
 
         {/* Mobile Navigation Dropdown */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white dark:bg-[#0A101D] border-b border-slate-200 dark:border-[#1E2E4E] px-4 py-3 space-y-2 text-xs font-semibold animate-in slide-in-from-top-2 duration-150">
+          <div className="lg:hidden bg-white dark:bg-[#0A101D] border-b border-slate-200 dark:border-[#1E2E4E] px-4 py-3 space-y-2.5 text-xs font-semibold max-h-[calc(100dvh-5rem)] overflow-y-auto animate-in slide-in-from-top-2 duration-150">
+            {/* Thanh tìm kiếm nhanh + ThemeToggle trên Mobile */}
+            <div className="flex items-center gap-2">
+              <form
+                onSubmit={(e) => {
+                  handleSearchSubmit(e);
+                  setMobileMenuOpen(false);
+                }}
+                className="relative flex-1"
+              >
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm kiếm model, script..."
+                  className="w-full pl-9 pr-3 py-2 bg-slate-100 dark:bg-[#162036] border border-slate-200 dark:border-[#263554] rounded-xl text-xs text-slate-800 dark:text-white focus:outline-none focus:border-sky-400"
+                />
+              </form>
+              <ThemeToggle />
+            </div>
+
+            {!user && (
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-2 rounded-xl border border-slate-300 dark:border-[#263554] text-center font-bold text-slate-800 dark:text-white"
+                >
+                  Đăng Nhập
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white text-center font-black"
+                >
+                  Đăng Ký Ngay
+                </Link>
+              </div>
+            )}
+
             {/* Nạp Tiền Mobile Button Nổi Bật với Ảnh Tiền VNĐ */}
             <button
               onClick={() => { setMobileMenuOpen(false); handleOpenDeposit(); }}
@@ -558,6 +598,8 @@ export default function Navbar() {
                 +20% Khuyến Mại
               </span>
             </button>
+
+            {user && <DailyCheckInButton variant="menu" />}
 
             <Link 
               href="/" 
@@ -625,6 +667,35 @@ export default function Navbar() {
                 <span>Kênh Đăng Bán (Seller)</span>
               </Link>
             )}
+            {(user?.role === "ADMIN" || user?.role === "SUPER_ADMIN") && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2.5 py-2 px-3 rounded-xl text-indigo-600 dark:text-indigo-400 font-bold hover:bg-slate-100 dark:hover:bg-[#162036] transition-colors"
+              >
+                <Shield className="w-4 h-4" />
+                <span>Admin Control Center</span>
+              </Link>
+            )}
+            {user && (
+              <Link
+                href="/dashboard/affiliate"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2.5 py-2 px-3 rounded-xl text-amber-600 dark:text-amber-400 font-bold hover:bg-slate-100 dark:hover:bg-[#162036] transition-colors"
+              >
+                <Gift className="w-4 h-4" />
+                <span>Mời Bạn Kiếm +5% Hoa Hồng</span>
+              </Link>
+            )}
+            <a
+              href="https://zalo.me/0394063917"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2.5 py-2 px-3 rounded-xl text-emerald-600 dark:text-emerald-400 font-bold hover:bg-slate-100 dark:hover:bg-[#162036] transition-colors"
+            >
+              <PhoneCall className="w-4 h-4" />
+              <span>Zalo Hỗ Trợ: 0394.063.917</span>
+            </a>
           </div>
         )}
       </header>

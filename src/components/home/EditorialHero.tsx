@@ -218,7 +218,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
             }}
             onMouseMove={handleBannerMouseMove}
             onMouseLeave={handleBannerMouseLeave}
-            className="lg:col-span-8 xl:col-span-9 relative rounded-2xl overflow-hidden border-2 border-slate-200/90 dark:border-sky-500/30 shadow-md group bg-slate-950 flex flex-col justify-center min-h-[300px] sm:min-h-[330px] transition-all duration-300 hover:border-sky-400/60 hover:shadow-[0_0_35px_rgba(56,189,248,0.25)] will-change-transform"
+            className="lg:col-span-8 xl:col-span-9 relative rounded-2xl overflow-hidden border-2 border-slate-200/90 dark:border-sky-500/30 shadow-md group bg-slate-950 flex flex-col justify-center min-h-[200px] sm:min-h-[330px] transition-all duration-300 hover:border-sky-400/60 hover:shadow-[0_0_35px_rgba(56,189,248,0.25)] will-change-transform"
           >
             <Link
               href="/marketplace"
@@ -285,16 +285,16 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
                 </div>
               </motion.div>
 
-              {/* NÚT "TRUY CẬP NGAY →" NỔI BẬT GÓC DƯỚI PHẢI (CHUẨN ẢNH MẪU USER UPLOAD) */}
-              <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 pointer-events-none">
-                <div className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-sky-500/40 border border-sky-300/40 group-hover:scale-105 group-hover:shadow-[0_0_20px_rgba(56,189,248,0.7)] transition-all">
+              {/* NÚT "TRUY CẬP NGAY →" NỔI BẬT GÓC DƯỚI PHẢI */}
+              <div className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 pointer-events-none">
+                <div className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white text-[10px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1.5 sm:gap-2 shadow-lg shadow-sky-500/40 border border-sky-300/40 group-hover:scale-105 group-hover:shadow-[0_0_20px_rgba(56,189,248,0.7)] transition-all">
                   <span>TRUY CẬP NGAY</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
               </div>
 
-              {/* Slider Dots Indicator ở đáy chính giữa */}
-              <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/55 backdrop-blur-md px-3 py-1 rounded-full border border-white/20 pointer-events-none shadow-md">
+              {/* Slider Dots Indicator ở đáy chính giữa (chỉ sm+ để tránh đè chữ trên iPhone) */}
+              <div className="hidden sm:flex absolute bottom-3.5 left-1/2 -translate-x-1/2 items-center gap-1.5 bg-black/55 backdrop-blur-md px-3 py-1 rounded-full border border-white/20 pointer-events-none shadow-md">
                 <span className="w-6 h-1.5 rounded-full bg-white shadow-sm" />
                 <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
                 <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
@@ -333,7 +333,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
             </form>
 
             {/* Cụm 2 Nút Hành Động Trọng Tâm */}
-            <div className="flex items-center gap-2.5 w-full lg:w-auto justify-end flex-shrink-0">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto justify-end flex-shrink-0">
               {/* Nút Khám Phá Cửa Hàng */}
               <MagneticButton
                 as="a"

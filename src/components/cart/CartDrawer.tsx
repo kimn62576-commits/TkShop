@@ -183,7 +183,7 @@ export default function CartDrawer() {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
       <div className="absolute inset-0" onClick={handleResetAndClose} />
 
-      <div className="relative w-full max-w-md bg-white dark:bg-[#0B111E] border-l border-slate-200 dark:border-[#1E2E4E] h-full flex flex-col shadow-2xl z-10">
+      <div className="relative w-full max-w-md bg-white dark:bg-[#0B111E] border-l border-slate-200 dark:border-[#1E2E4E] h-[100dvh] flex flex-col shadow-2xl z-10 pb-[env(safe-area-inset-bottom)]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#1E2E4E] bg-slate-50 dark:bg-[#0F172A]">
           <div className="flex items-center gap-3">

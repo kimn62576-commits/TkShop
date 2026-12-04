@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import AtmosphericBackground from "@/components/common/AtmosphericBackground";
@@ -23,6 +23,12 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   title: "TKSHOP.VN | Shop Model Roblox Giá Rẻ Uy Tín #1",
   description: "Hệ thống sàn thương mại điện tử cung cấp các Framework ACS, Luau Scripts, Hệ thống RPG, UI Kits và Bản đồ chất lượng cao dành cho Roblox Studio.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -64,7 +70,7 @@ export default function RootLayout({
             <AtmosphericBackground />
 
             {/* Nội Dung Trang Web Nằm Nổi Phía Trên */}
-            <div className="relative z-10 flex flex-col min-h-screen">
+            <div className="relative z-10 flex flex-col min-h-[100dvh] w-full overflow-x-clip">
               {children}
             </div>
           </SmoothScroll>

@@ -480,27 +480,27 @@ export default function SellerPortalPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
           {sellerInfo?.id && (
             <Link
               href={`/seller/${sellerInfo.id}`}
               target="_blank"
-              className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] hover:border-emerald-400 text-xs font-semibold text-emerald-400 flex items-center gap-1.5"
+              className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] hover:border-emerald-400 text-xs font-semibold text-emerald-400 flex items-center justify-center gap-1.5"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Xem Gian Hàng Public</span>
+              <ExternalLink className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="truncate">Gian Hàng</span>
             </Link>
           )}
           <button
             onClick={fetchSellerData}
-            className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] hover:border-[#38BDF8] text-xs font-mono text-[#CBD5E1] flex items-center gap-1.5"
+            className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] hover:border-[#38BDF8] text-xs font-mono text-[#CBD5E1] flex items-center justify-center gap-1.5"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5 flex-shrink-0" />
             <span>Làm mới</span>
           </button>
           <button
             onClick={handleOpenCreate}
-            className="px-4 py-2 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="col-span-2 sm:col-span-1 px-4 py-2.5 sm:py-2 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Đăng Bán Sản Phẩm</span>
@@ -563,28 +563,28 @@ export default function SellerPortalPage() {
       </div>
 
       {/* Chuyển Tab: Sản Phẩm | Rút Tiền Ngân Hàng */}
-      <div className="flex gap-2 border-b border-[#263554] pb-3 text-xs">
+      <div className="grid grid-cols-2 sm:flex gap-2 border-b border-[#263554] pb-3 text-[11px] sm:text-xs">
         <button
           onClick={() => setSectionTab("PRODUCTS")}
-          className={`px-4 py-2 rounded-lg font-semibold flex items-center gap-2 transition-colors ${
+          className={`px-3 sm:px-4 py-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition-colors ${
             sectionTab === "PRODUCTS"
               ? "bg-[#38BDF8] text-[#0B111E]"
               : "bg-[#162036] text-[#929BAA] hover:text-white"
           }`}
         >
-          <Package className="w-4 h-4" />
-          <span>Sản Phẩm Của Tôi ({stats.total || 0})</span>
+          <Package className="w-4 h-4 flex-shrink-0" />
+          <span className="truncate">Sản Phẩm ({stats.total || 0})</span>
         </button>
         <button
           onClick={() => setSectionTab("PAYOUTS")}
-          className={`px-4 py-2 rounded-lg font-semibold flex items-center gap-2 transition-colors ${
+          className={`px-3 sm:px-4 py-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition-colors ${
             sectionTab === "PAYOUTS"
               ? "bg-emerald-500 text-[#0B111E]"
               : "bg-[#162036] text-[#929BAA] hover:text-white"
           }`}
         >
-          <Landmark className="w-4 h-4" />
-          <span>Rút Tiền Ngân Hàng ({(payoutsData.payouts || []).length})</span>
+          <Landmark className="w-4 h-4 flex-shrink-0" />
+          <span className="truncate">Rút Tiền ({(payoutsData.payouts || []).length})</span>
         </button>
       </div>
 
@@ -626,8 +626,91 @@ export default function SellerPortalPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <>
+                {/* Mobile Card List (tránh mất nút / trượt bảng ngang trên iPhone) */}
+                <div className="md:hidden divide-y divide-[#263554]">
+                  {products.map((p) => (
+                    <div key={p.id} className="p-3.5 space-y-3">
+                      <div className="flex items-start gap-3">
+                        <img
+                          src={
+                            p.images?.[0]?.imageUrl ||
+                            "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100"
+                          }
+                          alt={p.title}
+                          className="w-14 h-14 rounded-lg object-cover border border-[#263554] flex-shrink-0"
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="font-semibold text-xs text-[#F1F3F6] line-clamp-1">{p.title}</p>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                            <span className="text-[#929BAA]">{p.category?.name}</span>
+                            <span>·</span>
+                            <span className="text-[#38BDF8]">{p.salesCount} lượt</span>
+                          </div>
+                          <ProductStatusBadge status={p.status} />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs font-mono bg-[#0B111E] border border-[#263554] rounded-lg px-3 py-2">
+                        <span className="text-[#929BAA]">Giá bán / Thực nhận:</span>
+                        <span className="font-bold text-emerald-400">
+                          {p.isFree
+                            ? "Miễn phí"
+                            : `${formatVND(p.price)} (${formatVND(
+                                Math.round((p.price * commission.sharePercent) / 100)
+                              )})`}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        {p.status === "PUBLISHED" && (
+                          <>
+                            <button
+                              onClick={() => {
+                                setVersionTarget(p);
+                                setVerNumber("v1.1.0");
+                                setVerChangelog("");
+                                setVerDownloadUrl("");
+                              }}
+                              className="flex-1 py-1.5 px-2.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-semibold flex items-center justify-center gap-1"
+                            >
+                              <Rocket className="w-3.5 h-3.5" />
+                              <span>Cập nhật</span>
+                            </button>
+                            <Link
+                              href={`/product/${p.slug}`}
+                              target="_blank"
+                              className="py-1.5 px-2.5 rounded bg-[#0B111E] border border-[#263554] text-[#38BDF8] font-semibold flex items-center gap-1"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>Xem</span>
+                            </Link>
+                          </>
+                        )}
+                        <button
+                          onClick={() => handleOpenEdit(p)}
+                          className="flex-1 py-1.5 px-2.5 rounded bg-[#0B111E] border border-[#263554] text-[#CBD5E1] font-semibold flex items-center justify-center gap-1"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Sửa</span>
+                        </button>
+                        {p.status !== "ARCHIVED" && (
+                          <button
+                            onClick={() => handleArchive(p.id)}
+                            className="py-1.5 px-2.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-400 font-semibold flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Ẩn</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
                   <thead className="bg-[#0B111E] border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
                     <tr>
                       <th className="p-3">Sản phẩm & Ảnh</th>
@@ -731,6 +814,7 @@ export default function SellerPortalPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         </>
@@ -846,8 +930,32 @@ export default function SellerPortalPage() {
                 Bạn chưa gửi yêu cầu rút tiền nào.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <>
+                {/* Mobile Card List cho Lịch sử Rút tiền */}
+                <div className="md:hidden divide-y divide-[#263554]">
+                  {(payoutsData.payouts || []).map((p: any) => (
+                    <div key={p.id} className="py-3 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-[#38BDF8]">{p.payoutCode}</span>
+                        <PayoutStatusBadge status={p.status} />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[#CBD5E1]">
+                          {p.bankName} · {p.bankAccountNumber}
+                        </span>
+                        <span className="font-mono font-bold text-white">{formatVND(p.amount)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-[#929BAA]">
+                        <span className="truncate">{p.bankAccountName}{p.adminNote ? ` · ${p.adminNote}` : ""}</span>
+                        <span className="font-mono flex-shrink-0">{formatDate(p.createdAt)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-[#263554] text-[10px] font-mono text-[#929BAA] uppercase">
                       <th className="py-2 pr-3">Mã Lệnh</th>
@@ -886,6 +994,7 @@ export default function SellerPortalPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         </div>
@@ -893,8 +1002,8 @@ export default function SellerPortalPage() {
 
       {/* Modal Đăng Bán / Chỉnh Sửa Đa Ảnh */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-[#0F172A] border border-[#263554] rounded-xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+          <div className="w-full max-w-2xl bg-[#0F172A] border border-[#263554] rounded-xl p-4 sm:p-6 space-y-4 max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#263554] pb-3">
               <div>
                 <h3 className="text-sm font-semibold text-[#F1F3F6]">

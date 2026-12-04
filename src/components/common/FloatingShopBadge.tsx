@@ -11,10 +11,10 @@ export default function FloatingShopBadge() {
   return (
     <>
       {/* Nút Huy Hiệu Góc Dưới Bên Phải */}
-      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end">
+      <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end">
         {/* Panel Hộp Thoại Nhanh */}
         {isOpen && (
-          <div className="mb-3 w-80 rounded-xl bg-slate-100/95 border border-slate-200 shadow-2xl p-4 backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className="mb-3 w-[calc(100vw-1.5rem)] max-w-xs sm:w-80 rounded-xl bg-slate-100/95 border border-slate-200 shadow-2xl p-4 backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200">
             {/* Header với Animated Logo */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2">
@@ -101,7 +101,8 @@ export default function FloatingShopBadge() {
         {/* Nút Kích Hoạt Góc Dưới Với Animated Logo + Mascot GIF */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="group relative flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 hover:bg-blue-50 dark:bg-[#0D1528]/95 dark:hover:bg-[#162036] border border-slate-200 dark:border-sky-500/40 hover:border-[#38BDF8] shadow-2xl backdrop-blur-md transition-all duration-200"
+          aria-label="Mở bảng hỗ trợ TKSHOP Live"
+          className="group relative flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-full bg-white/95 hover:bg-blue-50 dark:bg-[#0D1528]/95 dark:hover:bg-[#162036] border border-slate-200 dark:border-sky-500/40 hover:border-[#38BDF8] shadow-2xl backdrop-blur-md transition-all duration-200"
         >
           {/* Mascot Chibi Cyber GIF */}
           <img
@@ -115,7 +116,7 @@ export default function FloatingShopBadge() {
             <span className="text-slate-900 dark:text-white">TKSHOP Live</span>
           </div>
 
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-blue-600 dark:text-sky-300 font-bold">
+          <span className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-blue-600 dark:text-sky-300 font-bold">
             24/7
           </span>
         </button>

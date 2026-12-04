@@ -648,9 +648,9 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       </section>
 
       {/* 05. TABS XEM MÃ NGUỒN VÀ HƯỚNG DẪN CÀI ĐẶT */}
-      <section className="bg-white/95 border border-slate-200 rounded-lg p-6 space-y-5">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <div className="flex gap-4 text-xs font-medium">
+      <section className="bg-white/95 border border-slate-200 rounded-lg p-4 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+          <div className="flex gap-3 sm:gap-4 text-xs font-medium overflow-x-auto no-scrollbar whitespace-nowrap max-w-full">
             <button
               onClick={() => setActiveTechTab("code")}
               className={`pb-1 transition-colors ${

@@ -143,36 +143,36 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
           </div>
 
           {/* 2 Tabs Chuyển Phương Thức Nạp */}
-          <div className="flex border-b border-slate-100 bg-slate-50/50 p-2 gap-2 text-xs font-bold">
+          <div className="grid grid-cols-2 border-b border-slate-100 bg-slate-50/50 p-2 gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold">
             <button
               type="button"
               onClick={() => setActiveTab("CARD")}
-              className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              className={`py-2 px-2 sm:px-3 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
                 activeTab === "CARD"
                   ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
               }`}
             >
-              <Zap className="w-3.5 h-3.5 fill-current" />
-              <span>Nạp Thẻ Cào Tự Động</span>
+              <Zap className="w-3.5 h-3.5 fill-current flex-shrink-0" />
+              <span className="truncate">Nạp Thẻ Cào</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("VIETQR")}
-              className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              className={`py-2 px-2 sm:px-3 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
                 activeTab === "VIETQR"
                   ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
               }`}
             >
-              <QrCode className="w-3.5 h-3.5" />
-              <span>VietQR / MoMo (+20%)</span>
+              <QrCode className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="truncate">VietQR (+20%)</span>
             </button>
           </div>
 
           {/* Nội dung Tab */}
-          <div className="p-5 max-h-[80vh] overflow-y-auto">
+          <div className="p-4 sm:p-5 max-h-[80dvh] overflow-y-auto">
             
             {/* TAB 1: GẠCH THẺ CÀO */}
             {activeTab === "CARD" && (

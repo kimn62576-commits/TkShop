@@ -548,14 +548,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </header>
 
         {/* Mobile Header */}
-        <div className="md:hidden h-14 bg-[#080E1B] border-b border-slate-800 px-4 flex items-center justify-between sticky top-0 z-30">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span className="font-semibold text-xs tracking-wider uppercase text-white">
-              TKSHOP COMMAND
+        <div className="md:hidden h-14 bg-[#080E1B] border-b border-slate-800 px-3 flex items-center justify-between sticky top-0 z-30 gap-2">
+          <Link href="/admin" className="flex items-center gap-2 min-w-0">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <span className="font-semibold text-xs tracking-wider uppercase text-white truncate">
+              TKSHOP ADMIN
             </span>
-          </div>
-          <div className="flex items-center gap-2">
+          </Link>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <Link
+              href="/"
+              className="px-2 py-1 rounded bg-[#0F192D] border border-slate-700 text-sky-300 text-[10px] font-mono"
+            >
+              Shop
+            </Link>
             <button
               onClick={handleLockVault}
               className="px-2 py-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[10px] font-mono"
@@ -564,7 +570,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </button>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="p-1.5 rounded text-slate-300 hover:text-white"
+              aria-label="Mở menu Admin"
+              className="p-1.5 rounded-lg bg-[#0F192D] border border-slate-700 text-slate-200"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -573,7 +580,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* Mobile Nav Dropdown */}
         {mobileOpen && (
-          <div className="md:hidden bg-[#080E1B] border-b border-slate-800 p-4 space-y-1 text-xs z-30">
+          <div className="md:hidden bg-[#080E1B] border-b border-slate-800 p-4 space-y-1.5 text-xs z-30 max-h-[calc(100dvh-3.5rem)] overflow-y-auto">
             {allNavItems.map((item) => (
               <Link
                 key={item.href}
@@ -588,11 +595,29 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 {item.label}
               </Link>
             ))}
+            <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+              <button
+                onClick={() => {
+                  setMobileOpen(false);
+                  setSecMsg(null);
+                  setSecurityModalOpen(true);
+                }}
+                className="px-3 py-2 rounded-lg bg-slate-800 text-sky-300 font-semibold"
+              >
+                Đổi MK / PIN
+              </button>
+              <button
+                onClick={handleLogout}
+                className="px-3 py-2 rounded-lg bg-rose-500/10 text-rose-400 font-semibold"
+              >
+                Đăng Xuất
+              </button>
+            </div>
           </div>
         )}
 
         {/* Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 min-w-0 overflow-x-hidden p-3 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
           {children}
         </main>
       </div>

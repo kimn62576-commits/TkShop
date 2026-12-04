@@ -328,18 +328,26 @@ function MarketplaceContent() {
         {/* Khu Vực Hiển Thị Sản Phẩm */}
         <div className="lg:col-span-3 space-y-6">
           
-          {/* Thanh Đếm Kết Quả & Chọn Sắp Xếp */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-white/95 border border-slate-200 rounded-lg text-xs">
+          {/* Thanh Đếm Kết Quả, Nút Bộ Lọc Mobile & Chọn Sắp Xếp */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 bg-white/95 border border-slate-200 rounded-lg text-xs">
             <span className="text-slate-600 font-mono">
-              Hiển thị <strong className="text-slate-900">{products.length}</strong> trên <strong className="text-slate-900">{totalCount}</strong> tài nguyên
+              Hiển thị <strong className="text-slate-900">{products.length}</strong> / <strong className="text-slate-900">{totalCount}</strong>
             </span>
 
-            <div className="flex items-center gap-3">
-              <span className="text-slate-400 font-mono uppercase text-[11px]">Sắp Xếp:</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(true)}
+                className="lg:hidden px-3 py-1.5 rounded bg-sky-500 text-white font-bold flex items-center gap-1.5 text-xs"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Bộ Lọc</span>
+              </button>
+              <span className="hidden sm:inline text-slate-400 font-mono uppercase text-[11px]">Sắp Xếp:</span>
               <select
                 value={sort}
                 onChange={(e) => { setSort(e.target.value); setPage(1); }}
-                className="bg-slate-50 border border-slate-200 text-xs text-slate-900 rounded px-2.5 py-1 focus:outline-none focus:border-[#38BDF8]"
+                className="bg-slate-50 border border-slate-200 text-xs text-slate-900 rounded px-2.5 py-1.5 focus:outline-none focus:border-[#38BDF8]"
               >
                 <option value="newest">Mới Nhất</option>
                 <option value="popular">Phổ Biến Nhất</option>
@@ -349,6 +357,106 @@ function MarketplaceContent() {
               </select>
             </div>
           </div>
+
+          {/* Drawer Bộ Lọc Cho Mobile / iPhone */}
+          {mobileFilterOpen && (
+            <div className="fixed inset-0 z-50 lg:hidden flex justify-end bg-black/75 backdrop-blur-sm">
+              <div className="absolute inset-0" onClick={() => setMobileFilterOpen(false)} />
+              <div className="relative w-full max-w-xs bg-white h-[100dvh] overflow-y-auto p-5 space-y-5 z-10 pb-8">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <span className="text-sm font-bold text-slate-900">Bộ Lọc Tài Nguyên</span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileFilterOpen(false)}
+                    className="p-1 text-slate-500 hover:text-slate-900"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => { setFlashSaleOnly(!flashSaleOnly); setPage(1); }}
+                  className={`w-full px-3 py-2.5 rounded-xl border text-xs font-black flex items-center justify-between ${
+                    flashSaleOnly
+                      ? "bg-gradient-to-r from-rose-500 to-orange-500 text-white border-rose-400"
+                      : "bg-rose-500/10 border-rose-500/30 text-rose-600"
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <img src="/gifs/flash-fire.gif" alt="Flash" className="w-4 h-4 object-contain" />
+                    <span>Chỉ Hiện Flash Sale</span>
+                  </span>
+                  <span className="font-mono text-[10px]">{flashSaleOnly ? "BẬT" : "TẤT CẢ"}</span>
+                </button>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-mono text-slate-600 uppercase">Danh Mục</label>
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedCategory("all"); setPage(1); setMobileFilterOpen(false); }}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold ${
+                      selectedCategory === "all" ? "bg-sky-500 text-white" : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    Tất Cả Danh Mục
+                  </button>
+                  {categories.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => { setSelectedCategory(c.slug); setPage(1); setMobileFilterOpen(false); }}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex justify-between ${
+                        selectedCategory === c.slug ? "bg-sky-500 text-white" : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      <span>{c.name}</span>
+                      <span>{c._count?.products || 0}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-2 border-t border-slate-200 pt-3">
+                  <label className="block text-xs font-mono text-slate-600 uppercase">Mức Giá</label>
+                  <div className="grid grid-cols-3 gap-1.5 text-xs">
+                    {[
+                      { k: "all", l: "Tất Cả" },
+                      { k: "free", l: "Miễn Phí" },
+                      { k: "paid", l: "Có Phí" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.k}
+                        type="button"
+                        onClick={() => { setIsFree(opt.k); setPage(1); }}
+                        className={`py-2 rounded-lg font-bold border ${
+                          isFree === opt.k ? "bg-sky-500 text-white border-sky-500" : "bg-slate-50 text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        {opt.l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => { handleResetFilters(); setMobileFilterOpen(false); }}
+                    className="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs"
+                  >
+                    Đặt Lại
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { fetchProducts(); setMobileFilterOpen(false); }}
+                    className="py-2.5 rounded-xl bg-sky-500 text-white font-bold text-xs"
+                  >
+                    Áp Dụng
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Lưới Sản Phẩm */}
           {loading ? (
