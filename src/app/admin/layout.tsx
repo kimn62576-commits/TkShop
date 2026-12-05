@@ -79,8 +79,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [mobileOpen, setMobileOpen] = useState(false);
   const [clockText, setClockText] = useState<string>("");
 
-  // 2FA Vault Gate state
-  const [vaultMode, setVaultMode] = useState<"EMAIL_OTP" | "PIN">("EMAIL_OTP");
+  // 2FA Vault Gate state (mặc định dùng Mã Code cố định lớp 2, không cần gửi email)
+  const [vaultMode, setVaultMode] = useState<"PIN" | "EMAIL_OTP">("PIN");
   const [pinInput, setPinInput] = useState("");
   const [otpInput, setOtpInput] = useState("");
   const [showPin, setShowPin] = useState(false);
@@ -125,6 +125,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
       const data = await res.json();
       setAuthState(data);
+      if (!data.emailMailConfigured) {
+        setVaultMode("PIN");
+      }
     } catch {
       router.push("/login");
     } finally {
@@ -337,12 +340,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <span className="text-slate-400">Quản trị viên:</span>
               <span className="font-mono text-white font-semibold">{authState.email}</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">Email nhận mã lớp 2:</span>
-              <span className="font-mono text-emerald-400 font-semibold">
-                {authState.twoFaEmailMasked || "kim***76@gmail.com"}
-              </span>
-            </div>
+            {authState.emailMailConfigured && (
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">Email nhận mã lớp 2:</span>
+                <span className="font-mono text-emerald-400 font-semibold">
+                  {authState.twoFaEmailMasked || "kim***76@gmail.com"}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-slate-400">Phiên xác thực:</span>
               <span className="font-mono text-sky-400">
@@ -351,45 +356,47 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </div>
 
-          {/* Chọn chế độ mở khóa lớp 2: OTP Email hoặc PIN cố định */}
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#050912] border border-slate-800 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                setVaultMode("EMAIL_OTP");
-                setGateError(null);
-              }}
-              className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                vaultMode === "EMAIL_OTP"
-                  ? "bg-sky-500 text-slate-950 font-bold shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>OTP Qua Email</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setVaultMode("PIN");
-                setGateError(null);
-              }}
-              className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                vaultMode === "PIN"
-                  ? "bg-sky-500 text-slate-950 font-bold shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>PIN Cố Định</span>
-            </button>
-          </div>
+          {/* Chỉ hiện lựa chọn OTP Email khi đã cấu hình Mail Server; mặc định vào thẳng bằng Mã Code lớp 2 */}
+          {authState.emailMailConfigured && (
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#050912] border border-slate-800 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setVaultMode("PIN");
+                  setGateError(null);
+                }}
+                className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  vaultMode === "PIN"
+                    ? "bg-sky-500 text-slate-950 font-bold shadow"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Mã Code Lớp 2</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVaultMode("EMAIL_OTP");
+                  setGateError(null);
+                }}
+                className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  vaultMode === "EMAIL_OTP"
+                    ? "bg-sky-500 text-slate-950 font-bold shadow"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>OTP Qua Email</span>
+              </button>
+            </div>
+          )}
 
           {vaultMode === "PIN" && !authState.hasAdminPin ? (
             <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-start gap-2.5">
               <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>
-                Tài khoản này chưa được cấp Mã PIN Cố Định 2FA. Hãy dùng tab OTP Qua Email.
+                Tài khoản này chưa được cấp Mã Code Lớp 2 (Admin Vault).
               </span>
             </div>
           ) : (
@@ -414,22 +421,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
               )}
 
-              {vaultMode === "EMAIL_OTP" ? (
+              {vaultMode === "EMAIL_OTP" && authState.emailMailConfigured ? (
                 <div className="space-y-3">
-                  {!authState.emailMailConfigured && (
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 leading-relaxed">
-                      <strong>Lưu ý:</strong> Chưa cấu hình Gmail SMTP / Resend API Key. Bạn hãy mở bằng tab{" "}
-                      <button
-                        type="button"
-                        onClick={() => setVaultMode("PIN")}
-                        className="underline font-bold text-white"
-                      >
-                        PIN Cố Định
-                      </button>{" "}
-                      trước, sau đó vào <strong>Cấu Hình Hệ Thống</strong> điền Gmail App Password để kích hoạt gửi mail thật!
-                    </div>
-                  )}
-
                   <button
                     type="button"
                     disabled={sendingOtp || otpCooldown > 0}
@@ -479,7 +472,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-medium text-slate-200 flex items-center gap-1.5">
                       <KeyRound className="w-3.5 h-3.5 text-sky-400" />
-                      <span>Nhập Mã PIN Admin Vault</span>
+                      <span>Nhập Mã Code Lớp 2 (Admin Vault)</span>
                     </label>
                     {authState.rateLimit && authState.rateLimit.allowed && (
                       <span className="text-[10px] font-mono text-slate-400">
@@ -492,7 +485,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       type={showPin ? "text" : "password"}
                       value={pinInput}
                       onChange={(e) => setPinInput(e.target.value)}
-                      placeholder="TK-XXXX-XXXX"
+                      placeholder="Nhập mã code lớp 2..."
                       autoFocus
                       disabled={Boolean(rateBlocked) || unlocking}
                       className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#050912] border border-slate-700 text-sm font-mono tracking-wider text-white focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/50"
@@ -506,7 +499,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Cookie Vault `HttpOnly` tự hết hạn sau 4 giờ và khóa sau 5 lần nhập sai.
+                    Mở khóa trực tiếp bằng Code cố định (không cần gửi email) · Tự khóa sau 5 lần sai.
                   </p>
                 </div>
               )}

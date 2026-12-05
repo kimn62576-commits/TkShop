@@ -5,6 +5,7 @@ import { getSessionFromRequest } from "@/lib/auth";
 import {
   checkAuthRateLimit,
   getRequestMeta,
+  hashAdminOtpToken,
   recordAuthAttempt,
   recordUserSecurityLog,
 } from "@/lib/admin-security";
@@ -16,14 +17,6 @@ import {
 } from "@/lib/mailer";
 
 export const dynamic = "force-dynamic";
-
-export function hashAdminOtpToken(userId: string, otp: string): string {
-  const digest = crypto
-    .createHash("sha256")
-    .update(`tkshop_admin_vault_otp:${userId}:${otp.trim()}`)
-    .digest("hex");
-  return `ADMIN_2FA:${digest}`;
-}
 
 export async function POST(req: NextRequest) {
   try {

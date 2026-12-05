@@ -8,6 +8,17 @@ import { SessionUser } from "@/types";
 export const ADMIN_VAULT_COOKIE = "tk_admin_vault";
 const ADMIN_VAULT_TTL_SECONDS = 60 * 60 * 4; // 4 giờ
 
+/**
+ * Băm mã OTP 6 chữ số của Admin Vault 2FA theo SHA-256 gắn với userId.
+ */
+export function hashAdminOtpToken(userId: string, otp: string): string {
+  const digest = crypto
+    .createHash("sha256")
+    .update(`tkshop_admin_vault_otp:${userId}:${otp.trim()}`)
+    .digest("hex");
+  return `ADMIN_2FA:${digest}`;
+}
+
 function getAdminVaultSecret(): string {
   if (process.env.ADMIN_VAULT_SECRET) {
     return process.env.ADMIN_VAULT_SECRET;

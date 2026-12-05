@@ -13,6 +13,7 @@ import {
   checkAuthRateLimit,
   clearAdminVaultCookie,
   getRequestMeta,
+  hashAdminOtpToken,
   recordAuthAttempt,
   recordUserSecurityLog,
   requireAdminSession,
@@ -25,7 +26,6 @@ import {
   maskEmailAddress,
   sendAdminSecurityAlertEmail,
 } from "@/lib/mailer";
-import { hashAdminOtpToken } from "./email-otp/route";
 import { UserRole } from "@/types";
 
 export const dynamic = "force-dynamic";
