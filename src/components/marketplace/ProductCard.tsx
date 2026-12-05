@@ -6,6 +6,7 @@ import { Star, ArrowRight, Sparkles, ShoppingCart, Check, Store } from "lucide-r
 import { formatVND } from "@/lib/utils";
 import { getActiveBasePrice, isFlashSaleActive } from "@/lib/license";
 import { useCart } from "@/components/cart/CartContext";
+import { AdaptiveAspectImage } from "@/components/ui/AutoFitImage";
 
 interface ProductCardProps {
   product: {
@@ -80,55 +81,49 @@ export default function ProductCard({ product }: ProductCardProps) {
   return (
     <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-b from-sky-400/35 via-blue-200/50 to-slate-200 dark:from-sky-500/50 dark:via-blue-500/25 dark:to-[#1A2642] hover:from-sky-400 hover:via-blue-400 hover:to-indigo-500 dark:hover:from-sky-400 dark:hover:via-cyan-400 dark:hover:to-indigo-500 shadow-md hover:shadow-xl dark:hover:shadow-[0_10px_35px_rgba(56,189,248,0.35)] transition-all duration-300 group hover:-translate-y-1">
       <div className="bg-white dark:bg-gradient-to-b dark:from-[#111C38] dark:via-[#0E162C] dark:to-[#080D1A] rounded-[15px] overflow-hidden flex flex-col h-full transition-colors duration-300">
-        {/* Khung Thumbnail Hình Ảnh (Fit nguyên khung không cắt chữ) */}
-        <Link
-          href={`/product/${product.slug}`}
-          className="relative aspect-[16/10] overflow-hidden bg-slate-950 block"
-        >
-          <img
-            src={thumbnail}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none"
-          />
-          <img
+        {/* Khung Thumbnail Hình Ảnh (Tự fit theo tỉ lệ gốc ảnh) */}
+        <Link href={`/product/${product.slug}`} className="block">
+          <AdaptiveAspectImage
             src={thumbnail}
             alt={product.title}
-            className="relative z-[1] w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
-          />
+            defaultRatio={16 / 10}
+            minRatio={1.0}
+            maxRatio={2.05}
+            imgClassName="transition-transform duration-500 group-hover:scale-[1.03]"
+          >
+            <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-80 pointer-events-none z-[2]" />
 
-          <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-80 pointer-events-none z-[2]" />
+            {/* Huy Hiệu Flash Sale / Bán Chạy / HOT / Giảm giá */}
+            <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+              {flashActive ? (
+                <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-md shadow-red-500/40">
+                  <img src="/gifs/flash-fire.gif" alt="Flash" className="w-3.5 h-3.5 object-contain" />
+                  <span>FLASH SALE</span>
+                </span>
+              ) : product.isBestSeller ? (
+                <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-md shadow-red-500/30">
+                  <img src="/gifs/flash-fire.gif" alt="Hot" className="w-3.5 h-3.5 object-contain" />
+                  <span>BÁN CHẠY</span>
+                </span>
+              ) : product.isFeatured ? (
+                <span className="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-md shadow-amber-500/30">
+                  <Sparkles className="w-3 h-3" />
+                  <span>HOT</span>
+                </span>
+              ) : null}
 
-          {/* Huy Hiệu Flash Sale / Bán Chạy / HOT / Giảm giá */}
-          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
-            {flashActive ? (
-              <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-md shadow-red-500/40">
-                <img src="/gifs/flash-fire.gif" alt="Flash" className="w-3.5 h-3.5 object-contain" />
-                <span>FLASH SALE</span>
-              </span>
-            ) : product.isBestSeller ? (
-              <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-md shadow-red-500/30">
-                <img src="/gifs/flash-fire.gif" alt="Hot" className="w-3.5 h-3.5 object-contain" />
-                <span>BÁN CHẠY</span>
-              </span>
-            ) : product.isFeatured ? (
-              <span className="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-md shadow-amber-500/30">
-                <Sparkles className="w-3 h-3" />
-                <span>HOT</span>
-              </span>
-            ) : null}
+              {discountPercent && (
+                <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white text-[10px] font-black shadow-sm">
+                  -{discountPercent}%
+                </span>
+              )}
+            </div>
 
-            {discountPercent && (
-              <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white text-[10px] font-black shadow-sm">
-                -{discountPercent}%
-              </span>
-            )}
-          </div>
-
-          {/* Định Dạng File (.rbxm, .luau) */}
-          <div className="absolute bottom-2 right-2 px-2.5 py-0.5 rounded-lg bg-slate-900/85 backdrop-blur-md text-sky-300 border border-sky-400/30 text-[10px] font-mono font-bold shadow-sm z-10">
-            {product.fileFormat || ".rbxm"}
-          </div>
+            {/* Định Dạng File (.rbxm, .luau) */}
+            <div className="absolute bottom-2 right-2 px-2.5 py-0.5 rounded-lg bg-slate-900/85 backdrop-blur-md text-sky-300 border border-sky-400/30 text-[10px] font-mono font-bold shadow-sm z-10">
+              {product.fileFormat || ".rbxm"}
+            </div>
+          </AdaptiveAspectImage>
         </Link>
 
         {/* Nội Dung Sản Phẩm */}

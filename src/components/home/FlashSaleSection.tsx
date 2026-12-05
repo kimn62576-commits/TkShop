@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShoppingCart, Zap, ArrowRight, Flame } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import { useCart } from "@/components/cart/CartContext";
+import { AdaptiveAspectImage } from "@/components/ui/AutoFitImage";
 
 interface FlashSaleProduct {
   id: string;
@@ -110,27 +111,25 @@ export default function FlashSaleSection({ products }: { products: FlashSaleProd
                 key={p.id}
                 className="group bg-slate-50 dark:bg-[#131C34] border border-slate-200 dark:border-rose-500/25 hover:border-rose-400 rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-1 shadow-sm hover:shadow-lg"
               >
-                <Link href={`/product/${p.slug}`} className="relative aspect-[16/9] overflow-hidden block bg-slate-950">
-                  <img
-                    src={thumb}
-                    alt=""
-                    aria-hidden="true"
-                    className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none"
-                  />
-                  <img
+                <Link href={`/product/${p.slug}`} className="block">
+                  <AdaptiveAspectImage
                     src={thumb}
                     alt={p.title}
-                    className="relative z-[1] w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-500"
-                  />
-                  {discount > 0 && (
-                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-lg bg-rose-600 text-white font-mono font-black text-[11px] shadow">
-                      -{discount}%
+                    defaultRatio={16 / 9}
+                    minRatio={1.0}
+                    maxRatio={2.05}
+                    imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
+                  >
+                    {discount > 0 && (
+                      <span className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded-lg bg-rose-600 text-white font-mono font-black text-[11px] shadow">
+                        -{discount}%
+                      </span>
+                    )}
+                    <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded bg-black/75 text-amber-300 font-mono text-[10px] font-bold flex items-center gap-1">
+                      <Zap className="w-3 h-3 fill-current" />
+                      <span>{p.fileFormat || ".rbxm"}</span>
                     </span>
-                  )}
-                  <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-amber-300 font-mono text-[10px] font-bold flex items-center gap-1">
-                    <Zap className="w-3 h-3 fill-current" />
-                    <span>{p.fileFormat || ".rbxm"}</span>
-                  </span>
+                  </AdaptiveAspectImage>
                 </Link>
 
                 <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">

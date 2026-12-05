@@ -10,6 +10,7 @@ import {
 import { formatVND } from "@/lib/utils";
 import ScrollReveal from "../motion/ScrollReveal";
 import TextReveal from "../motion/TextReveal";
+import { AdaptiveAspectImage } from "@/components/ui/AutoFitImage";
 
 interface Product {
   id: string;
@@ -125,19 +126,17 @@ export default function EditorialShowcase({ products, categories }: EditorialSho
               data-cursor="card"
               data-cursor-text="CHI TIẾT"
             >
-              {/* Image with scale and mask effect */}
-              <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden">
-                <img
-                  src={heroAsset.images?.[0]?.imageUrl || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800"}
-                  alt={heroAsset.title}
-                  className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
-                />
-                
-                {/* Gradient shade */}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
-
+              {/* Image auto-fitted to natural ratio without edge crop */}
+              <AdaptiveAspectImage
+                src={heroAsset.images?.[0]?.imageUrl || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800"}
+                alt={heroAsset.title}
+                defaultRatio={16 / 9}
+                minRatio={1.1}
+                maxRatio={2.05}
+                imgClassName="transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              >
                 {/* Top Badges */}
-                <div className="absolute top-4 left-4 flex items-center gap-2">
+                <div className="absolute top-4 left-4 z-10 flex items-center gap-2">
                   <span className="px-3 py-1 rounded-full bg-sky-500 text-slate-950 text-[10px] font-mono font-black uppercase tracking-wider shadow-md">
                     ★ TIÊU ĐIỂM TUẦN
                   </span>
@@ -145,10 +144,10 @@ export default function EditorialShowcase({ products, categories }: EditorialSho
                     {heroAsset.category?.name || "Roblox Asset"}
                   </span>
                 </div>
-              </div>
+              </AdaptiveAspectImage>
 
-              {/* Bottom Spotlight Info */}
-              <div className="p-6 sm:p-7 space-y-3 relative -mt-12 bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent">
+              {/* Bottom Spotlight Info (không phủ đè che chữ dưới ảnh) */}
+              <div className="p-6 sm:p-7 space-y-3 relative bg-slate-950">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-mono text-sky-400 font-bold uppercase tracking-wider">
                     Đã bán {heroAsset.salesCount || 128} lượt • {heroAsset.fileFormat || ".RBXM"}
@@ -190,15 +189,19 @@ export default function EditorialShowcase({ products, categories }: EditorialSho
                   data-cursor="card"
                   data-cursor-text="XEM"
                 >
-                  <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden flex-shrink-0 bg-slate-950 border border-slate-200 dark:border-white/10">
-                    <img
+                  <div className="w-28 sm:w-36 flex-shrink-0 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10">
+                    <AdaptiveAspectImage
                       src={asset.images?.[0]?.imageUrl || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400"}
                       alt={asset.title}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                    />
-                    <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-md bg-slate-950/80 backdrop-blur-md text-[9px] font-mono font-bold text-sky-400">
-                      {asset.fileFormat || ".rbxm"}
-                    </span>
+                      defaultRatio={16 / 9}
+                      minRatio={0.85}
+                      maxRatio={2.0}
+                      imgClassName="group-hover:scale-105 transition-transform duration-500"
+                    >
+                      <span className="absolute bottom-1.5 left-1.5 z-10 px-2 py-0.5 rounded-md bg-slate-950/80 backdrop-blur-md text-[9px] font-mono font-bold text-sky-400">
+                        {asset.fileFormat || ".rbxm"}
+                      </span>
+                    </AdaptiveAspectImage>
                   </div>
 
                   <div className="flex-1 min-w-0 space-y-1.5">
@@ -245,16 +248,18 @@ export default function EditorialShowcase({ products, categories }: EditorialSho
                 data-cursor="card"
                 data-cursor-text="XEM"
               >
-                <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
-                  <img
-                    src={asset.images?.[0]?.imageUrl || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400"}
-                    alt={asset.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md text-sky-400 text-[10px] font-mono font-bold border border-white/10">
+                <AdaptiveAspectImage
+                  src={asset.images?.[0]?.imageUrl || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400"}
+                  alt={asset.title}
+                  defaultRatio={16 / 9}
+                  minRatio={1.0}
+                  maxRatio={2.05}
+                  imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
+                >
+                  <span className="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md text-sky-400 text-[10px] font-mono font-bold border border-white/10">
                     {asset.fileFormat || ".rbxm"}
                   </span>
-                </div>
+                </AdaptiveAspectImage>
 
                 <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                   <div className="space-y-1">

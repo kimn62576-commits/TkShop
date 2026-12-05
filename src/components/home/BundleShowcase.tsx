@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Layers, ShoppingCart, Sparkles, ArrowRight } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import { useCart } from "@/components/cart/CartContext";
+import { AdaptiveAspectImage } from "@/components/ui/AutoFitImage";
 
 export interface BundleCardData {
   id: string;
@@ -113,11 +114,15 @@ export default function BundleShowcase({
                     href={`/product/${p.slug}`}
                     className="group flex items-center sm:flex-col sm:items-stretch gap-2.5 p-2 rounded-2xl bg-slate-50 dark:bg-[#131C34] border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition-colors"
                   >
-                    <img
-                      src={p.thumbnail || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400"}
-                      alt={p.title}
-                      className="w-16 h-12 sm:w-full sm:h-24 rounded-xl object-cover flex-shrink-0"
-                    />
+                    <div className="w-20 sm:w-full flex-shrink-0 rounded-xl overflow-hidden">
+                      <AdaptiveAspectImage
+                        src={p.thumbnail || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400"}
+                        alt={p.title}
+                        defaultRatio={16 / 9}
+                        minRatio={1.05}
+                        maxRatio={2.05}
+                      />
+                    </div>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <p className="text-[11px] font-bold text-slate-900 dark:text-white group-hover:text-indigo-500 line-clamp-1">
                         {p.title}

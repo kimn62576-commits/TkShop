@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Image as ImageIcon, Upload, Star, X, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { compressImageFileToDataUrl } from "@/lib/image-client";
+import { AdaptiveAspectImage } from "@/components/ui/AutoFitImage";
 
 interface MultiImageUploaderProps {
   images: string[];
@@ -148,17 +149,21 @@ export default function MultiImageUploader({
       </div>
 
       {images.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 items-start">
           {images.map((url, idx) => (
-            <div
+            <AdaptiveAspectImage
               key={`${idx}-${url.slice(0, 24)}`}
-              className={`relative aspect-[4/3] rounded-lg overflow-hidden border bg-[#0B111E] group ${
+              src={url}
+              alt={`Ảnh ${idx + 1}`}
+              defaultRatio={16 / 10}
+              minRatio={0.85}
+              maxRatio={2.05}
+              containerClassName={`rounded-lg border bg-[#0B111E] group ${
                 idx === 0 ? "border-[#38BDF8] ring-1 ring-[#38BDF8]" : "border-[#263554]"
               }`}
             >
-              <img src={url} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-contain" />
               {idx === 0 ? (
-                <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#38BDF8] text-[#0B111E] text-[9px] font-bold flex items-center gap-0.5">
+                <span className="absolute top-1 left-1 z-10 px-1.5 py-0.5 rounded bg-[#38BDF8] text-[#0B111E] text-[9px] font-bold flex items-center gap-0.5">
                   <Star className="w-2.5 h-2.5 fill-current" />
                   Ảnh Bìa
                 </span>
@@ -166,7 +171,7 @@ export default function MultiImageUploader({
                 <button
                   type="button"
                   onClick={() => handleSetCover(idx)}
-                  className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-white text-[9px] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+                  className="absolute top-1 left-1 z-10 px-1.5 py-0.5 rounded bg-black/75 text-white text-[9px] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
                 >
                   Đặt bìa
                 </button>
@@ -175,14 +180,14 @@ export default function MultiImageUploader({
               <button
                 type="button"
                 onClick={() => handleRemove(idx)}
-                className="absolute top-1 right-1 p-1 rounded-full bg-rose-600/90 text-white hover:bg-rose-500 cursor-pointer"
+                className="absolute top-1 right-1 z-10 p-1 rounded-full bg-rose-600/90 text-white hover:bg-rose-500 cursor-pointer"
                 title="Xóa ảnh"
               >
                 <X className="w-3 h-3" />
               </button>
 
               {images.length > 1 && (
-                <div className="absolute bottom-1 right-1 flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                <div className="absolute bottom-1 right-1 z-10 flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                   {idx > 0 && (
                     <button
                       type="button"
@@ -205,7 +210,7 @@ export default function MultiImageUploader({
                   )}
                 </div>
               )}
-            </div>
+            </AdaptiveAspectImage>
           ))}
         </div>
       )}
