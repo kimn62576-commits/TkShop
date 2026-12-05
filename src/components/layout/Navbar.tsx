@@ -164,15 +164,15 @@ export default function Navbar() {
 
       {/* 03. THANH HEADER ĐIỀU HƯỚNG CHÍNH */}
       <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0B111E]/95 backdrop-blur-xl border-b border-slate-200/90 dark:border-[#1E2B48] shadow-sm dark:shadow-2xl shadow-black/50 transition-colors duration-300">
-        <div className="max-w-6xl xl:max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
+        <div className="max-w-6xl xl:max-w-7xl mx-auto px-2 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1 sm:gap-3">
           
           {/* Logo TKSHOP.VN Hoạt Họa */}
           <Link href="/" className="flex items-center gap-2 flex-shrink-0 group min-w-0">
-            <div className="relative h-8 sm:h-10 flex items-center transition-transform duration-200 group-hover:scale-105">
+            <div className="relative h-7 sm:h-10 flex items-center transition-transform duration-200 group-hover:scale-105">
               <img
                 src="/tkshop-logo-animated-sm.webp"
                 alt="TKSHOP.VN"
-                className="h-7 sm:h-9 w-auto object-contain drop-shadow-[0_0_12px_rgba(56,189,248,0.4)]"
+                className="h-6 sm:h-9 w-auto object-contain drop-shadow-[0_0_12px_rgba(56,189,248,0.4)]"
               />
             </div>
             <div className="hidden sm:flex flex-col border-l border-slate-300 dark:border-slate-700/80 pl-2.5">
@@ -306,21 +306,21 @@ export default function Navbar() {
           </nav>
 
           {/* Right Action Controls: Nạp Tiền VIP, ThemeToggle, Quick Search, Cart, Bell, User */}
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 z-20 min-w-0">
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0 z-20 min-w-0">
             
-            {/* ================= NÚT NẠP TIỀN VIP (GỌN TRÊN MOBILE, ĐẦY ĐỦ TRÊN SM+) ================= */}
+            {/* ================= NÚT NẠP TIỀN VIP (SIÊU GỌN TRÊN IPHONE) ================= */}
             <button
               onClick={handleOpenDeposit}
-              className="relative overflow-hidden group flex items-center gap-1 sm:gap-2 pl-1.5 pr-2 sm:pl-2 sm:pr-3.5 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400 hover:from-amber-300 hover:via-yellow-300 hover:to-orange-400 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.5)] border border-yellow-200/90 sm:border-2 transition-all duration-300 active:scale-95 whitespace-nowrap cursor-pointer select-none flex-shrink-0"
+              className="relative overflow-hidden group flex items-center gap-1 sm:gap-2 px-2 sm:pl-2 sm:pr-3.5 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400 hover:from-amber-300 hover:via-yellow-300 hover:to-orange-400 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.45)] border border-yellow-200/90 sm:border-2 transition-all duration-300 active:scale-95 whitespace-nowrap cursor-pointer select-none flex-shrink-0"
               title="Nạp tiền tự động vào ví (Nhận thêm +20% khuyến mãi)"
             >
               <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
 
-              <div className="relative w-5 h-4 sm:w-8 sm:h-6 flex-shrink-0 flex items-center justify-center">
+              <div className="hidden sm:flex relative w-8 h-6 flex-shrink-0 items-center justify-center">
                 <img
                   src="/money-vnd-sm.png"
                   alt="Tiền 500k VNĐ"
-                  className="w-5 sm:w-8 h-auto object-contain relative z-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                  className="w-8 h-auto object-contain relative z-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                 />
               </div>
 
@@ -381,30 +381,30 @@ export default function Navbar() {
             </div>
 
             {/* User Section / Authentication - LUÔN flex-shrink-0 ĐẢM BẢO KHÔNG BAO GIỜ BỊ CHE KHUẤT */}
-            <div className="flex-shrink-0 z-30 flex items-center gap-1.5 sm:gap-2">
+            <div className="flex-shrink-0 z-30 flex items-center gap-1 sm:gap-2">
               {user && <DailyCheckInButton />}
               <button
                 type="button"
                 onClick={openCart}
                 title="Giỏ hàng Combo (Mua 3+ món giảm 15%)"
-                className="relative p-2 rounded-full bg-slate-100 dark:bg-[#162036] hover:bg-slate-200 dark:hover:bg-[#1E2B48] border border-slate-300 dark:border-[#263554] hover:border-sky-500/60 text-slate-700 dark:text-slate-200 transition-all cursor-pointer"
+                className="relative p-1.5 sm:p-2 rounded-full bg-slate-100 dark:bg-[#162036] hover:bg-slate-200 dark:hover:bg-[#1E2B48] border border-slate-300 dark:border-[#263554] hover:border-sky-500/60 text-slate-700 dark:text-slate-200 transition-all cursor-pointer"
               >
                 <ShoppingCart className="w-4 h-4" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[10px] font-mono font-black flex items-center justify-center shadow">
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[9px] font-mono font-black flex items-center justify-center shadow">
                     {cartCount}
                   </span>
                 )}
               </button>
               {user && <NotificationBell />}
               {loading ? (
-                <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-800 animate-pulse" />
               ) : user ? (
                 <div className="relative">
                   {/* Trigger Button hiển thị số dư và Avatar */}
                   <button
                     onClick={() => setDropdownOpen(!dropdownOpen)}
-                    className="flex items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 pr-2.5 sm:pr-3 rounded-full bg-slate-100 dark:bg-[#162036] hover:bg-slate-200 dark:hover:bg-[#1E2B48] border border-slate-300 dark:border-[#263554] hover:border-sky-500/60 transition-all cursor-pointer shadow-xs"
+                    className="flex items-center gap-1 sm:gap-2 p-0.5 sm:p-1.5 sm:pr-3 rounded-full bg-slate-100 dark:bg-[#162036] hover:bg-slate-200 dark:hover:bg-[#1E2B48] border border-slate-300 dark:border-[#263554] hover:border-sky-500/60 transition-all cursor-pointer shadow-xs"
                   >
                     <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-500 to-blue-600 text-white flex items-center justify-center font-black text-xs overflow-hidden shadow-xs">
                       {user.avatarUrl ? (
@@ -421,7 +421,7 @@ export default function Navbar() {
                         {formatVND(user.walletBalance)}
                       </span>
                     </div>
-                    <ChevronDown className="w-3 h-3 text-slate-400" />
+                    <ChevronDown className="hidden sm:block w-3 h-3 text-slate-400" />
                   </button>
 
                   {/* User Dropdown Menu */}

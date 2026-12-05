@@ -218,7 +218,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
             }}
             onMouseMove={handleBannerMouseMove}
             onMouseLeave={handleBannerMouseLeave}
-            className="lg:col-span-8 xl:col-span-9 relative rounded-2xl overflow-hidden border-2 border-slate-200/90 dark:border-sky-500/30 shadow-md group bg-slate-950 flex flex-col justify-center min-h-[200px] sm:min-h-[330px] transition-all duration-300 hover:border-sky-400/60 hover:shadow-[0_0_35px_rgba(56,189,248,0.25)] will-change-transform"
+            className="lg:col-span-8 xl:col-span-9 relative rounded-2xl overflow-hidden border-2 border-slate-200/90 dark:border-sky-500/30 shadow-md group bg-slate-950 flex flex-col justify-center aspect-[16/9] sm:aspect-auto sm:min-h-[330px] transition-all duration-300 hover:border-sky-400/60 hover:shadow-[0_0_35px_rgba(56,189,248,0.25)] will-change-transform"
           >
             <Link
               href="/marketplace"
@@ -229,7 +229,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
               <img
                 src="/tkshop-hero-banner.png"
                 alt="TKSHOP.VN - Shop Model Roblox Giá Rẻ Uy Tín"
-                className="w-full h-full object-cover object-center group-hover:scale-[1.025] transition-transform duration-700 ease-out"
+                className="w-full h-full object-contain sm:object-cover object-center group-hover:scale-[1.025] transition-transform duration-700 ease-out"
               />
               
               {/* Lớp gradient bóng mờ và phản quang sang trọng */}
@@ -244,7 +244,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
               <motion.div
                 animate={{ y: [-3, 3, -3] }}
                 transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute top-3 left-3 sm:top-4 sm:left-4 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-xl border border-sky-400/50 text-white text-[10px] sm:text-[11px] font-bold flex items-center gap-2 shadow-xl shadow-black/60 pointer-events-none"
+                className="hidden sm:flex absolute top-3 left-3 sm:top-4 sm:left-4 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-xl border border-sky-400/50 text-white text-[10px] sm:text-[11px] font-bold items-center gap-2 shadow-xl shadow-black/60 pointer-events-none"
               >
                 <div className="w-5 h-5 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center flex-shrink-0">
                   <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />

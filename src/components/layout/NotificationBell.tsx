@@ -81,12 +81,12 @@ export function NotificationBell() {
           setOpen(!open);
           if (!open) fetchNotifications();
         }}
-        className="relative p-2 rounded-full bg-slate-100 dark:bg-[#162036] hover:bg-slate-200 dark:hover:bg-[#1E2B48] border border-slate-300 dark:border-[#263554] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+        className="relative p-1.5 sm:p-2 rounded-full bg-slate-100 dark:bg-[#162036] hover:bg-slate-200 dark:hover:bg-[#1E2B48] border border-slate-300 dark:border-[#263554] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
         title="Thông báo của bạn"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold flex items-center justify-center shadow">
+          <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold flex items-center justify-center shadow">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
