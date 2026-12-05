@@ -26,6 +26,7 @@ import {
   Gamepad2,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
+import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
 
 function ProductStatusBadge({ status }: { status: string }) {
   const s = (status || "").toUpperCase();
@@ -86,36 +87,6 @@ function PayoutStatusBadge({ status }: { status: string }) {
   );
 }
 
-async function compressImageToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Không đọc được file ảnh"));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("File ảnh không hợp lệ"));
-      img.onload = () => {
-        const maxSide = 900;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        const compressed = canvas.toDataURL("image/jpeg", 0.8);
-        resolve(compressed);
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function SellerPortalPage() {
   const [sectionTab, setSectionTab] = useState<"PRODUCTS" | "PAYOUTS">("PRODUCTS");
   const [products, setProducts] = useState<any[]>([]);
@@ -160,7 +131,6 @@ export default function SellerPortalPage() {
   const [previewVideoUrl, setPreviewVideoUrl] = useState("");
   const [installationGuide, setInstallationGuide] = useState("");
   const [images, setImages] = useState<string[]>([]);
-  const [imageUrlInput, setImageUrlInput] = useState("");
   const [description, setDescription] = useState("");
   const [downloadUrl, setDownloadUrl] = useState("");
   const [fileName, setFileName] = useState("");
@@ -245,7 +215,6 @@ export default function SellerPortalPage() {
     setPreviewVideoUrl("");
     setInstallationGuide("");
     setImages([]);
-    setImageUrlInput("");
     setDescription("");
     setDownloadUrl("");
     setFileName("");
@@ -270,62 +239,10 @@ export default function SellerPortalPage() {
     setPreviewVideoUrl(p.previewVideoUrl || "");
     setInstallationGuide(p.installationGuide || "");
     setImages((p.images || []).map((img: any) => img.imageUrl).filter(Boolean));
-    setImageUrlInput("");
     setDescription(p.description || "");
     setDownloadUrl(p.files?.[0]?.externalUrl || "");
     setFileName(p.files?.[0]?.fileName || "");
     setModalOpen(true);
-  };
-
-  const handleMultiImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    const remainingSlots = Math.max(0, 8 - images.length);
-    if (remainingSlots === 0) {
-      setFormError("Tối đa 8 ảnh cho mỗi sản phẩm.");
-      return;
-    }
-
-    try {
-      const selected = files.slice(0, remainingSlots);
-      const compressedList: string[] = [];
-      for (const file of selected) {
-        if (!file.type.startsWith("image/")) continue;
-        compressedList.push(await compressImageToDataUrl(file));
-      }
-      setImages((prev) => [...prev, ...compressedList].slice(0, 8));
-      setFormError(null);
-    } catch (err: any) {
-      setFormError(err.message || "Lỗi xử lý ảnh");
-    } finally {
-      e.target.value = "";
-    }
-  };
-
-  const handleAddImageUrl = () => {
-    const trimmed = imageUrlInput.trim();
-    if (!trimmed) return;
-    if (images.length >= 8) {
-      setFormError("Tối đa 8 ảnh cho mỗi sản phẩm.");
-      return;
-    }
-    setImages((prev) => [...prev, trimmed]);
-    setImageUrlInput("");
-    setFormError(null);
-  };
-
-  const handleSetCoverImage = (idx: number) => {
-    setImages((prev) => {
-      if (idx <= 0 || idx >= prev.length) return prev;
-      const copy = [...prev];
-      const [picked] = copy.splice(idx, 1);
-      return [picked, ...copy];
-    });
-  };
-
-  const handleRemoveImage = (idx: number) => {
-    setImages((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleAssetFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1026,81 +943,8 @@ export default function SellerPortalPage() {
             )}
 
             <form onSubmit={handleSave} className="space-y-4 text-xs">
-              {/* Khối Up Đa Ảnh */}
-              <div className="p-3.5 rounded-lg bg-[#162036] border border-[#263554] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="font-semibold text-[#F1F3F6] flex items-center gap-1.5">
-                    <ImageIcon className="w-4 h-4 text-[#38BDF8]" />
-                    <span>Thư Viện Ảnh Sản Phẩm ({images.length}/8 ảnh)</span>
-                  </label>
-                  <label className="cursor-pointer px-3 py-1 rounded bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0B111E] font-bold flex items-center gap-1.5">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Chọn Nhiều Ảnh Từ Máy</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleMultiImageSelect}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                {/* Thêm ảnh bằng URL */}
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={imageUrlInput}
-                    onChange={(e) => setImageUrlInput(e.target.value)}
-                    placeholder="Hoặc dán URL ảnh (https://...) rồi bấm Thêm..."
-                    className="flex-1 px-3 py-1.5 rounded bg-[#0B111E] border border-[#263554] text-[#F1F3F6] font-mono text-[11px]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddImageUrl}
-                    className="px-3 py-1.5 rounded bg-[#1E2B48] hover:bg-[#263554] text-[#38BDF8] font-semibold"
-                  >
-                    + Thêm Ảnh
-                  </button>
-                </div>
-
-                {/* Lưới Preview Đa Ảnh */}
-                {images.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-                    {images.map((url, idx) => (
-                      <div
-                        key={idx}
-                        className={`relative aspect-[4/3] rounded-lg overflow-hidden border bg-[#0B111E] group ${
-                          idx === 0 ? "border-[#38BDF8] ring-1 ring-[#38BDF8]" : "border-[#263554]"
-                        }`}
-                      >
-                        <img src={url} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-cover" />
-                        {idx === 0 ? (
-                          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#38BDF8] text-[#0B111E] text-[9px] font-bold flex items-center gap-0.5">
-                            <Star className="w-2.5 h-2.5 fill-current" />
-                            Ảnh Bìa
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleSetCoverImage(idx)}
-                            className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-white text-[9px] opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            Đặt bìa
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveImage(idx)}
-                          className="absolute top-1 right-1 p-1 rounded-full bg-rose-600/90 text-white hover:bg-rose-500"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {/* Khối Up Đa Ảnh (Kéo thả + Chọn nhiều ảnh + Đổi thứ tự) */}
+              <MultiImageUploader images={images} onChange={setImages} maxImages={8} />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

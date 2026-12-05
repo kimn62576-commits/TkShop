@@ -16,6 +16,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
+import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -46,7 +47,7 @@ export default function AdminProductsPage() {
   const [isBestSeller, setIsBestSeller] = useState(false);
   const [fileFormat, setFileFormat] = useState(".rbxm");
   const [robloxVersion, setRobloxVersion] = useState("Studio v0.640+");
-  const [thumbnailUrl, setThumbnailUrl] = useState("");
+  const [images, setImages] = useState<string[]>([]);
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [moderatingId, setModeratingId] = useState<string | null>(null);
@@ -112,7 +113,7 @@ export default function AdminProductsPage() {
     setIsBestSeller(false);
     setFileFormat(".rbxm");
     setRobloxVersion("Studio v0.640+");
-    setThumbnailUrl("https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800");
+    setImages(["https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800"]);
     setDescription("Mô tả chi tiết và tính năng sản phẩm Roblox Studio...");
     setModalOpen(true);
   };
@@ -137,7 +138,11 @@ export default function AdminProductsPage() {
     setIsBestSeller(p.isBestSeller);
     setFileFormat(p.fileFormat);
     setRobloxVersion(p.robloxVersion || "Studio v0.640+");
-    setThumbnailUrl(p.images?.[0]?.imageUrl || "");
+    setImages(
+      Array.isArray(p.images) && p.images.length > 0
+        ? p.images.map((img: any) => img.imageUrl).filter(Boolean)
+        : []
+    );
     setDescription(p.description);
     setModalOpen(true);
   };
@@ -168,7 +173,8 @@ export default function AdminProductsPage() {
             isTrending,
             isBestSeller,
             description,
-            thumbnailUrl,
+            thumbnailUrl: images[0] || "",
+            images,
           }),
         });
         const data = await res.json();
@@ -189,7 +195,8 @@ export default function AdminProductsPage() {
             isBestSeller,
             fileFormat,
             robloxVersion,
-            thumbnailUrl,
+            thumbnailUrl: images[0] || "",
+            images,
             description,
             fileName: `${title.toLowerCase().replace(/[^a-z0-9]/g, "_")}${fileFormat}`,
             fileSize: "12.5 MB",
@@ -711,15 +718,7 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-dark-text mb-1">
-                  URL ẢNH THUMBNAIL (HOẶC DATA URI)
-                </label>
-                <input
-                  type="text"
-                  value={thumbnailUrl}
-                  onChange={(e) => setThumbnailUrl(e.target.value)}
-                  className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
-                />
+                <MultiImageUploader images={images} onChange={setImages} maxImages={8} />
               </div>
 
               <div>

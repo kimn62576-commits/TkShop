@@ -126,15 +126,20 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // Add Thumbnail
-      if (thumbnailUrl) {
-        await tx.productImage.create({
-          data: {
+      // Add Gallery Images (tối đa 8 ảnh)
+      const createImages = Array.isArray(body.images)
+        ? body.images.map((s: any) => String(s).trim()).filter((s: string) => s.length >= 5)
+        : [];
+      const finalImages =
+        createImages.length > 0 ? createImages.slice(0, 8) : thumbnailUrl ? [thumbnailUrl] : [];
+      if (finalImages.length > 0) {
+        await tx.productImage.createMany({
+          data: finalImages.map((url: string, idx: number) => ({
             productId: p.id,
-            imageUrl: thumbnailUrl,
-            isThumbnail: true,
-            sortOrder: 0,
-          },
+            imageUrl: url,
+            isThumbnail: idx === 0,
+            sortOrder: idx,
+          })),
         });
       }
 

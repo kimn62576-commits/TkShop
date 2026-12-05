@@ -20,12 +20,14 @@ export interface ExecuteCheckoutParams {
   session: SessionUser;
   items: CheckoutItemInput[];
   couponCode?: string;
+  paymentMethod?: string;
 }
 
 export async function executeOrderCheckout({
   session,
   items,
   couponCode,
+  paymentMethod,
 }: ExecuteCheckoutParams) {
   if (!items || items.length === 0) {
     throw new Error("Giỏ hàng đang trống, vui lòng chọn ít nhất 1 sản phẩm.");
@@ -239,7 +241,7 @@ export async function executeOrderCheckout({
         discountAmount: totalDiscount,
         totalAmount: finalTotal,
         status: "COMPLETED",
-        paymentMethod: finalTotal === 0 ? "FREE_CLAIM" : "WALLET",
+        paymentMethod: finalTotal === 0 ? "FREE_CLAIM" : paymentMethod || "WALLET",
         couponCode: coupon?.code || null,
         adminNotes: discountNotes.length > 0 ? discountNotes.join(" · ") : null,
       },
