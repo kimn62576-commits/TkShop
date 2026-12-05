@@ -110,11 +110,17 @@ export default function FlashSaleSection({ products }: { products: FlashSaleProd
                 key={p.id}
                 className="group bg-slate-50 dark:bg-[#131C34] border border-slate-200 dark:border-rose-500/25 hover:border-rose-400 rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-1 shadow-sm hover:shadow-lg"
               >
-                <Link href={`/product/${p.slug}`} className="relative aspect-[16/9] overflow-hidden block">
+                <Link href={`/product/${p.slug}`} className="relative aspect-[16/9] overflow-hidden block bg-slate-950">
+                  <img
+                    src={thumb}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none"
+                  />
                   <img
                     src={thumb}
                     alt={p.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    className="relative z-[1] w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-500"
                   />
                   {discount > 0 && (
                     <span className="absolute top-2 right-2 px-2 py-0.5 rounded-lg bg-rose-600 text-white font-mono font-black text-[11px] shadow">

@@ -80,18 +80,24 @@ export default function ProductCard({ product }: ProductCardProps) {
   return (
     <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-b from-sky-400/35 via-blue-200/50 to-slate-200 dark:from-sky-500/50 dark:via-blue-500/25 dark:to-[#1A2642] hover:from-sky-400 hover:via-blue-400 hover:to-indigo-500 dark:hover:from-sky-400 dark:hover:via-cyan-400 dark:hover:to-indigo-500 shadow-md hover:shadow-xl dark:hover:shadow-[0_10px_35px_rgba(56,189,248,0.35)] transition-all duration-300 group hover:-translate-y-1">
       <div className="bg-white dark:bg-gradient-to-b dark:from-[#111C38] dark:via-[#0E162C] dark:to-[#080D1A] rounded-[15px] overflow-hidden flex flex-col h-full transition-colors duration-300">
-        {/* Khung Thumbnail Hình Ảnh */}
+        {/* Khung Thumbnail Hình Ảnh (Fit nguyên khung không cắt chữ) */}
         <Link
           href={`/product/${product.slug}`}
-          className="relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-950 block"
+          className="relative aspect-[16/10] overflow-hidden bg-slate-950 block"
         >
           <img
             src={thumbnail}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none"
+          />
+          <img
+            src={thumbnail}
             alt={product.title}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="relative z-[1] w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
           />
 
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 dark:from-[#080D1A] via-transparent to-transparent opacity-80 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-80 pointer-events-none z-[2]" />
 
           {/* Huy Hiệu Flash Sale / Bán Chạy / HOT / Giảm giá */}
           <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">

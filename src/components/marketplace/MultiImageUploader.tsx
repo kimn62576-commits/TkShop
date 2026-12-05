@@ -156,7 +156,7 @@ export default function MultiImageUploader({
                 idx === 0 ? "border-[#38BDF8] ring-1 ring-[#38BDF8]" : "border-[#263554]"
               }`}
             >
-              <img src={url} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-cover" />
+              <img src={url} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-contain" />
               {idx === 0 ? (
                 <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#38BDF8] text-[#0B111E] text-[9px] font-bold flex items-center gap-0.5">
                   <Star className="w-2.5 h-2.5 fill-current" />

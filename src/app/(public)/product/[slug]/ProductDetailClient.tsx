@@ -203,21 +203,28 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       {/* 01. KHUNG SẢN PHẨM & KHỐI MUA HÀNG (BỐ CỤC 2 CỘT CHUẨN MẪU OXARYN) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
         
-        {/* Cột Trái: Ảnh Lớn + Dãy Thumbnail (hỗ trợ tối đa 8 ảnh) */}
+        {/* Cột Trái: Ảnh Lớn Tự Động Fit Vừa Khung + Dãy Thumbnail (tối đa 8 ảnh) */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="relative aspect-[4/3] bg-white/95 border border-slate-200 rounded-lg overflow-hidden">
+          <div className="relative w-full min-h-[260px] max-h-[540px] bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex items-center justify-center shadow-lg">
+            {/* Nền mờ nhẹ đồng bộ màu ảnh nếu ảnh dọc/vuông */}
+            <img
+              src={images[activeImageIndex]}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-35 pointer-events-none select-none"
+            />
             <img
               src={images[activeImageIndex]}
               alt={product.title}
-              className="w-full h-full object-cover"
+              className="relative z-10 w-full max-h-[540px] h-auto object-contain block"
             />
             {product.discountPercent > 0 && !product.isFree && (
-              <span className="absolute top-4 left-4 px-2.5 py-1 rounded text-xs font-mono font-semibold bg-rose-600 text-white">
+              <span className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded text-xs font-mono font-semibold bg-rose-600 text-white shadow">
                 GIẢM -{product.discountPercent}%
               </span>
             )}
-            <div className="absolute top-4 right-4 flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-50/90 text-[11px] font-mono text-slate-900 border border-slate-200">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-50/95 text-[11px] font-mono text-slate-900 border border-slate-200 shadow-sm">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
               <span>KIỂM ĐỊNH STUDIO</span>
             </div>
             {images.length > 1 && (
@@ -227,37 +234,37 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                   onClick={() =>
                     setActiveImageIndex((prev) => (prev - 1 + images.length) % images.length)
                   }
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4 rotate-180" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveImageIndex((prev) => (prev + 1) % images.length)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
-                <span className="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/60 text-white text-[10px] font-mono">
+                <span className="absolute bottom-3 right-3 z-20 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-mono">
                   {activeImageIndex + 1}/{images.length}
                 </span>
               </>
             )}
           </div>
 
-          {/* Dãy Thumbnail (lên tới 8 ảnh) */}
+          {/* Dãy Thumbnail (lên tới 8 ảnh, fit nguyên khung) */}
           <div className="grid grid-cols-4 gap-3">
             {images.slice(0, 8).map((imgUrl: string, idx: number) => (
               <button
                 key={idx}
                 onClick={() => setActiveImageIndex(idx)}
-                className={`relative aspect-[4/3] rounded overflow-hidden border transition-all ${
+                className={`relative aspect-[16/10] rounded-lg overflow-hidden border bg-slate-950 transition-all cursor-pointer ${
                   activeImageIndex === idx
                     ? "border-[#38BDF8] ring-2 ring-[#38BDF8]"
-                    : "border-slate-200 opacity-60 hover:opacity-100"
+                    : "border-slate-200 dark:border-slate-800 opacity-70 hover:opacity-100"
                 }`}
               >
-                <img src={imgUrl} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-cover" />
+                <img src={imgUrl} alt={`Ảnh ${idx + 1}`} className="w-full h-full object-contain" />
               </button>
             ))}
           </div>

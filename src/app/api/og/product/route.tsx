@@ -172,7 +172,7 @@ export async function GET(req: NextRequest) {
               <img
                 src={data.thumbDataUrl}
                 alt={data.title}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                style={{ width: "100%", height: "100%", objectFit: "contain" }}
               />
             ) : (
               <div
