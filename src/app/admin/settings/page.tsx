@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Settings, Save, QrCode, Globe, Shield, RefreshCw, CheckCircle2 } from "lucide-react";
+import { Settings, Save, QrCode, Globe, Shield, RefreshCw, CheckCircle2, Mail, Send } from "lucide-react";
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState({
@@ -10,6 +10,7 @@ export default function AdminSettingsPage() {
     SUPPORT_EMAIL: "support@robloxmarket.dev",
     MAINTENANCE_MODE: "false",
     SELLER_FEE_PERCENT: "20",
+    ADMIN_2FA_EMAIL: "kimn62576@gmail.com",
     DISCORD_WEBHOOK_URL: "",
     RESEND_API_KEY: "",
     EMAIL_FROM: "TKSHOP.VN <onboarding@resend.dev>",
@@ -28,7 +29,7 @@ export default function AdminSettingsPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [savedMsg, setSavedMsg] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
     fetchSettings();
@@ -51,10 +52,9 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveWithOptions = async (testAdmin2faEmail = false) => {
     setSaving(true);
-    setSavedMsg(false);
+    setSavedMsg(null);
 
     try {
       const res = await fetch("/api/admin/settings", {
@@ -63,19 +63,25 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({
           settings,
           bankConfig,
+          testAdmin2faEmail,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      setSavedMsg(true);
-      setTimeout(() => setSavedMsg(false), 3000);
+      setSavedMsg(data.message || "Cập nhật cấu hình website và VietQR thành công!");
+      setTimeout(() => setSavedMsg(null), 5000);
     } catch (err: any) {
       alert("Lỗi: " + err.message);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveWithOptions(false);
   };
 
   return (
@@ -91,7 +97,7 @@ export default function AdminSettingsPage() {
       {savedMsg && (
         <div className="p-3.5 rounded-xl bg-green-500/10 border border-green-500/20 text-xs text-green-400 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-          <span>Cập nhật cấu hình website và VietQR thành công!</span>
+          <span>{savedMsg}</span>
         </div>
       )}
 
@@ -226,12 +232,46 @@ export default function AdminSettingsPage() {
           </div>
         </div>
 
-        {/* Email Reset Password (Resend / SMTP) */}
+        {/* Email 2FA Admin Vault & Reset Password (Resend / SMTP) */}
         <div className="bg-dark-card border border-dark-border rounded-2xl p-6 space-y-4">
-          <h3 className="font-bold text-sm text-white flex items-center gap-2 border-b border-dark-border pb-3">
-            <Settings className="w-4 h-4 text-sky-400" />
-            <span>Cấu Hình Gửi Email Quên Mật Khẩu (Resend hoặc SMTP)</span>
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dark-border pb-3">
+            <h3 className="font-bold text-sm text-white flex items-center gap-2">
+              <Mail className="w-4 h-4 text-sky-400" />
+              <span>Email Mật Khẩu Lớp 2 Admin & Quên Mật Khẩu</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() =>
+                setSettings((prev) => ({
+                  ...prev,
+                  ADMIN_2FA_EMAIL: "kimn62576@gmail.com",
+                  SMTP_HOST: "smtp.gmail.com",
+                  SMTP_PORT: "587",
+                  SMTP_USER: "kimn62576@gmail.com",
+                  EMAIL_FROM: "TKSHOP.VN <kimn62576@gmail.com>",
+                }))
+              }
+              className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-semibold text-[11px]"
+            >
+              Điền nhanh Gmail SMTP (kimn62576@gmail.com)
+            </button>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-emerald-400 mb-1">
+              EMAIL NHẬN MÃ OTP LỚP 2 KHI VÀO TRANG ADMIN (/admin)
+            </label>
+            <input
+              type="email"
+              value={settings.ADMIN_2FA_EMAIL || "kimn62576@gmail.com"}
+              onChange={(e) => setSettings({ ...settings, ADMIN_2FA_EMAIL: e.target.value })}
+              placeholder="kimn62576@gmail.com"
+              className="w-full px-3 py-2 bg-dark-bg border border-emerald-500/40 rounded-xl text-white font-mono"
+            />
+            <p className="text-[10px] text-dark-muted mt-1">
+              Mỗi khi vào Admin Vault hoặc có cảnh báo bảo mật, hệ thống sẽ gửi mã OTP 6 số về email này.
+            </p>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -300,14 +340,26 @@ export default function AdminSettingsPage() {
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="px-6 py-3 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl shadow-glow transition-all flex items-center gap-2 disabled:opacity-50"
-        >
-          {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          <span>Lưu Toàn Bộ Cấu Hình</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-6 py-3 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl shadow-glow transition-all flex items-center gap-2 disabled:opacity-50"
+          >
+            {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            <span>Lưu Toàn Bộ Cấu Hình</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => saveWithOptions(true)}
+            className="px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+            <span>Lưu & Gửi Mail Test Lớp 2</span>
+          </button>
+        </div>
 
       </form>
 

@@ -19,12 +19,21 @@ import {
   signAdminVaultToken,
 } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
+import {
+  getAdmin2FaEmail,
+  getMailConfig,
+  maskEmailAddress,
+  sendAdminSecurityAlertEmail,
+} from "@/lib/mailer";
+import { hashAdminOtpToken } from "./email-otp/route";
 import { UserRole } from "@/types";
 
 export const dynamic = "force-dynamic";
 
 const unlockSchema = z.object({
-  pin: z.string().min(4, "Mã PIN bảo mật tối thiểu 4 ký tự").max(64),
+  mode: z.enum(["PIN", "EMAIL_OTP"]).optional(),
+  pin: z.string().optional(),
+  otp: z.string().optional(),
 });
 
 const securityActionSchema = z.discriminatedUnion("action", [
@@ -62,14 +71,22 @@ export async function GET(req: NextRequest) {
   }
 
   const { ipAddress } = getRequestMeta(req);
-  const rate = await checkAuthRateLimit({
-    identifier: `pin:${session.id}`,
-    attemptType: "ADMIN_PIN",
-    ipAddress,
-    maxIdentifierAttempts: 5,
-    maxIpAttempts: 15,
-    windowMinutes: 15,
-  });
+  const [rate, targetEmail, mailCfg] = await Promise.all([
+    checkAuthRateLimit({
+      identifier: `pin:${session.id}`,
+      attemptType: "ADMIN_PIN",
+      ipAddress,
+      maxIdentifierAttempts: 5,
+      maxIpAttempts: 15,
+      windowMinutes: 15,
+    }),
+    getAdmin2FaEmail(),
+    getMailConfig(),
+  ]);
+
+  const emailMailConfigured = Boolean(
+    mailCfg.resendApiKey || (mailCfg.smtpHost && mailCfg.smtpUser && mailCfg.smtpPass)
+  );
 
   return NextResponse.json({
     unlocked: Boolean(session.adminVaultUnlocked),
@@ -78,6 +95,8 @@ export async function GET(req: NextRequest) {
     role: session.role,
     displayName: session.displayName,
     tokenVersion: session.tokenVersion ?? 1,
+    twoFaEmailMasked: maskEmailAddress(targetEmail),
+    emailMailConfigured,
     rateLimit: rate,
   });
 }
@@ -143,6 +162,7 @@ export async function POST(req: NextRequest) {
       where: { id: session.id },
       select: {
         id: true,
+        email: true,
         role: true,
         tokenVersion: true,
         adminPinHash: true,
@@ -150,17 +170,65 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    if (!user || user.isBanned || !user.adminPinHash) {
+    if (!user || user.isBanned) {
       return NextResponse.json(
-        {
-          error:
-            "Tài khoản Admin chưa được cấp Mã PIN Bảo Mật 2FA. Liên hệ Super Admin.",
-        },
+        { error: "Tài khoản Admin không hợp lệ hoặc đang bị khóa." },
         { status: 403 }
       );
     }
 
-    const valid = await verifyPassword(parsed.data.pin.trim(), user.adminPinHash);
+    const useEmailOtp =
+      parsed.data.mode === "EMAIL_OTP" ||
+      (!parsed.data.pin && Boolean(parsed.data.otp?.trim()));
+
+    let valid = false;
+    let unlockMethod: "PIN" | "EMAIL_OTP" = "PIN";
+
+    if (useEmailOtp) {
+      unlockMethod = "EMAIL_OTP";
+      const cleanOtp = (parsed.data.otp || "").replace(/\s+/g, "");
+      if (!/^\d{6}$/.test(cleanOtp)) {
+        return NextResponse.json(
+          { error: "Vui lòng nhập đủ 6 chữ số mã OTP gửi về Email." },
+          { status: 400 }
+        );
+      }
+
+      const tokenHash = hashAdminOtpToken(user.id, cleanOtp);
+      const tokenRecord = await prisma.passwordResetToken.findFirst({
+        where: {
+          userId: user.id,
+          tokenHash,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      if (tokenRecord) {
+        await prisma.passwordResetToken.update({
+          where: { id: tokenRecord.id },
+          data: { usedAt: new Date() },
+        });
+        valid = true;
+      }
+    } else {
+      const cleanPin = (parsed.data.pin || "").trim();
+      if (cleanPin.length < 4) {
+        return NextResponse.json(
+          { error: "Mã PIN bảo mật tối thiểu 4 ký tự" },
+          { status: 400 }
+        );
+      }
+      if (!user.adminPinHash) {
+        return NextResponse.json(
+          { error: "Tài khoản Admin chưa được cấp Mã PIN Bảo Mật 2FA." },
+          { status: 403 }
+        );
+      }
+      valid = await verifyPassword(cleanPin, user.adminPinHash);
+    }
+
     if (!valid) {
       await Promise.all([
         recordAuthAttempt({
@@ -169,20 +237,20 @@ export async function POST(req: NextRequest) {
           ipAddress,
           userAgent,
           success: false,
-          reason: "INVALID_PIN",
+          reason: useEmailOtp ? "INVALID_EMAIL_OTP" : "INVALID_PIN",
         }),
         recordUserSecurityLog({
           userId: session.id,
           eventType: "ADMIN_VAULT_FAILED",
           status: "FAILED",
-          details: `Nhập sai PIN Admin Vault (còn ${Math.max(0, rate.remaining - 1)} lần)`,
+          details: `Nhập sai ${useEmailOtp ? "OTP Email" : "PIN"} Admin Vault (còn ${Math.max(0, rate.remaining - 1)} lần)`,
           ipAddress,
           userAgent,
         }),
       ]);
       return NextResponse.json(
         {
-          error: `Mã PIN Bảo Mật không chính xác. Còn ${Math.max(0, rate.remaining - 1)} lần thử.`,
+          error: `${useEmailOtp ? "Mã OTP Email" : "Mã PIN Bảo Mật"} không đúng hoặc đã hết hạn. Còn ${Math.max(0, rate.remaining - 1)} lần thử.`,
           remaining: Math.max(0, rate.remaining - 1),
         },
         { status: 401 }
@@ -196,13 +264,13 @@ export async function POST(req: NextRequest) {
         ipAddress,
         userAgent,
         success: true,
-        reason: "VAULT_UNLOCKED",
+        reason: `VAULT_UNLOCKED_${unlockMethod}`,
       }),
       recordUserSecurityLog({
         userId: session.id,
         eventType: "ADMIN_VAULT_UNLOCK",
         status: "SUCCESS",
-        details: "Mở khóa Admin Vault 2FA thành công",
+        details: `Mở khóa Admin Vault 2FA thành công (${unlockMethod})`,
         ipAddress,
         userAgent,
       }),
@@ -211,10 +279,22 @@ export async function POST(req: NextRequest) {
         action: "ADMIN_VAULT_UNLOCK",
         targetType: "ADMIN_AUTH",
         targetId: session.id,
-        details: { userAgent },
+        details: { method: unlockMethod, userAgent },
         ipAddress,
       }),
     ]);
+
+    // Gửi cảnh báo bảo mật về email lớp 2 nếu đã cấu hình Mail
+    getAdmin2FaEmail()
+      .then((targetEmail) =>
+        sendAdminSecurityAlertEmail({
+          to: targetEmail,
+          title: "Admin Vault 2FA Vừa Được Mở Khóa",
+          details: `Tài khoản <strong>${user.email}</strong> vừa mở khóa Admin Command Center bằng phương thức <strong>${unlockMethod}</strong>.`,
+          ipAddress,
+        })
+      )
+      .catch(() => null);
 
     const vaultToken = signAdminVaultToken({
       userId: user.id,
@@ -225,6 +305,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({
       success: true,
       unlocked: true,
+      method: unlockMethod,
       message: "Xác thực 2FA Admin Vault thành công!",
     });
     attachAdminVaultCookie(res, vaultToken);

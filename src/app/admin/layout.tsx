@@ -34,6 +34,8 @@ import {
   Radio,
   ExternalLink,
   Cpu,
+  Mail,
+  Send,
 } from "lucide-react";
 
 interface AdminAuthState {
@@ -43,6 +45,8 @@ interface AdminAuthState {
   role: string;
   displayName: string;
   tokenVersion: number;
+  twoFaEmailMasked?: string;
+  emailMailConfigured?: boolean;
   rateLimit?: {
     allowed: boolean;
     remaining: number;
@@ -76,9 +80,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [clockText, setClockText] = useState<string>("");
 
   // 2FA Vault Gate state
+  const [vaultMode, setVaultMode] = useState<"EMAIL_OTP" | "PIN">("EMAIL_OTP");
   const [pinInput, setPinInput] = useState("");
+  const [otpInput, setOtpInput] = useState("");
   const [showPin, setShowPin] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpNotice, setOtpNotice] = useState<string | null>(null);
   const [gateError, setGateError] = useState<string | null>(null);
 
   // Admin Security Modal state
@@ -135,9 +144,72 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => window.removeEventListener("adminVaultLocked", onVaultLocked);
   }, [checkAdminAuth]);
 
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
+
+  const handleSendEmailOtp = async () => {
+    setGateError(null);
+    setOtpNotice(null);
+    setSendingOtp(true);
+    try {
+      const res = await fetch("/api/admin/auth/email-otp", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.retryAfterSeconds) {
+          setOtpCooldown(Number(data.retryAfterSeconds));
+        }
+        setGateError(data.error || "Không thể gửi mã OTP về email");
+        return;
+      }
+      setOtpCooldown(Number(data.cooldownSeconds || 45));
+      setOtpNotice(
+        data.message || `Đã gửi mã OTP 6 số tới ${data.targetEmailMasked || "Email Admin"}!`
+      );
+    } catch {
+      setGateError("Không kết nối được máy chủ gửi email.");
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
   const handleUnlockVault = async (e: React.FormEvent) => {
     e.preventDefault();
     setGateError(null);
+    if (vaultMode === "EMAIL_OTP") {
+      const cleanOtp = otpInput.replace(/\s+/g, "");
+      if (!/^\d{6}$/.test(cleanOtp)) {
+        setGateError("Vui lòng nhập đủ 6 chữ số mã OTP gửi về Email.");
+        return;
+      }
+      setUnlocking(true);
+      try {
+        const res = await fetch("/api/admin/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "EMAIL_OTP", otp: cleanOtp }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setGateError(data.error || "Xác thực OTP thất bại");
+          await checkAdminAuth();
+          return;
+        }
+        setOtpInput("");
+        setOtpNotice(null);
+        await checkAdminAuth();
+      } catch {
+        setGateError("Không thể kết nối máy chủ xác thực.");
+      } finally {
+        setUnlocking(false);
+      }
+      return;
+    }
+
     if (!pinInput.trim()) {
       setGateError("Vui lòng nhập Mã PIN Bảo Mật 2FA.");
       return;
@@ -148,7 +220,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       const res = await fetch("/api/admin/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: pinInput.trim() }),
+        body: JSON.stringify({ mode: "PIN", pin: pinInput.trim() }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -266,6 +338,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <span className="font-mono text-white font-semibold">{authState.email}</span>
             </div>
             <div className="flex items-center justify-between">
+              <span className="text-slate-400">Email nhận mã lớp 2:</span>
+              <span className="font-mono text-emerald-400 font-semibold">
+                {authState.twoFaEmailMasked || "kim***76@gmail.com"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
               <span className="text-slate-400">Phiên xác thực:</span>
               <span className="font-mono text-sky-400">
                 Token v{authState.tokenVersion} · Anti-BruteForce
@@ -273,11 +351,45 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </div>
 
-          {!authState.hasAdminPin ? (
+          {/* Chọn chế độ mở khóa lớp 2: OTP Email hoặc PIN cố định */}
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#050912] border border-slate-800 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setVaultMode("EMAIL_OTP");
+                setGateError(null);
+              }}
+              className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                vaultMode === "EMAIL_OTP"
+                  ? "bg-sky-500 text-slate-950 font-bold shadow"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>OTP Qua Email</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVaultMode("PIN");
+                setGateError(null);
+              }}
+              className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                vaultMode === "PIN"
+                  ? "bg-sky-500 text-slate-950 font-bold shadow"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>PIN Cố Định</span>
+            </button>
+          </div>
+
+          {vaultMode === "PIN" && !authState.hasAdminPin ? (
             <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-start gap-2.5">
               <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>
-                Tài khoản này chưa được cấp Mã PIN Bảo Mật 2FA. Vui lòng đăng nhập bằng tài khoản Super Admin gốc.
+                Tài khoản này chưa được cấp Mã PIN Cố Định 2FA. Hãy dùng tab OTP Qua Email.
               </span>
             </div>
           ) : (
@@ -289,46 +401,115 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
               )}
 
+              {otpNotice && (
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{otpNotice}</span>
+                </div>
+              )}
+
               {rateBlocked && (
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
                   {authState.rateLimit?.reason}
                 </div>
               )}
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-slate-200 flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Nhập Mã PIN Admin Vault</span>
-                  </label>
-                  {authState.rateLimit && authState.rateLimit.allowed && (
-                    <span className="text-[10px] font-mono text-slate-400">
-                      Còn {authState.rateLimit.remaining}/5 lượt thử
-                    </span>
+              {vaultMode === "EMAIL_OTP" ? (
+                <div className="space-y-3">
+                  {!authState.emailMailConfigured && (
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 leading-relaxed">
+                      <strong>Lưu ý:</strong> Chưa cấu hình Gmail SMTP / Resend API Key. Bạn hãy mở bằng tab{" "}
+                      <button
+                        type="button"
+                        onClick={() => setVaultMode("PIN")}
+                        className="underline font-bold text-white"
+                      >
+                        PIN Cố Định
+                      </button>{" "}
+                      trước, sau đó vào <strong>Cấu Hình Hệ Thống</strong> điền Gmail App Password để kích hoạt gửi mail thật!
+                    </div>
                   )}
-                </div>
-                <div className="relative">
-                  <input
-                    type={showPin ? "text" : "password"}
-                    value={pinInput}
-                    onChange={(e) => setPinInput(e.target.value)}
-                    placeholder="TK-XXXX-XXXX"
-                    autoFocus
-                    disabled={Boolean(rateBlocked) || unlocking}
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#050912] border border-slate-700 text-sm font-mono tracking-wider text-white focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/50"
-                  />
+
                   <button
                     type="button"
-                    onClick={() => setShowPin(!showPin)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    disabled={sendingOtp || otpCooldown > 0}
+                    onClick={handleSendEmailOtp}
+                    className="w-full py-2.5 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-sky-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
                   >
-                    {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {sendingOtp ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {sendingOtp
+                        ? "Đang gửi mã về email..."
+                        : otpCooldown > 0
+                          ? `Gửi lại mã sau ${otpCooldown}s`
+                          : `Gửi Mã Lớp 2 Về ${authState.twoFaEmailMasked || "Email Admin"}`}
+                    </span>
                   </button>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5 text-sky-400" />
+                        <span>Nhập Mã OTP 6 Số Từ Email</span>
+                      </label>
+                      {authState.rateLimit && authState.rateLimit.allowed && (
+                        <span className="text-[10px] font-mono text-slate-400">
+                          Còn {authState.rateLimit.remaining}/5 lượt thử
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otpInput}
+                      onChange={(e) => setOtpInput(e.target.value.replace(/[^0-9]/g, ""))}
+                      placeholder="Nhập 6 số OTP..."
+                      disabled={Boolean(rateBlocked) || unlocking}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#050912] border border-slate-700 text-base font-mono tracking-[0.4em] text-center text-sky-300 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/50"
+                    />
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-500">
-                  Cookie Vault `HttpOnly` tự hết hạn sau 4 giờ và khóa sau 5 lần nhập sai.
-                </p>
-              </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Nhập Mã PIN Admin Vault</span>
+                    </label>
+                    {authState.rateLimit && authState.rateLimit.allowed && (
+                      <span className="text-[10px] font-mono text-slate-400">
+                        Còn {authState.rateLimit.remaining}/5 lượt thử
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showPin ? "text" : "password"}
+                      value={pinInput}
+                      onChange={(e) => setPinInput(e.target.value)}
+                      placeholder="TK-XXXX-XXXX"
+                      autoFocus
+                      disabled={Boolean(rateBlocked) || unlocking}
+                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#050912] border border-slate-700 text-sm font-mono tracking-wider text-white focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400/50"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPin(!showPin)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    >
+                      {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Cookie Vault `HttpOnly` tự hết hạn sau 4 giờ và khóa sau 5 lần nhập sai.
+                  </p>
+                </div>
+              )}
 
               <button
                 type="submit"

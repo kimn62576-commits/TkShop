@@ -149,3 +149,85 @@ export async function sendPasswordResetEmail(params: {
     text: `Mã OTP đặt lại mật khẩu TKSHOP.VN của bạn là: ${params.otpCode} (hiệu lực 15 phút). Link: ${params.resetUrl}`,
   });
 }
+
+export async function getAdmin2FaEmail(): Promise<string> {
+  const envEmail = process.env.ADMIN_2FA_EMAIL?.trim();
+  if (envEmail) return envEmail;
+  try {
+    const row = await prisma.websiteSetting.findUnique({
+      where: { key: "ADMIN_2FA_EMAIL" },
+    });
+    if (row?.value?.trim()) return row.value.trim();
+  } catch {
+    // fallback below
+  }
+  return "kimn62576@gmail.com";
+}
+
+export function maskEmailAddress(email: string): string {
+  const clean = (email || "").trim();
+  const [local, domain] = clean.split("@");
+  if (!local || !domain) return "***";
+  if (local.length <= 4) {
+    return `${local.slice(0, 1)}***@${domain}`;
+  }
+  return `${local.slice(0, 3)}***${local.slice(-2)}@${domain}`;
+}
+
+export async function sendAdminVaultOtpEmail(params: {
+  to: string;
+  adminEmail: string;
+  otpCode: string;
+  ipAddress: string;
+  userAgent: string;
+}) {
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#050912;color:#f1f3f6;border-radius:14px;border:1px solid #1e3a5f;">
+      <div style="border-bottom:1px solid #1e293b;padding-bottom:14px;margin-bottom:18px;">
+        <h2 style="color:#38bdf8;margin:0;font-size:18px;letter-spacing:0.5px;">🔐 TKSHOP.VN · MẬT KHẨU LỚP 2 ADMIN VAULT</h2>
+        <p style="color:#94a3b8;font-size:12px;margin:6px 0 0;">Yêu cầu mở khóa trang quản trị (/admin)</p>
+      </div>
+      <p style="font-size:14px;line-height:1.5;">Hệ thống vừa nhận được yêu cầu gửi mã xác thực 2FA lớp 2 cho tài khoản quản trị <strong style="color:#ffffff;">${params.adminEmail}</strong>.</p>
+      <div style="margin:20px 0;padding:18px;background:#0f172a;border:2px solid #38bdf8;border-radius:10px;text-align:center;">
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">MÃ XÁC THỰC LỚP 2 (Hiệu lực 10 phút)</div>
+        <div style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#38bdf8;font-family:monospace;">${params.otpCode}</div>
+      </div>
+      <div style="background:#0b111e;border:1px solid #1e293b;border-radius:8px;padding:12px;font-size:12px;color:#94a3b8;">
+        <div><strong>IP yêu cầu:</strong> ${params.ipAddress}</div>
+        <div style="margin-top:4px;word-break:break-all;"><strong>Thiết bị:</strong> ${params.userAgent}</div>
+      </div>
+      <p style="font-size:12px;color:#f87171;margin-top:16px;">
+        Nếu KHÔNG phải bạn đang đăng nhập Admin, tuyệt đối không chia sẻ mã này và hãy khóa Vault / đổi mật khẩu ngay lập tức.
+      </p>
+    </div>
+  `;
+
+  return sendEmail({
+    to: params.to,
+    subject: `[TKSHOP ADMIN 2FA] Mã mở khóa lớp 2: ${params.otpCode}`,
+    html,
+    text: `Mã mở khóa lớp 2 Admin TKSHOP.VN cho ${params.adminEmail} là: ${params.otpCode} (hiệu lực 10 phút). IP: ${params.ipAddress}`,
+  });
+}
+
+export async function sendAdminSecurityAlertEmail(params: {
+  to: string;
+  title: string;
+  details: string;
+  ipAddress?: string;
+}) {
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:22px;background:#050912;color:#f1f3f6;border-radius:12px;border:1px solid #334155;">
+      <h3 style="color:#fbbf24;margin-top:0;">🛡️ ${params.title}</h3>
+      <p style="font-size:13px;color:#cbd5e1;line-height:1.6;">${params.details}</p>
+      ${params.ipAddress ? `<p style="font-size:12px;color:#94a3b8;font-family:monospace;">IP: ${params.ipAddress} · Thời gian: ${new Date().toLocaleString("vi-VN")}</p>` : ""}
+    </div>
+  `;
+
+  return sendEmail({
+    to: params.to,
+    subject: `[TKSHOP SECURITY] ${params.title}`,
+    html,
+    text: `${params.title} - ${params.details}`,
+  });
+}
