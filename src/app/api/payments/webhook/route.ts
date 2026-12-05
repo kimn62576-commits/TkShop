@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { processDepositCompletion } from "@/lib/payment/adapter";
-import { extractDepositCode, getSepayConfig } from "@/lib/payment/sepay";
+import { extractDepositCode, getLiveSepayConfig } from "@/lib/payment/sepay";
 
 export async function GET() {
   return NextResponse.json({
@@ -41,12 +41,12 @@ export async function POST(req: NextRequest) {
       req.headers.get("x-sepay-signature") ||
       ""
     ).trim();
-    const { webhookApiKey } = getSepayConfig();
+    const sepayCfg = await getLiveSepayConfig();
+    const validKeys = [sepayCfg.webhookApiKey, sepayCfg.providerWebhookSecret].filter(Boolean);
 
     // 01. Bắt buộc xác thực API Key từ SePay (tránh giả mạo webhook từ bên ngoài)
     const isAuthorized =
-      authHeader.includes(webhookApiKey) ||
-      signature === webhookApiKey ||
+      validKeys.some((k) => authHeader.includes(k) || signature === k) ||
       process.env.NODE_ENV !== "production";
 
     if (!isAuthorized) {

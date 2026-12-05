@@ -36,6 +36,9 @@ import {
   Cpu,
   Mail,
   Send,
+  Newspaper,
+  Image as ImageIcon,
+  Layers,
 } from "lucide-react";
 
 interface AdminAuthState {
@@ -61,6 +64,9 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/products": "Quản Lý & Kiểm Duyệt Sản Phẩm",
   "/admin/sellers": "Quản Lý Seller & Chi Trả 80/20",
   "/admin/categories": "Danh Mục Tài Nguyên",
+  "/admin/bundles": "Combo Mua Gói (Bundle)",
+  "/admin/banners": "Quản Lý Banner Quảng Cáo",
+  "/admin/news": "Tin Tức & Changelog CMS",
   "/admin/orders": "Đơn Hàng & Hoàn Tiền",
   "/admin/users": "Người Dùng & Phân Quyền RBAC",
   "/admin/cards": "Gạch Thẻ Cào Tự Động",
@@ -545,11 +551,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       ],
     },
     {
-      label: "KINH DOANH & SELLER",
+      label: "KINH DOANH & NỘI DUNG",
       items: [
         { href: "/admin/products", label: "Sản Phẩm & Duyệt Bài", icon: Package },
+        { href: "/admin/bundles", label: "Combo Mua Gói (Bundle)", icon: Layers },
         { href: "/admin/sellers", label: "Seller & Chi Trả 80/20", icon: Store },
         { href: "/admin/categories", label: "Danh Mục Tài Nguyên", icon: FolderTree },
+        { href: "/admin/banners", label: "Quản Lý Banner", icon: ImageIcon },
+        { href: "/admin/news", label: "Tin Tức & Changelog", icon: Newspaper },
         { href: "/admin/orders", label: "Đơn Hàng & Hoàn Tiền", icon: ShoppingBag },
       ],
     },

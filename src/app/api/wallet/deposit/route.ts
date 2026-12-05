@@ -5,7 +5,7 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { generateVietQRUrl, getBankBin } from "@/lib/payment/vietqr";
 import {
   generateDepositCode,
-  getSepayConfig,
+  getLiveSepayConfig,
   syncDepositWithSepay,
 } from "@/lib/payment/sepay";
 
@@ -38,27 +38,12 @@ export async function POST(req: NextRequest) {
 
     const { amount } = validated.data;
 
-    const [provider, sepayCfg] = await Promise.all([
-      prisma.paymentProvider.findFirst({
-        where: { code: "VIETQR", isActive: true },
-      }),
-      Promise.resolve(getSepayConfig()),
-    ]);
+    const sepayCfg = await getLiveSepayConfig();
 
-    // Tránh dính số tài khoản mẫu "999988886666" từ database seed
-    const dbAccount =
-      provider?.bankAccount && provider.bankAccount !== "999988886666"
-        ? provider.bankAccount
-        : "";
-    const dbAccountName =
-      provider?.bankAccountName && provider.bankAccountName !== "ROBLOX ASSET MARKETPLACE"
-        ? provider.bankAccountName
-        : "";
-
-    const bankName = dbAccount ? provider?.bankName || sepayCfg.bankName : sepayCfg.bankName;
+    const bankName = sepayCfg.bankName;
     const bankBin = sepayCfg.bankBin || getBankBin(bankName);
-    const bankAccount = dbAccount || sepayCfg.bankAccount;
-    const bankAccountName = dbAccountName || sepayCfg.bankAccountName;
+    const bankAccount = sepayCfg.bankAccount;
+    const bankAccountName = sepayCfg.bankAccountName;
 
     // Mã giao dịch chuẩn SePay (tiền tố TKS + 8 chữ số)
     const transactionCode = generateDepositCode();

@@ -7,7 +7,13 @@ import {
   ChevronRight, PhoneCall, Zap, ShieldCheck, CheckCircle2,
   AlertCircle, BookOpen, ExternalLink, Sparkles, Copy
 } from "lucide-react";
-import { NEWS_ARTICLES, NewsArticle } from "@/data/newsArticles";
+import { NEWS_ARTICLES } from "@/data/newsArticles";
+import {
+  getPublishedNewsArticleBySlug,
+  getPublishedNewsArticles,
+} from "@/lib/news-service";
+
+export const revalidate = 30;
 
 interface PageProps {
   params: {
@@ -16,25 +22,37 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const article = NEWS_ARTICLES.find((a) => a.slug === params.slug);
+  const article = await getPublishedNewsArticleBySlug(params.slug);
   if (!article) return { title: "Không tìm thấy bài viết | TKSHOP.VN" };
 
   return {
     title: `${article.title} | Cẩm Nang TKSHOP.VN`,
     description: article.summary,
     openGraph: {
+      title: `${article.title} | TKSHOP.VN`,
+      description: article.summary,
+      type: "article",
+      images: article.imageUrl && !article.imageUrl.startsWith("data:") ? [article.imageUrl] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
       title: article.title,
       description: article.summary,
-      images: [article.imageUrl],
+      images: article.imageUrl && !article.imageUrl.startsWith("data:") ? [article.imageUrl] : undefined,
     },
   };
 }
 
-export default function ArticleDetailPage({ params }: PageProps) {
-  const article = NEWS_ARTICLES.find((a) => a.slug === params.slug);
+export default async function ArticleDetailPage({ params }: PageProps) {
+  const [article, allArticles] = await Promise.all([
+    getPublishedNewsArticleBySlug(params.slug),
+    getPublishedNewsArticles(),
+  ]);
   if (!article) notFound();
 
-  const relatedArticles = NEWS_ARTICLES.filter((a) => a.slug !== article.slug).slice(0, 3);
+  const relatedArticles = (allArticles.length > 0 ? allArticles : NEWS_ARTICLES)
+    .filter((a) => a.slug !== article.slug)
+    .slice(0, 3);
 
   const getCategoryBadgeClass = (category: string) => {
     switch (category) {

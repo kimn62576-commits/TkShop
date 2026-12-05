@@ -8,7 +8,7 @@ import {
   handleCardCallbackResult,
   normalizeTelcoCode,
   getEffectiveCardRates,
-  getDoithecaoCredentials,
+  getLiveDoithecaoCredentials,
 } from "@/lib/card-service";
 
 const cardChargeSchema = z.object({
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     });
 
     // 05. Gửi thẻ lên cổng gạch thẻ tự động
-    const { partnerId, partnerKey, endpoint } = getDoithecaoCredentials();
+    const { partnerId, partnerKey, endpoint } = await getLiveDoithecaoCredentials();
     const gatewayResponse = await sendToTheSieuReGateway({
       telco: mappedTelco,
       pin: cleanPin,

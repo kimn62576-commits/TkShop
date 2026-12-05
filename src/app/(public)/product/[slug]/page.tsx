@@ -1,20 +1,67 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { getActiveBasePrice, isFlashSaleActive } from "@/lib/license";
+import { getActiveBundles } from "@/lib/bundle-service";
 import ProductDetailClient from "./ProductDetailClient";
 
-export async function generateMetadata({ params }: { params: { slug: string } }) {
+export async function generateMetadata({
+  params,
+}: {
+  params: { slug: string };
+}): Promise<Metadata> {
   const product = await prisma.product.findUnique({
     where: { slug: params.slug },
-    select: { title: true, subtitle: true },
+    select: {
+      title: true,
+      subtitle: true,
+      price: true,
+      flashSalePrice: true,
+      flashSaleEndsAt: true,
+      isFree: true,
+      fileFormat: true,
+      ratingAverage: true,
+      salesCount: true,
+      creatorName: true,
+      category: { select: { name: true } },
+    },
   });
 
-  if (!product) return { title: "Product Not Found - Roblox Asset Marketplace" };
+  if (!product) return { title: "Không tìm thấy sản phẩm | TKSHOP.VN" };
+
+  const now = new Date();
+  const flash = isFlashSaleActive(product, now);
+  const effectivePrice = getActiveBasePrice(product, now);
+  const priceLabel =
+    product.isFree || effectivePrice <= 0
+      ? "Miễn Phí"
+      : `${Math.round(effectivePrice).toLocaleString("vi-VN")}đ${flash ? " (FLASH SALE)" : ""}`;
+
+  const desc = `${priceLabel} · ${product.fileFormat} · ★${(product.ratingAverage || 5).toFixed(
+    1
+  )} (${product.salesCount} lượt mua) — ${
+    product.subtitle || "Tài nguyên Roblox Studio sạch mã độc, kèm License Key chống leak."
+  }`;
+  const ogUrl = `/api/og/product?slug=${encodeURIComponent(params.slug)}`;
 
   return {
-    title: `${product.title} - Roblox Studio Asset Marketplace`,
-    description: product.subtitle || "Tải tài nguyên Roblox Studio chất lượng cao.",
+    title: `${product.title} (${priceLabel}) | TKSHOP.VN`,
+    description: desc,
+    openGraph: {
+      title: `${product.title} — ${priceLabel} | TKSHOP.VN`,
+      description: desc,
+      type: "website",
+      siteName: "TKSHOP.VN",
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: product.title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.title} — ${priceLabel}`,
+      description: desc,
+      images: [ogUrl],
+    },
   };
 }
 
@@ -74,19 +121,22 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
     isPurchased = !!orderItem;
   }
 
-  // Fetch related products in the same category
-  const relatedProducts = await prisma.product.findMany({
-    where: {
-      categoryId: product.categoryId,
-      id: { not: product.id },
-      status: "PUBLISHED",
-    },
-    take: 4,
-    include: {
-      category: { select: { name: true, slug: true } },
-      images: { where: { isThumbnail: true }, take: 1 },
-    },
-  });
+  // Fetch related products & bundles containing this product
+  const [relatedProducts, bundles] = await Promise.all([
+    prisma.product.findMany({
+      where: {
+        categoryId: product.categoryId,
+        id: { not: product.id },
+        status: "PUBLISHED",
+      },
+      take: 4,
+      include: {
+        category: { select: { name: true, slug: true } },
+        images: { where: { isThumbnail: true }, take: 1 },
+      },
+    }),
+    getActiveBundles(product.id),
+  ]);
 
   return (
     <ProductDetailClient
@@ -94,6 +144,7 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
       isPurchased={isPurchased}
       currentUser={session}
       relatedProducts={relatedProducts}
+      bundles={bundles}
     />
   );
 }

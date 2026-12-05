@@ -20,15 +20,37 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://tk-shop-sooty.vercel.app";
+
 export const metadata: Metadata = {
-  title: "TKSHOP.VN | Shop Model Roblox Giá Rẻ Uy Tín #1",
-  description: "Hệ thống sàn thương mại điện tử cung cấp các Framework ACS, Luau Scripts, Hệ thống RPG, UI Kits và Bản đồ chất lượng cao dành cho Roblox Studio.",
+  metadataBase: new URL(SITE_URL),
+  title: "TKSHOP.VN | Shop Model, Script & Map Roblox Giá Rẻ Uy Tín #1",
+  description:
+    "Hệ thống sàn thương mại điện tử cung cấp Framework ACS, Luau Scripts, Hệ thống RPG, UI Kits và Bản đồ chất lượng cao dành cho Roblox Studio kèm License Key chống leak.",
+  openGraph: {
+    title: "TKSHOP.VN | Shop Model & Script Roblox Studio Uy Tín #1",
+    description:
+      "ACS Frameworks, Luau Scripts, Maps & UI Kits chuẩn Roblox Studio. Nạp VietQR +20% tự động, cấp License & Watermark chống leak tức thì.",
+    siteName: "TKSHOP.VN",
+    locale: "vi_VN",
+    type: "website",
+    images: [{ url: "/api/og/site", width: 1200, height: 630, alt: "TKSHOP.VN" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "TKSHOP.VN | Shop Model & Script Roblox Studio Uy Tín #1",
+    description:
+      "Tải ngay Framework, Luau Scripts, Maps & UI Kits chất lượng cao cho Roblox Studio.",
+    images: ["/api/og/site"],
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#38BDF8",
 };
 
 export default function RootLayout({

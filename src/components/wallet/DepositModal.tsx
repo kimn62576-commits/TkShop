@@ -24,6 +24,8 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
   const [error, setError] = useState<string | null>(null);
   const [depositData, setDepositData] = useState<any>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [checkingNow, setCheckingNow] = useState(false);
+  const [lastSyncText, setLastSyncText] = useState<string | null>(null);
 
   // Trạng thái Animation Đang Xử Lý & Chúc Mừng Thành Công
   const [animStatus, setAnimStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
@@ -93,7 +95,40 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
       isCancelled = true;
       clearInterval(interval);
     };
-  }, [step, depositData, animStatus]);
+  }, [isOpen, step, depositData, animStatus, amount]);
+
+  const handleCheckDepositNow = async () => {
+    if (!depositData?.transactionCode || checkingNow) return;
+    setCheckingNow(true);
+    try {
+      const res = await fetch(
+        `/api/wallet/deposit?code=${encodeURIComponent(depositData.transactionCode)}`,
+        { cache: "no-store" }
+      );
+      const data = await res.json();
+      const timeStr = new Date().toLocaleTimeString("vi-VN", { hour12: false });
+      if (data.isCompleted) {
+        const targetAmount = depositData.amount || amount;
+        const bonus = Math.round(targetAmount * 0.2);
+        setAnimAmount(targetAmount);
+        setAnimBonus(bonus);
+        setAnimMsg(
+          `Hệ thống TKSHOP đã ghi nhận giao dịch chuyển khoản ${formatVND(targetAmount)}. Số dư ví và +20% khuyến mãi đã được nạp tự động!`
+        );
+        setAnimStatus("success");
+        setHadSuccess(true);
+        window.dispatchEvent(new Event("refreshUser"));
+      } else if (data?.deposit?.status === "EXPIRED") {
+        setLastSyncText(`Lúc ${timeStr}: Mã QR đã hết hạn (15 phút), vui lòng tạo mã mới.`);
+      } else {
+        setLastSyncText(`Đã đối soát SePay lúc ${timeStr} — chưa thấy tiền vào.`);
+      }
+    } catch {
+      setLastSyncText("Không thể kết nối máy chủ đối soát, sẽ tự thử lại sau vài giây.");
+    } finally {
+      setCheckingNow(false);
+    }
+  };
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -327,31 +362,41 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                       </div>
                     </div>
 
-                    {/* Huy hiệu chờ thanh toán live */}
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center gap-2 text-amber-700 dark:text-amber-400 text-[11px] font-medium">
-                      <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                      </span>
-                      <span>Hệ thống đang tự động lắng nghe giao dịch chuyển khoản...</span>
+                    {/* Huy hiệu chờ thanh toán live + nút kiểm tra ngay */}
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-1.5 text-center">
+                      <div className="flex items-center justify-center gap-2 text-amber-700 dark:text-amber-400 text-[11px] font-medium">
+                        <span className="relative flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                        </span>
+                        <span>Hệ thống đang tự động lắng nghe SePay mỗi 2.5 giây...</span>
+                      </div>
+                      {lastSyncText && (
+                        <p className="text-[10px] font-mono text-slate-600">{lastSyncText}</p>
+                      )}
                     </div>
 
                     {/* Trạng thái lắng nghe giao dịch tự động */}
-                    <div className="pt-1 flex items-center justify-between">
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => setStep("INPUT")}
+                        onClick={() => {
+                          setStep("INPUT");
+                          setLastSyncText(null);
+                        }}
                         className="text-xs text-slate-600 hover:text-slate-900 font-semibold transition-colors cursor-pointer"
                       >
                         ← Đổi số tiền khác
                       </button>
-                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                        </span>
-                        <span>Tự động cộng tiền khi nhận</span>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCheckDepositNow}
+                        disabled={checkingNow}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${checkingNow ? "animate-spin" : ""}`} />
+                        <span>{checkingNow ? "Đang đối soát..." : "Đã chuyển khoản? Kiểm tra ngay"}</span>
+                      </button>
                     </div>
                   </div>
                 )}

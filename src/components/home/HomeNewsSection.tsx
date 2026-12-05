@@ -7,9 +7,17 @@ import {
   Sparkles, Flame, CheckCircle2 
 } from "lucide-react";
 import { NEWS_ARTICLES } from "@/data/newsArticles";
+import type { PublicNewsArticle } from "@/lib/news-service";
 
-export default function HomeNewsSection() {
-  const articles = NEWS_ARTICLES.slice(0, 4);
+export default function HomeNewsSection({
+  articles: propArticles,
+}: {
+  articles?: PublicNewsArticle[];
+}) {
+  const articles = (propArticles && propArticles.length > 0 ? propArticles : NEWS_ARTICLES).slice(
+    0,
+    4
+  );
 
   const getCategoryBadgeClass = (category: string) => {
     switch (category) {

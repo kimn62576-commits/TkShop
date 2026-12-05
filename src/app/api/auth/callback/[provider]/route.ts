@@ -1,15 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signToken } from "@/lib/auth";
+import {
+  getOAuthProviderCredentials,
+  OAUTH_PROVIDERS,
+  OAuthProvider,
+} from "@/lib/oauth-config";
 
-const SUPPORTED_PROVIDERS = ["google", "discord", "facebook", "github", "microsoft"] as const;
-type Provider = (typeof SUPPORTED_PROVIDERS)[number];
+export const dynamic = "force-dynamic";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: { provider: string } }
 ) {
-  const provider = params.provider.toLowerCase() as Provider;
+  const provider = params.provider.toLowerCase() as OAuthProvider;
+  if (!OAUTH_PROVIDERS.includes(provider)) {
+    return NextResponse.redirect(
+      new URL(`/login?error=${encodeURIComponent("Nhà cung cấp OAuth không được hỗ trợ.")}`, req.url)
+    );
+  }
   const searchParams = req.nextUrl.searchParams;
   const code = searchParams.get("code");
   const error = searchParams.get("error");
@@ -55,14 +64,19 @@ export async function GET(
   let tokenData: any = {};
 
   try {
+    const creds = await getOAuthProviderCredentials(provider);
+    if (!creds.configured) {
+      throw new Error(`OAuth ${provider.toUpperCase()} chưa được cấu hình Client ID / Secret.`);
+    }
+    const clientId = creds.clientId;
+    const clientSecret = creds.clientSecret;
+
     // ----------------------------------------------------
     // 2. TRAO ĐỔI AUTHORIZATION CODE VÀ LẤY USER INFO
     // ----------------------------------------------------
 
     // === A. GOOGLE OAUTH 2.0 / OPENID CONNECT ===
     if (provider === "google") {
-      const clientId = process.env.GOOGLE_CLIENT_ID!;
-      const clientSecret = process.env.GOOGLE_CLIENT_SECRET!;
 
       const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
@@ -98,8 +112,6 @@ export async function GET(
 
     // === B. DISCORD OAUTH 2.0 ===
     else if (provider === "discord") {
-      const clientId = process.env.DISCORD_CLIENT_ID!;
-      const clientSecret = process.env.DISCORD_CLIENT_SECRET!;
 
       const tokenRes = await fetch("https://discord.com/api/oauth2/token", {
         method: "POST",
@@ -137,8 +149,6 @@ export async function GET(
 
     // === C. FACEBOOK OAUTH 2.0 GRAPH API ===
     else if (provider === "facebook") {
-      const clientId = (process.env.FACEBOOK_CLIENT_ID || process.env.FACEBOOK_APP_ID)!;
-      const clientSecret = (process.env.FACEBOOK_CLIENT_SECRET || process.env.FACEBOOK_APP_SECRET)!;
 
       const tokenUrl = new URL("https://graph.facebook.com/v19.0/oauth/access_token");
       tokenUrl.searchParams.set("client_id", clientId);
@@ -172,8 +182,6 @@ export async function GET(
 
     // === D. GITHUB OAUTH 2.0 ===
     else if (provider === "github") {
-      const clientId = process.env.GITHUB_CLIENT_ID!;
-      const clientSecret = process.env.GITHUB_CLIENT_SECRET!;
 
       const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
         method: "POST",
@@ -226,8 +234,6 @@ export async function GET(
 
     // === E. MICROSOFT ENTRA / OAUTH 2.0 / OIDC ===
     else if (provider === "microsoft") {
-      const clientId = process.env.MICROSOFT_CLIENT_ID!;
-      const clientSecret = process.env.MICROSOFT_CLIENT_SECRET!;
 
       const tokenRes = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", {
         method: "POST",

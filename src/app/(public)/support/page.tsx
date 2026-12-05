@@ -6,12 +6,17 @@ import {
   CheckCircle2, AlertCircle, RefreshCw, X 
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import {
+  TicketAttachmentGallery,
+  TicketImagePicker,
+} from "@/components/support/TicketAttachments";
 
 export default function SupportPage() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTicket, setActiveTicket] = useState<any | null>(null);
   const [replyMessage, setReplyMessage] = useState("");
+  const [replyImages, setReplyImages] = useState<string[]>([]);
   const [sendingReply, setSendingReply] = useState(false);
 
   // New ticket modal state
@@ -20,6 +25,7 @@ export default function SupportPage() {
   const [newCategory, setNewCategory] = useState("TECHNICAL");
   const [newPriority, setNewPriority] = useState("NORMAL");
   const [newMessage, setNewMessage] = useState("");
+  const [newImages, setNewImages] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +61,7 @@ export default function SupportPage() {
           category: newCategory,
           priority: newPriority,
           message: newMessage,
+          attachments: newImages,
         }),
       });
 
@@ -64,6 +71,7 @@ export default function SupportPage() {
       setCreateModalOpen(false);
       setNewSubject("");
       setNewMessage("");
+      setNewImages([]);
       fetchTickets();
     } catch (err: any) {
       setError(err.message || "Lỗi tạo ticket");
@@ -74,7 +82,7 @@ export default function SupportPage() {
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyMessage.trim() || !activeTicket) return;
+    if ((!replyMessage.trim() && replyImages.length === 0) || !activeTicket) return;
     setSendingReply(true);
 
     try {
@@ -84,6 +92,7 @@ export default function SupportPage() {
         body: JSON.stringify({
           ticketId: activeTicket.id,
           message: replyMessage,
+          attachments: replyImages,
         }),
       });
 
@@ -92,6 +101,7 @@ export default function SupportPage() {
 
       setActiveTicket(data.ticket);
       setReplyMessage("");
+      setReplyImages([]);
       fetchTickets();
     } catch (err: any) {
       alert("Lỗi: " + err.message);
@@ -213,7 +223,8 @@ export default function SupportPage() {
                           ? "bg-brand-primary/10 border border-brand-primary/20 text-white rounded-tl-none"
                           : "bg-dark-bg border border-dark-border text-dark-text rounded-tr-none"
                       }`}>
-                        {m.message}
+                        <p className="whitespace-pre-line">{m.message}</p>
+                        <TicketAttachmentGallery rawAttachments={m.attachments} />
                       </div>
                     </div>
                   );
@@ -221,22 +232,25 @@ export default function SupportPage() {
               </div>
 
               {/* Reply Box */}
-              <form onSubmit={handleSendReply} className="pt-3 border-t border-dark-border flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Nhập câu trả lời phản hồi..."
-                  value={replyMessage}
-                  onChange={(e) => setReplyMessage(e.target.value)}
-                  className="flex-1 px-4 py-2.5 bg-dark-bg border border-dark-border rounded-xl text-xs text-white placeholder-dark-muted focus:outline-none focus:border-brand-primary"
-                />
-                <button
-                  type="submit"
-                  disabled={sendingReply || !replyMessage.trim()}
-                  className="px-4 py-2.5 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{sendingReply ? "Đang gửi..." : "Gửi"}</span>
-                </button>
+              <form onSubmit={handleSendReply} className="pt-3 border-t border-dark-border space-y-2.5">
+                <TicketImagePicker images={replyImages} onChange={setReplyImages} compact />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nhập câu trả lời phản hồi..."
+                    value={replyMessage}
+                    onChange={(e) => setReplyMessage(e.target.value)}
+                    className="flex-1 px-4 py-2.5 bg-dark-bg border border-dark-border rounded-xl text-xs text-white placeholder-dark-muted focus:outline-none focus:border-brand-primary"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingReply || (!replyMessage.trim() && replyImages.length === 0)}
+                    className="px-4 py-2.5 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{sendingReply ? "Đang gửi..." : "Gửi"}</span>
+                  </button>
+                </div>
               </form>
 
             </div>
@@ -319,6 +333,8 @@ export default function SupportPage() {
                   className="w-full p-3 bg-dark-bg border border-dark-border rounded-xl text-xs text-white"
                 />
               </div>
+
+              <TicketImagePicker images={newImages} onChange={setNewImages} />
 
               <button
                 type="submit"

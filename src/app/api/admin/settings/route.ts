@@ -3,23 +3,38 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
 import { getAdmin2FaEmail, sendAdminSecurityAlertEmail } from "@/lib/mailer";
+import { getLiveSepayConfig } from "@/lib/payment/sepay";
+import { getLiveDoithecaoCredentials } from "@/lib/card-service";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const auth = await requireAdminSession(req);
   if (!auth.ok) return auth.response;
 
-  const settings = await prisma.websiteSetting.findMany();
-  const provider = await prisma.paymentProvider.findFirst({
-    where: { code: "VIETQR" },
-  });
+  const [settings, provider, liveSepay, liveCard] = await Promise.all([
+    prisma.websiteSetting.findMany(),
+    prisma.paymentProvider.findFirst({ where: { code: "VIETQR" } }),
+    getLiveSepayConfig(),
+    getLiveDoithecaoCredentials(),
+  ]);
+
+  const rawSettings = Object.fromEntries(settings.map((s) => [s.key, s.value]));
 
   return NextResponse.json({
-    settings: Object.fromEntries(settings.map((s) => [s.key, s.value])),
+    settings: {
+      ...rawSettings,
+      BANK_BIN: rawSettings.BANK_BIN || liveSepay.bankBin,
+      SEPAY_USER_API_TOKEN: rawSettings.SEPAY_USER_API_TOKEN || liveSepay.userApiToken,
+      CARD_PARTNER_ID: rawSettings.CARD_PARTNER_ID || liveCard.partnerId,
+      CARD_PARTNER_KEY: rawSettings.CARD_PARTNER_KEY || liveCard.partnerKey,
+      CARD_GATEWAY_URL: rawSettings.CARD_GATEWAY_URL || liveCard.endpoint,
+    },
     bankConfig: {
-      bankName: provider?.bankName || "MBBank",
-      bankAccount: provider?.bankAccount || "999988886666",
-      bankAccountName: provider?.bankAccountName || "ROBLOX ASSET MARKETPLACE",
-      webhookSecret: provider?.webhookSecret || "whsec_rbxmarket_super_secure_secret_2026",
+      bankName: liveSepay.bankName || provider?.bankName || "MBBank",
+      bankAccount: liveSepay.bankAccount,
+      bankAccountName: liveSepay.bankAccountName,
+      webhookSecret: liveSepay.webhookApiKey,
     },
   });
 }
@@ -43,15 +58,40 @@ export async function POST(req: NextRequest) {
     }
 
     if (bankConfig) {
-      await prisma.paymentProvider.updateMany({
+      await prisma.paymentProvider.upsert({
         where: { code: "VIETQR" },
-        data: {
+        update: {
+          bankName: bankConfig.bankName,
+          bankAccount: bankConfig.bankAccount,
+          bankAccountName: bankConfig.bankAccountName,
+          webhookSecret: bankConfig.webhookSecret,
+        },
+        create: {
+          code: "VIETQR",
+          name: "VietQR SePay",
+          isActive: true,
+          isSandbox: false,
           bankName: bankConfig.bankName,
           bankAccount: bankConfig.bankAccount,
           bankAccountName: bankConfig.bankAccountName,
           webhookSecret: bankConfig.webhookSecret,
         },
       });
+      const syncPairs: Array<[string, string]> = [
+        ["BANK_NAME", String(bankConfig.bankName || "")],
+        ["BANK_ACCOUNT", String(bankConfig.bankAccount || "")],
+        ["BANK_ACCOUNT_NAME", String(bankConfig.bankAccountName || "")],
+        ["SEPAY_API_KEY", String(bankConfig.webhookSecret || "")],
+      ];
+      for (const [k, v] of syncPairs) {
+        if (v) {
+          await prisma.websiteSetting.upsert({
+            where: { key: k },
+            update: { value: v },
+            create: { key: k, value: v },
+          });
+        }
+      }
     }
 
     await recordAdminLog({

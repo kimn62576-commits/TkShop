@@ -55,6 +55,7 @@ model User {
   commissionsGenerated ReferralCommission[] @relation("BuyerCommissions")
   sellerFollowers     SellerFollow[]       @relation("SellerFollowers")
   followingSellers    SellerFollow[]       @relation("FollowingSellers")
+  productQuestions    ProductQuestion[]
 
   @@map("users")
 }
@@ -173,6 +174,8 @@ model Product {
   wishlists          Wishlist[]
   downloadLogs       DownloadLog[]
   licenses           ProductLicense[]
+  questions          ProductQuestion[]
+  bundleItems        ProductBundleItem[]
 
   @@index([sellerId])
   @@index([status])
@@ -425,11 +428,89 @@ model Banner {
   link      String?
   imageUrl  String
   badgeText String?
+  placement String   @default("HERO") // HERO, TOP_BAR
   isActive  Boolean  @default(true)
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
 
   @@map("banners")
+}
+
+model NewsArticle {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  title        String
+  summary      String
+  category     String   @default("THÔNG BÁO")
+  readTime     String   @default("3 phút đọc")
+  authorName   String   @default("TKSHOP Team")
+  authorRole   String   @default("Ban Quản Trị @ TKSHOP.VN")
+  authorAvatar String?  @default("/tkshop-logo-animated-sm.webp")
+  imageUrl     String
+  tags         String   @default("[]") // JSON array
+  contentJson  String   // JSON matching article content or markdown
+  featured     Boolean  @default(false)
+  isPublished  Boolean  @default(true)
+  publishedAt  DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([isPublished, publishedAt])
+  @@map("news_articles")
+}
+
+model ProductQuestion {
+  id             String    @id @default(cuid())
+  productId      String
+  userId         String
+  question       String
+  answer         String?
+  answeredById   String?
+  answeredByName String?
+  answeredByRole String?
+  answeredAt     DateTime?
+  isPinned       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@map("product_questions")
+}
+
+model ProductBundle {
+  id              String              @id @default(cuid())
+  title           String
+  slug            String              @unique
+  description     String?
+  badgeText       String?             @default("COMBO TIẾT KIỆM")
+  discountPercent Int                 @default(20)
+  isActive        Boolean             @default(true)
+  isFeatured      Boolean             @default(true)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  items           ProductBundleItem[]
+
+  @@index([isActive])
+  @@map("product_bundles")
+}
+
+model ProductBundleItem {
+  id        String        @id @default(cuid())
+  bundleId  String
+  productId String
+  sortOrder Int           @default(0)
+
+  bundle    ProductBundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([bundleId, productId])
+  @@map("product_bundle_items")
 }
 
 model Notification {

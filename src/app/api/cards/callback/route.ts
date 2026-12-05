@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import {
   handleCardCallbackResult,
   checkDoithecaoCardStatus,
-  getDoithecaoCredentials,
+  getLiveDoithecaoCredentials,
   md5,
 } from "@/lib/card-service";
 
@@ -76,7 +76,7 @@ async function handleCallback(req: NextRequest) {
       );
     }
 
-    const { partnerKey } = getDoithecaoCredentials();
+    const { partnerKey } = await getLiveDoithecaoCredentials();
     const codeParam = (params.code || params.card_code || "").toString();
     const serialParam = (params.serial || params.card_seri || "").toString();
 

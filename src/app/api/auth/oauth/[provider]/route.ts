@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import {
+  getOAuthProviderCredentials,
+  OAUTH_PROVIDERS,
+  OAuthProvider,
+} from "@/lib/oauth-config";
 
-// Danh sách các nhà cung cấp OAuth 2.0 / OpenID Connect được hỗ trợ
-const SUPPORTED_PROVIDERS = ["google", "discord", "facebook", "github", "microsoft"] as const;
-type Provider = (typeof SUPPORTED_PROVIDERS)[number];
+export const dynamic = "force-dynamic";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: { provider: string } }
 ) {
-  const provider = params.provider.toLowerCase() as Provider;
+  const provider = params.provider.toLowerCase() as OAuthProvider;
 
-  if (!SUPPORTED_PROVIDERS.includes(provider)) {
+  if (!OAUTH_PROVIDERS.includes(provider)) {
     return NextResponse.redirect(
       new URL(`/login?error=${encodeURIComponent(`Nhà cung cấp đăng nhập "${params.provider}" không được hỗ trợ.`)}`, req.url)
     );
@@ -25,97 +28,72 @@ export async function GET(
 
   // Tạo CSRF State ngẫu nhiên bằng mật mã học (Cryptographically Secure)
   const state = crypto.randomBytes(24).toString("hex");
+  const { clientId, configured } = await getOAuthProviderCredentials(provider);
 
   let authUrl: string | null = null;
   let missingConfigMessage: string | null = null;
 
-  switch (provider) {
-    case "google": {
-      const clientId = process.env.GOOGLE_CLIENT_ID;
-      const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-      if (!clientId || !clientSecret) {
-        missingConfigMessage = "Chưa cấu hình GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET trong file .env.";
+  if (!configured) {
+    missingConfigMessage = `Chức năng đăng nhập nhanh ${provider.toUpperCase()} chưa được bật. Quản trị viên cần điền Client ID & Secret trong Cài Đặt Hệ Thống (/admin/settings).`;
+  } else {
+    switch (provider) {
+      case "google": {
+        const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+        url.searchParams.set("client_id", clientId);
+        url.searchParams.set("redirect_uri", callbackUrl);
+        url.searchParams.set("response_type", "code");
+        url.searchParams.set("scope", "openid email profile");
+        url.searchParams.set("access_type", "offline");
+        url.searchParams.set("prompt", "select_account");
+        url.searchParams.set("state", state);
+        authUrl = url.toString();
         break;
       }
-      const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-      url.searchParams.set("client_id", clientId);
-      url.searchParams.set("redirect_uri", callbackUrl);
-      url.searchParams.set("response_type", "code");
-      url.searchParams.set("scope", "openid email profile");
-      url.searchParams.set("access_type", "offline");
-      url.searchParams.set("prompt", "select_account");
-      url.searchParams.set("state", state);
-      authUrl = url.toString();
-      break;
-    }
 
-    case "discord": {
-      const clientId = process.env.DISCORD_CLIENT_ID;
-      const clientSecret = process.env.DISCORD_CLIENT_SECRET;
-      if (!clientId || !clientSecret) {
-        missingConfigMessage = "Chưa cấu hình DISCORD_CLIENT_ID và DISCORD_CLIENT_SECRET trong file .env.";
+      case "discord": {
+        const url = new URL("https://discord.com/api/oauth2/authorize");
+        url.searchParams.set("client_id", clientId);
+        url.searchParams.set("redirect_uri", callbackUrl);
+        url.searchParams.set("response_type", "code");
+        url.searchParams.set("scope", "identify email");
+        url.searchParams.set("prompt", "consent");
+        url.searchParams.set("state", state);
+        authUrl = url.toString();
         break;
       }
-      const url = new URL("https://discord.com/api/oauth2/authorize");
-      url.searchParams.set("client_id", clientId);
-      url.searchParams.set("redirect_uri", callbackUrl);
-      url.searchParams.set("response_type", "code");
-      url.searchParams.set("scope", "identify email");
-      url.searchParams.set("prompt", "consent");
-      url.searchParams.set("state", state);
-      authUrl = url.toString();
-      break;
-    }
 
-    case "facebook": {
-      const clientId = process.env.FACEBOOK_CLIENT_ID || process.env.FACEBOOK_APP_ID;
-      const clientSecret = process.env.FACEBOOK_CLIENT_SECRET || process.env.FACEBOOK_APP_SECRET;
-      if (!clientId || !clientSecret) {
-        missingConfigMessage = "Chưa cấu hình FACEBOOK_CLIENT_ID và FACEBOOK_CLIENT_SECRET trong file .env.";
+      case "facebook": {
+        const url = new URL("https://www.facebook.com/v19.0/dialog/oauth");
+        url.searchParams.set("client_id", clientId);
+        url.searchParams.set("redirect_uri", callbackUrl);
+        url.searchParams.set("response_type", "code");
+        url.searchParams.set("scope", "email,public_profile");
+        url.searchParams.set("state", state);
+        authUrl = url.toString();
         break;
       }
-      const url = new URL("https://www.facebook.com/v19.0/dialog/oauth");
-      url.searchParams.set("client_id", clientId);
-      url.searchParams.set("redirect_uri", callbackUrl);
-      url.searchParams.set("response_type", "code");
-      url.searchParams.set("scope", "email,public_profile");
-      url.searchParams.set("state", state);
-      authUrl = url.toString();
-      break;
-    }
 
-    case "github": {
-      const clientId = process.env.GITHUB_CLIENT_ID;
-      const clientSecret = process.env.GITHUB_CLIENT_SECRET;
-      if (!clientId || !clientSecret) {
-        missingConfigMessage = "Chưa cấu hình GITHUB_CLIENT_ID và GITHUB_CLIENT_SECRET trong file .env.";
+      case "github": {
+        const url = new URL("https://github.com/login/oauth/authorize");
+        url.searchParams.set("client_id", clientId);
+        url.searchParams.set("redirect_uri", callbackUrl);
+        url.searchParams.set("scope", "read:user user:email");
+        url.searchParams.set("state", state);
+        authUrl = url.toString();
         break;
       }
-      const url = new URL("https://github.com/login/oauth/authorize");
-      url.searchParams.set("client_id", clientId);
-      url.searchParams.set("redirect_uri", callbackUrl);
-      url.searchParams.set("scope", "read:user user:email");
-      url.searchParams.set("state", state);
-      authUrl = url.toString();
-      break;
-    }
 
-    case "microsoft": {
-      const clientId = process.env.MICROSOFT_CLIENT_ID;
-      const clientSecret = process.env.MICROSOFT_CLIENT_SECRET;
-      if (!clientId || !clientSecret) {
-        missingConfigMessage = "Chưa cấu hình MICROSOFT_CLIENT_ID và MICROSOFT_CLIENT_SECRET trong file .env.";
+      case "microsoft": {
+        const url = new URL("https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
+        url.searchParams.set("client_id", clientId);
+        url.searchParams.set("redirect_uri", callbackUrl);
+        url.searchParams.set("response_type", "code");
+        url.searchParams.set("scope", "openid email profile User.Read");
+        url.searchParams.set("prompt", "select_account");
+        url.searchParams.set("state", state);
+        authUrl = url.toString();
         break;
       }
-      const url = new URL("https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
-      url.searchParams.set("client_id", clientId);
-      url.searchParams.set("redirect_uri", callbackUrl);
-      url.searchParams.set("response_type", "code");
-      url.searchParams.set("scope", "openid email profile User.Read");
-      url.searchParams.set("prompt", "select_account");
-      url.searchParams.set("state", state);
-      authUrl = url.toString();
-      break;
     }
   }
 

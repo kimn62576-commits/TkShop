@@ -3,12 +3,17 @@
 import React, { useState, useEffect } from "react";
 import { MessageSquare, Send, CheckCircle2, AlertCircle, RefreshCw, X } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import {
+  TicketAttachmentGallery,
+  TicketImagePicker,
+} from "@/components/support/TicketAttachments";
 
 export default function AdminTicketsPage() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTicket, setActiveTicket] = useState<any | null>(null);
   const [replyMessage, setReplyMessage] = useState("");
+  const [replyImages, setReplyImages] = useState<string[]>([]);
   const [targetStatus, setTargetStatus] = useState("IN_PROGRESS");
   const [sending, setSending] = useState(false);
 
@@ -44,6 +49,7 @@ export default function AdminTicketsPage() {
         body: JSON.stringify({
           ticketId: activeTicket.id,
           message: replyMessage.trim() || undefined,
+          attachments: replyImages,
           status: targetStatus,
         }),
       });
@@ -53,6 +59,7 @@ export default function AdminTicketsPage() {
 
       setActiveTicket(data.ticket);
       setReplyMessage("");
+      setReplyImages([]);
       fetchTickets();
       alert("Đã cập nhật phản hồi ticket!");
     } catch (err: any) {
@@ -171,7 +178,8 @@ export default function AdminTicketsPage() {
                           ? "bg-brand-primary/20 border border-brand-primary/30 text-white rounded-tr-none"
                           : "bg-dark-bg border border-dark-border text-dark-text rounded-tl-none"
                       }`}>
-                        {m.message}
+                        <p className="whitespace-pre-line">{m.message}</p>
+                        <TicketAttachmentGallery rawAttachments={m.attachments} />
                       </div>
                     </div>
                   );
@@ -180,6 +188,7 @@ export default function AdminTicketsPage() {
 
               {/* Reply Form */}
               <form onSubmit={handleSendReply} className="pt-3 border-t border-dark-border space-y-3">
+                <TicketImagePicker images={replyImages} onChange={setReplyImages} compact />
                 <textarea
                   rows={3}
                   placeholder="Nhập nội dung phản hồi chính thức cho khách hàng..."

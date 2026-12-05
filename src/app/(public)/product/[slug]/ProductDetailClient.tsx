@@ -19,12 +19,16 @@ import { useCart } from "@/components/cart/CartContext";
 import ProductCard from "@/components/marketplace/ProductCard";
 import PurchaseModal from "@/components/marketplace/PurchaseModal";
 import DepositModal from "@/components/wallet/DepositModal";
+import ProductFlashBanner from "@/components/marketplace/ProductFlashBanner";
+import ProductQASection from "@/components/marketplace/ProductQASection";
+import BundleShowcase from "@/components/home/BundleShowcase";
 
 interface ProductDetailClientProps {
   product: any;
   isPurchased: boolean;
   currentUser: any;
   relatedProducts: any[];
+  bundles?: any[];
 }
 
 export default function ProductDetailClient({
@@ -32,6 +36,7 @@ export default function ProductDetailClient({
   isPurchased: initialPurchased,
   currentUser,
   relatedProducts,
+  bundles = [],
 }: ProductDetailClientProps) {
   const { addItem, isInCart } = useCart();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -304,6 +309,16 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           </div>
 
           {/* Giá Bán & Ghi Chú Giao Hàng Số */}
+          {flashActive && product.flashSaleEndsAt && (
+            <ProductFlashBanner
+              endsAt={String(product.flashSaleEndsAt)}
+              discountPercent={
+                compareOriginal && compareOriginal > selectedPrice
+                  ? Math.round(((compareOriginal - selectedPrice) / compareOriginal) * 100)
+                  : 0
+              }
+            />
+          )}
           <div className="space-y-1 pt-2 border-t border-slate-200">
             <div className="flex items-baseline gap-3 flex-wrap">
               <span className={`text-3xl font-semibold ${flashActive ? "text-rose-500" : "text-slate-900"}`}>
@@ -888,6 +903,18 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           </p>
         ) : null}
       </section>
+
+      {/* 06B. COMBO MUA GÓI LIÊN QUAN NẾU CÓ */}
+      {bundles && bundles.length > 0 && (
+        <BundleShowcase bundles={bundles} compact />
+      )}
+
+      {/* 06C. HỎI ĐÁP KỸ THUẬT (Q&A) */}
+      <ProductQASection
+        productId={product.id}
+        sellerId={product.sellerId}
+        currentUser={currentUser}
+      />
 
       {/* 07. BANNER KÊU GỌI HÀNH ĐỘNG "HOÀN THIỆN TRẢI NGHIỆM PHÁT TRIỂN" (MẪU OXARYN) */}
       <section className="bg-[#4F6BFF] rounded-lg p-10 sm:p-14 text-center text-white space-y-4 shadow-card">

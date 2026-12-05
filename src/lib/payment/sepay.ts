@@ -1,3 +1,4 @@
+import { prisma } from "../prisma";
 import { processDepositCompletion } from "./adapter";
 
 export const SEPAY_DEFAULTS = {
@@ -39,6 +40,61 @@ export function getSepayConfig() {
 }
 
 /**
+ * Lấy cấu hình SePay/VietQR ưu tiên từ DB (Admin Settings + PaymentProvider), fallback sang Env & Defaults
+ */
+export async function getLiveSepayConfig() {
+  const envCfg = getSepayConfig();
+  try {
+    const [settingsRows, provider] = await Promise.all([
+      prisma.websiteSetting.findMany({
+        where: {
+          key: {
+            in: [
+              "BANK_NAME",
+              "BANK_BIN",
+              "BANK_ACCOUNT",
+              "BANK_ACCOUNT_NAME",
+              "SEPAY_API_KEY",
+              "SEPAY_USER_API_TOKEN",
+            ],
+          },
+        },
+        select: { key: true, value: true },
+      }),
+      prisma.paymentProvider.findFirst({ where: { code: "VIETQR" } }),
+    ]);
+
+    const dbMap = Object.fromEntries(settingsRows.map((s) => [s.key, s.value.trim()]));
+    const dbAcc =
+      provider?.bankAccount && provider.bankAccount !== "999988886666"
+        ? provider.bankAccount.trim()
+        : "";
+    const dbAccName =
+      provider?.bankAccountName &&
+      provider.bankAccountName !== "ROBLOX ASSET MARKETPLACE"
+        ? provider.bankAccountName.trim()
+        : "";
+    const dbWebhook =
+      provider?.webhookSecret &&
+      provider.webhookSecret !== "whsec_rbxmarket_super_secure_secret_2026"
+        ? provider.webhookSecret.trim()
+        : "";
+
+    return {
+      bankName: dbMap.BANK_NAME || (dbAcc ? provider?.bankName : "") || envCfg.bankName,
+      bankBin: dbMap.BANK_BIN || envCfg.bankBin,
+      bankAccount: dbMap.BANK_ACCOUNT || dbAcc || envCfg.bankAccount,
+      bankAccountName: dbMap.BANK_ACCOUNT_NAME || dbAccName || envCfg.bankAccountName,
+      webhookApiKey: dbMap.SEPAY_API_KEY || dbWebhook || envCfg.webhookApiKey,
+      userApiToken: dbMap.SEPAY_USER_API_TOKEN || envCfg.userApiToken,
+      providerWebhookSecret: provider?.webhookSecret?.trim() || "",
+    };
+  } catch {
+    return { ...envCfg, providerWebhookSecret: "" };
+  }
+}
+
+/**
  * Sinh mã giao dịch chuẩn SePay (tiền tố TKS + 8 chữ số nguyên -> khớp cấu trúc TKS 3-10 số)
  */
 export function generateDepositCode(): string {
@@ -70,7 +126,7 @@ export function extractDepositCode(
  * Chủ động lấy danh sách giao dịch ngân hàng gần nhất từ SePay User API
  */
 export async function fetchSepayTransactions(limit = 15): Promise<SepayTransaction[] | null> {
-  const { bankAccount, userApiToken } = getSepayConfig();
+  const { bankAccount, userApiToken } = await getLiveSepayConfig();
   if (!userApiToken) return null;
 
   const url = `https://my.sepay.vn/userapi/transactions/list?account_number=${encodeURIComponent(

@@ -8,8 +8,22 @@ const ticketSchema = z.object({
   subject: z.string().min(5, "Tiêu đề ít nhất 5 ký tự"),
   category: z.enum(["BILLING", "TECHNICAL", "ASSET_ISSUE", "GENERAL"]),
   priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
-  message: z.string().min(10, "Nội dung ít nhất 10 ký tự"),
+  message: z.string().min(5, "Nội dung ít nhất 5 ký tự"),
+  attachments: z.array(z.string().max(800000)).max(4).optional(),
 });
+
+function sanitizeAttachments(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((x) => String(x || "").trim())
+    .filter(
+      (s) =>
+        s.length > 0 &&
+        s.length <= 800000 &&
+        (s.startsWith("data:image/") || s.startsWith("https://"))
+    )
+    .slice(0, 4);
+}
 
 export async function GET(req: NextRequest) {
   const session = await getSessionFromRequest(req);
@@ -51,6 +65,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { subject, category, priority, message } = validated.data;
+  const attachments = sanitizeAttachments(validated.data.attachments);
   const ticketNumber = `TCK-${Math.floor(1000 + Math.random() * 9000)}`;
 
   const ticket = await prisma.supportTicket.create({
@@ -67,11 +82,13 @@ export async function POST(req: NextRequest) {
           senderName: session.displayName,
           senderRole: session.role,
           message,
+          ...(attachments.length > 0 && { attachments: JSON.stringify(attachments) }),
         },
       },
     },
     include: {
-      messages: true,
+      messages: { orderBy: { createdAt: "asc" } },
+      user: { include: { profile: true } },
     },
   });
 
@@ -88,7 +105,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { ticketId, message, status } = await req.json();
+  const { ticketId, message, status, attachments: rawAttachments } = await req.json();
   if (!ticketId) {
     return NextResponse.json({ error: "Ticket ID required" }, { status: 400 });
   }
@@ -107,15 +124,18 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Update status or add reply
-  if (message) {
+  const attachments = sanitizeAttachments(rawAttachments);
+  const cleanMsg = typeof message === "string" ? message.trim() : "";
+
+  if (cleanMsg || attachments.length > 0) {
     await prisma.supportMessage.create({
       data: {
         ticketId,
         senderId: session.id,
         senderName: session.displayName,
         senderRole: session.role,
-        message,
+        message: cleanMsg || "(Đính kèm ảnh chụp màn hình)",
+        ...(attachments.length > 0 && { attachments: JSON.stringify(attachments) }),
       },
     });
   }
@@ -124,8 +144,23 @@ export async function PUT(req: NextRequest) {
   const updatedTicket = await prisma.supportTicket.update({
     where: { id: ticketId },
     data: { status: newStatus },
-    include: { messages: true },
+    include: {
+      messages: { orderBy: { createdAt: "asc" } },
+      user: { include: { profile: true } },
+    },
   });
+
+  if (isAdmin && ticket.userId !== session.id) {
+    await prisma.notification.create({
+      data: {
+        userId: ticket.userId,
+        title: `Ticket ${ticket.ticketNumber} có phản hồi mới`,
+        message: cleanMsg ? cleanMsg.slice(0, 100) : "Admin đã gửi phản hồi kèm ảnh chụp.",
+        type: "INFO",
+        link: "/support",
+      },
+    });
+  }
 
   return NextResponse.json({
     success: true,

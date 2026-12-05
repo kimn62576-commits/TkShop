@@ -68,6 +68,7 @@ export default function WalletPage() {
   const [activeTab, setActiveTab] = useState<"ALL" | "WALLET" | "VIETQR" | "CARD" | "ORDERS">("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "SUCCESS" | "PENDING" | "FAILED">("ALL");
   const [cancellingCode, setCancellingCode] = useState<string | null>(null);
+  const [syncingPending, setSyncingPending] = useState(false);
 
   const fetchUserData = useCallback(async () => {
     try {
@@ -112,6 +113,48 @@ export default function WalletPage() {
   useEffect(() => {
     fetchUserData();
   }, [fetchUserData]);
+
+  const syncPendingTransactions = useCallback(async (showSpinner = false) => {
+    if (!userData) return;
+    const pendingDeposits = (userData.deposits || []).filter((d: any) => d.status === "PENDING").slice(0, 3);
+    const hasPendingCards = (userData.cardDeposits || []).some((c: any) => c.status === "PENDING");
+    if (pendingDeposits.length === 0 && !hasPendingCards && !showSpinner) return;
+
+    if (showSpinner) setSyncingPending(true);
+    try {
+      let updated = false;
+      for (const d of pendingDeposits) {
+        const res = await fetch(`/api/wallet/deposit?code=${encodeURIComponent(d.transactionCode)}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (json.isCompleted || (json.deposit && json.deposit.status !== "PENDING")) {
+          updated = true;
+        }
+      }
+      if (hasPendingCards) {
+        const cRes = await fetch("/api/cards/history?sync=1", { cache: "no-store" });
+        if (cRes.ok) updated = true;
+      }
+      if (updated || showSpinner) {
+        await fetchUserData();
+        window.dispatchEvent(new Event("refreshUser"));
+      }
+    } finally {
+      if (showSpinner) setSyncingPending(false);
+    }
+  }, [userData, fetchUserData]);
+
+  const hasAnyPending = Boolean(
+    userData?.deposits?.some((d: any) => d.status === "PENDING") ||
+      userData?.cardDeposits?.some((c: any) => c.status === "PENDING")
+  );
+
+  useEffect(() => {
+    if (!hasAnyPending) return;
+    const timer = setInterval(() => {
+      syncPendingTransactions(false);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [hasAnyPending, syncPendingTransactions]);
 
   const handleCancelDeposit = async (code: string) => {
     setCancellingCode(code);
@@ -235,11 +278,12 @@ export default function WalletPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={fetchUserData}
-            className="px-3 py-2 bg-[#162036] hover:bg-[#1E2B48] border border-[#263554] text-xs font-mono text-[#CBD5E1] rounded-xl flex items-center gap-1.5"
+            onClick={() => syncPendingTransactions(true)}
+            disabled={syncingPending}
+            className="px-3 py-2 bg-[#162036] hover:bg-[#1E2B48] border border-[#263554] text-xs font-mono text-[#CBD5E1] rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Đồng bộ</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${syncingPending || hasAnyPending ? "animate-spin text-sky-400" : ""}`} />
+            <span>{syncingPending ? "Đang đối soát..." : hasAnyPending ? "Đang theo dõi realtime" : "Đồng bộ"}</span>
           </button>
           <button
             onClick={() => setDepositModalOpen(true)}

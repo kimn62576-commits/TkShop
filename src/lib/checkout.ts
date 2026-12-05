@@ -8,6 +8,7 @@ import {
   getEffectiveProductPrice,
   LicenseTier,
 } from "@/lib/license";
+import { findBestBundleMatch, getActiveBundles } from "@/lib/bundle-service";
 import { SessionUser } from "@/types";
 
 export interface CheckoutItemInput {
@@ -87,10 +88,15 @@ export async function executeOrderCheckout({
   const subtotal = pricedLines.reduce((sum, l) => sum + l.unitPrice, 0);
   const paidLinesCount = pricedLines.filter((l) => l.unitPrice > 0).length;
 
-  // 1. Giảm giá Combo tự động khi mua >= 2 sản phẩm trả phí trong cùng đơn
+  // 1. Giảm giá Combo tự động (so sánh gói Combo niêm yết vs mức giảm tự động 2/3+ món, chọn ưu đãi cao hơn)
   const comboRate = getComboDiscountRate(paidLinesCount);
-  const comboDiscount =
+  const tierComboDiscount =
     comboRate > 0 && subtotal > 0 ? Math.round((subtotal * comboRate) / 100) : 0;
+
+  const activeBundles = await getActiveBundles();
+  const priceMap = new Map(pricedLines.map((l) => [l.product.id, l.unitPrice]));
+  const matchedBundle = findBestBundleMatch(activeBundles, priceMap);
+  const comboDiscount = Math.max(tierComboDiscount, matchedBundle?.discountAmount || 0);
 
   // 2. Kiểm tra mã giảm giá (Coupon) từ DB
   let coupon: any = null;

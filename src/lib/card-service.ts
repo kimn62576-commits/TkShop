@@ -104,12 +104,35 @@ export function getDoithecaoCredentials() {
 }
 
 /**
+ * Lấy thông tin kết nối Doithecao ưu tiên từ WebsiteSetting (Admin Settings), fallback Env/Defaults
+ */
+export async function getLiveDoithecaoCredentials() {
+  const base = getDoithecaoCredentials();
+  try {
+    const rows = await prisma.websiteSetting.findMany({
+      where: {
+        key: { in: ["CARD_PARTNER_ID", "CARD_PARTNER_KEY", "CARD_GATEWAY_URL"] },
+      },
+      select: { key: true, value: true },
+    });
+    const dbMap = Object.fromEntries(rows.map((r) => [r.key, r.value.trim()]));
+    return {
+      partnerId: dbMap.CARD_PARTNER_ID || base.partnerId,
+      partnerKey: dbMap.CARD_PARTNER_KEY || base.partnerKey,
+      endpoint: dbMap.CARD_GATEWAY_URL || base.endpoint,
+    };
+  } catch {
+    return base;
+  }
+}
+
+/**
  * Lấy bảng chiết khấu & trạng thái thẻ trực tiếp từ cổng thanh toán
  */
 export async function fetchDoithecaoFees(
   partnerIdOverride?: string
 ): Promise<GatewayFeeItem[] | null> {
-  const creds = getDoithecaoCredentials();
+  const creds = await getLiveDoithecaoCredentials();
   const partnerId = partnerIdOverride || creds.partnerId;
   const baseEndpoint = creds.endpoint.replace(/\/+$/, "");
   const url = `${baseEndpoint}/getfee?partner_id=${encodeURIComponent(partnerId)}`;
@@ -264,7 +287,7 @@ async function callGatewayChargingWs(params: {
   partnerKey?: string;
   endpoint?: string;
 }) {
-  const defaults = getDoithecaoCredentials();
+  const defaults = await getLiveDoithecaoCredentials();
   const partnerId = params.partnerId || defaults.partnerId;
   const partnerKey = params.partnerKey || defaults.partnerKey;
   const endpoint = (params.endpoint || defaults.endpoint).replace(/\/+$/, "");

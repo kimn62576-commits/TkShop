@@ -30,6 +30,7 @@ export default function CartDrawer() {
 
   const [user, setUser] = useState<any>(null);
   const [totalDeposited, setTotalDeposited] = useState(0);
+  const [activeBundles, setActiveBundles] = useState<any[]>([]);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
@@ -56,9 +57,16 @@ export default function CartDrawer() {
     setCheckoutError(null);
     const loadSession = async () => {
       try {
-        const res = await fetch("/api/auth/me");
-        const data = await res.json();
+        const [meRes, bundlesRes] = await Promise.all([
+          fetch("/api/auth/me"),
+          fetch("/api/bundles", { cache: "no-store" }),
+        ]);
+        const data = await meRes.json();
         setUser(data.user || null);
+        if (bundlesRes.ok) {
+          const bData = await bundlesRes.json();
+          if (Array.isArray(bData.bundles)) setActiveBundles(bData.bundles);
+        }
         if (data.user) {
           const rw = await fetch("/api/rewards");
           if (rw.ok) {
@@ -86,8 +94,31 @@ export default function CartDrawer() {
   const subtotal = linePrices.reduce((sum, l) => sum + l.unitPrice, 0);
   const paidCount = linePrices.filter((l) => l.unitPrice > 0).length;
   const comboRate = getComboDiscountRate(paidCount);
-  const comboDiscount =
+  const tierComboDiscount =
     comboRate > 0 && subtotal > 0 ? Math.round((subtotal * comboRate) / 100) : 0;
+
+  // Kiểm tra khớp Combo niêm yết
+  const priceMap = new Map(linePrices.map((l) => [l.item.productId, l.unitPrice]));
+  let matchedBundle: { title: string; discountPercent: number; discountAmount: number } | null = null;
+  for (const b of activeBundles) {
+    const pids: string[] = (b.products || []).map((p: any) => p.id);
+    if (pids.length >= 2 && pids.every((id) => priceMap.has(id))) {
+      const sum = pids.reduce((s, id) => s + (priceMap.get(id) || 0), 0);
+      const amt = Math.round((sum * Math.min(80, Math.max(1, Number(b.discountPercent || 0)))) / 100);
+      if (!matchedBundle || amt > matchedBundle.discountAmount) {
+        matchedBundle = {
+          title: b.title,
+          discountPercent: b.discountPercent,
+          discountAmount: amt,
+        };
+      }
+    }
+  }
+  const usingBundle = Boolean(matchedBundle && matchedBundle.discountAmount > tierComboDiscount);
+  const comboDiscount = usingBundle ? matchedBundle!.discountAmount : tierComboDiscount;
+  const effectiveComboLabel = usingBundle
+    ? `${matchedBundle!.title} (-${matchedBundle!.discountPercent}%)`
+    : `Giảm giá Combo (${comboRate}%)`;
   const afterCombo = Math.max(0, subtotal - comboDiscount);
 
   const couponDiscount = appliedCoupon ? Math.min(afterCombo, appliedCoupon.discountAmount) : 0;
@@ -417,8 +448,8 @@ export default function CartDrawer() {
               </div>
               {comboDiscount > 0 && (
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
-                  <span>Giảm giá Combo ({comboRate}%)</span>
-                  <span className="font-mono">-{formatVND(comboDiscount)}</span>
+                  <span className="truncate pr-2">{effectiveComboLabel}</span>
+                  <span className="font-mono flex-shrink-0">-{formatVND(comboDiscount)}</span>
                 </div>
               )}
               {couponDiscount > 0 && (
