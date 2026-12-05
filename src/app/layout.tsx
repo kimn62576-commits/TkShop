@@ -20,8 +20,20 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
+const rawSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
+const isLocalhostUrl =
+  !rawSiteUrl || rawSiteUrl.includes("localhost") || rawSiteUrl.includes("127.0.0.1");
+const prodDomain = (
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+  process.env.VERCEL_URL ||
+  "tk-shop-sooty.vercel.app"
+).replace(/^https?:\/\//, "");
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://tk-shop-sooty.vercel.app";
+  process.env.NODE_ENV === "production" && isLocalhostUrl
+    ? `https://${prodDomain}`
+    : isLocalhostUrl
+      ? "https://tk-shop-sooty.vercel.app"
+      : rawSiteUrl;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
