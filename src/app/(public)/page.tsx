@@ -95,6 +95,7 @@ export default async function HomePage() {
           name: pk.name,
           price: pk.price,
           isActive: pk.isActive,
+          coverImageUrl: pk.coverImageUrl,
           itemCount: pk.items.length,
         }))}
       />

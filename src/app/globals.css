@@ -165,3 +165,112 @@ button, input, select, textarea, optgroup {
 .animate-gacha-shine {
   animation: gachaShineSweep 2.6s ease-in-out infinite;
 }
+
+/* Realistic Foil Pack Opening Sequence */
+@keyframes packFloatIdle {
+  0%, 100% {
+    transform: translateY(0px) rotate(-0.6deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(0.6deg);
+  }
+}
+
+@keyframes packChargeShake {
+  0%, 100% { transform: translate(0px, 0px) rotate(0deg) scale(1.02); }
+  15% { transform: translate(-3px, 1px) rotate(-1.6deg) scale(1.04); }
+  30% { transform: translate(3px, -2px) rotate(1.8deg) scale(1.05); }
+  45% { transform: translate(-4px, 2px) rotate(-2deg) scale(1.06); }
+  60% { transform: translate(4px, -1px) rotate(2deg) scale(1.07); }
+  75% { transform: translate(-3px, -2px) rotate(-1.4deg) scale(1.08); }
+  90% { transform: translate(2px, 1px) rotate(1.1deg) scale(1.06); }
+}
+
+@keyframes packTopRipOff {
+  0% {
+    opacity: 1;
+    transform: translate(0px, 0px) rotate(0deg) scale(1);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(-8px, -16px) rotate(-5deg) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-42px, -92px) rotate(-24deg) scale(0.88);
+  }
+}
+
+@keyframes packTearCutSweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.9;
+  }
+  65% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1.06);
+    opacity: 0;
+  }
+}
+
+@keyframes packLightBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) translateY(30px);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.08) translateY(-6px);
+  }
+  100% {
+    opacity: 0.85;
+    transform: scale(1.25) translateY(-16px);
+  }
+}
+
+@keyframes packCardEmergeFlip {
+  0% {
+    opacity: 0;
+    transform: perspective(1000px) translateY(130px) scale(0.32) rotateY(540deg);
+  }
+  45% {
+    opacity: 1;
+    transform: perspective(1000px) translateY(-18px) scale(0.92) rotateY(180deg);
+  }
+  78% {
+    opacity: 1;
+    transform: perspective(1000px) translateY(-6px) scale(1.06) rotateY(-12deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) translateY(0px) scale(1) rotateY(0deg);
+  }
+}
+
+.animate-pack-float {
+  animation: packFloatIdle 4.2s ease-in-out infinite;
+}
+
+.animate-pack-shake {
+  animation: packChargeShake 0.42s linear infinite;
+}
+
+.animate-pack-rip-top {
+  animation: packTopRipOff 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-pack-tear-beam {
+  transform-origin: left center;
+  animation: packTearCutSweep 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-pack-burst {
+  animation: packLightBurst 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-pack-card-emerge {
+  animation: packCardEmergeFlip 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

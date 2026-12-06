@@ -24,6 +24,7 @@ import {
 import { formatVND } from "@/lib/utils";
 import {
   DEFAULT_GACHA_THUMBNAILS,
+  DEFAULT_PACK_COVERS,
   resolvePackItemMeta,
   type GachaRarity,
   type ModelPack,
@@ -48,11 +49,12 @@ const RARITY_OPTIONS: Array<{ value: GachaRarity; label: string }> = [
 ];
 
 const THEME_OPTIONS: Array<{ value: PackTheme; label: string }> = [
-  { value: "sky", label: "Xanh Cyber (Sky)" },
+  { value: "emerald", label: "Xanh Lá Pack Thường (Emerald)" },
+  { value: "sky", label: "Xanh Lam Pack Hiếm (Sky)" },
+  { value: "diamond", label: "Kim Cương Crystal (Diamond)" },
   { value: "amber", label: "Vàng Hoàng Kim (Amber)" },
   { value: "rose", label: "Đỏ Thần Thoại (Rose)" },
   { value: "purple", label: "Tím Huyền Bí (Purple)" },
-  { value: "emerald", label: "Xanh Ngọc (Emerald)" },
 ];
 
 const WHEEL_PRESET_COLORS = [
@@ -349,8 +351,8 @@ export function AdminGachaSettingsPanel() {
           name: `Pack Model Mới #${packs.packs.length + 1}`,
           description: "Mở hòm săn model Roblox cực chất với tỉ lệ rơi minh bạch.",
           badgeText: "MỚI",
-          theme: "purple",
-          coverImageUrl: firstProd?.thumbnail || null,
+          theme: "emerald",
+          coverImageUrl: DEFAULT_PACK_COVERS.THUONG,
           price: 49000,
           acceptTicketCost: 2,
           duplicateCashbackPercent: 60,
@@ -987,12 +989,14 @@ export function AdminGachaSettingsPanel() {
                 0
               );
               const coverThumbs = Array.from(
-                new Set(
-                  pk.items
-                    .map((it) => resolvePackItemMeta(it, productMap).product.thumbnail)
-                    .concat(products.slice(0, 4).map((p) => p.thumbnail))
-                )
-              ).slice(0, 6);
+                new Set<string>([
+                  DEFAULT_PACK_COVERS.THUONG,
+                  DEFAULT_PACK_COVERS.HIEM,
+                  DEFAULT_PACK_COVERS.KIM_CUONG,
+                  ...pk.items.map((it) => resolvePackItemMeta(it, productMap).product.thumbnail),
+                  ...products.slice(0, 4).map((p) => p.thumbnail),
+                ])
+              ).slice(0, 8);
 
               return (
                 <div
@@ -1149,12 +1153,12 @@ export function AdminGachaSettingsPanel() {
                         <span>ẢNH BÌA PACK (Dán URL hoặc bấm chọn nhanh bên dưới)</span>
                       </label>
                       <input
-                        type="url"
+                        type="text"
                         value={pk.coverImageUrl || ""}
                         onChange={(e) =>
                           updatePack(packIdx, { coverImageUrl: e.target.value || null })
                         }
-                        placeholder="https://... (để trống nếu dùng mặc định)"
+                        placeholder="/packs/pack-thuong.png hoặc https://..."
                         className="w-full px-3 py-2 bg-[#0F172A] border border-dark-border rounded-xl text-white"
                       />
                       {coverThumbs.length > 0 && (

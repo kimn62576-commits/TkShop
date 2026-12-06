@@ -160,60 +160,89 @@ export function buildDefaultPacksConfig(products: ProductLite[]): ModelPacksConf
   }
 
   const paid = products.filter((p) => p.price > 0);
-  const pool = paid.length >= 2 ? paid : products;
+  const poolAsc = [...(paid.length >= 2 ? paid : products)].sort((a, b) => a.price - b.price);
+  const poolDesc = [...poolAsc].reverse();
 
-  const starterSlice = pool.slice(0, Math.min(5, pool.length));
-  const vipSlice = pool.slice(Math.max(0, pool.length - Math.min(6, pool.length)));
+  const commonSlice = poolAsc.slice(0, Math.min(5, poolAsc.length));
+  const commonWeights = [38, 28, 18, 11, 5];
+  const commonRarities: GachaRarity[] = ["COMMON", "COMMON", "RARE", "RARE", "EPIC"];
 
-  const starterWeights = [40, 28, 18, 9, 5];
-  const starterRarities: GachaRarity[] = ["COMMON", "COMMON", "RARE", "EPIC", "LEGENDARY"];
+  const rareStart = Math.max(0, Math.floor(poolAsc.length * 0.25));
+  const rareCandidate = poolAsc.slice(rareStart, rareStart + 5);
+  const rareSlice = rareCandidate.length >= 2 ? rareCandidate : poolAsc.slice(0, Math.min(5, poolAsc.length));
+  const rareWeights = [30, 26, 20, 15, 9];
+  const rareRarities: GachaRarity[] = ["RARE", "RARE", "EPIC", "EPIC", "LEGENDARY"];
 
-  const vipWeights = [34, 26, 18, 12, 7, 3];
-  const vipRarities: GachaRarity[] = ["RARE", "RARE", "EPIC", "EPIC", "LEGENDARY", "MYTHIC"];
+  const diamondSlice = poolDesc.slice(0, Math.min(6, poolDesc.length));
+  const diamondWeights = [28, 24, 20, 14, 9, 5];
+  const diamondRarities: GachaRarity[] = [
+    "MYTHIC",
+    "LEGENDARY",
+    "LEGENDARY",
+    "EPIC",
+    "EPIC",
+    "RARE",
+  ];
 
   const packs: ModelPack[] = [
     {
-      id: "pack-starter-studio",
-      name: "Pack Khởi Nghiệp Studio",
+      id: "pack-thuong",
+      name: "Pack Thường",
       description:
-        "Hòm tài nguyên giá rẻ mở ngay cơ hội rước các mẫu Plugin, UI hoặc Map chất lượng với chi phí siêu hời.",
-      badgeText: "GIÁ HỜI",
-      theme: "sky",
-      coverImageUrl: starterSlice[starterSlice.length - 1]?.thumbnail || null,
+        "Túi tài nguyên cơ bản giúp bạn mở khóa các Model, UI & Plugin Roblox chất lượng với chi phí siêu nhẹ.",
+      badgeText: "PACK THƯỜNG",
+      theme: "emerald",
+      coverImageUrl: "/packs/pack-thuong.png",
       price: 39000,
       acceptTicketCost: 2,
       duplicateCashbackPercent: 60,
       isActive: true,
-      items: starterSlice.map((p, idx) => ({
-        id: `sp-item-${idx + 1}`,
+      items: commonSlice.map((p, idx) => ({
+        id: `thuong-item-${idx + 1}`,
         productId: p.id,
-        rarity: starterRarities[idx] || "COMMON",
-        weight: starterWeights[idx] || 10,
+        rarity: commonRarities[idx] || "COMMON",
+        weight: commonWeights[idx] || 10,
+      })),
+    },
+    {
+      id: "pack-hiem",
+      name: "Pack Hiếm",
+      description:
+        "Túi xanh lam cấp Hiếm — gia tăng mạnh tỉ lệ mở trúng Model Sử Thi & Huyền Thoại cho dự án Studio.",
+      badgeText: "PACK HIẾM",
+      theme: "sky",
+      coverImageUrl: "/packs/pack-hiem.png",
+      price: 79000,
+      acceptTicketCost: 4,
+      duplicateCashbackPercent: 65,
+      isActive: true,
+      items: rareSlice.map((p, idx) => ({
+        id: `hiem-item-${idx + 1}`,
+        productId: p.id,
+        rarity: rareRarities[idx] || "RARE",
+        weight: rareWeights[idx] || 12,
+      })),
+    },
+    {
+      id: "pack-kim-cuong",
+      name: "Pack Kim Cương",
+      description:
+        "Phiên bản Kim Cương giới hạn — hội tụ các siêu phẩm RPG, Hệ thống cao cấp & Thần Thoại đắt giá nhất TKShop!",
+      badgeText: "KIM CƯƠNG VIP",
+      theme: "diamond",
+      coverImageUrl: "/packs/pack-kim-cuong.png",
+      price: 150000,
+      acceptTicketCost: 7,
+      duplicateCashbackPercent: 70,
+      isActive: true,
+      items: diamondSlice.map((p, idx) => ({
+        id: `diamond-item-${idx + 1}`,
+        productId: p.id,
+        rarity: diamondRarities[idx] || "EPIC",
+        weight: diamondWeights[idx] || 10,
       })),
     },
   ];
-
-  if (vipSlice.length > 0) {
-    packs.push({
-      id: "pack-vip-mythic",
-      name: "Pack Kho Báu Hoàng Kim VIP",
-      description:
-        "Săn các siêu phẩm Map, Xe độ & Hệ thống cao cấp nhất trên TKShop — tỉ lệ rơi hàng EPIC & LEGENDARY cực cao!",
-      badgeText: "TỈ LỆ CAO",
-      theme: "amber",
-      coverImageUrl: vipSlice[vipSlice.length - 1]?.thumbnail || null,
-      price: 79000,
-      acceptTicketCost: 4,
-      duplicateCashbackPercent: 60,
-      isActive: true,
-      items: vipSlice.map((p, idx) => ({
-        id: `vp-item-${idx + 1}`,
-        productId: p.id,
-        rarity: vipRarities[idx] || "EPIC",
-        weight: vipWeights[idx] || 10,
-      })),
-    });
-  }
 
   return { enabled: true, packs };
 }
@@ -279,7 +308,7 @@ export async function getGachaConfigs(): Promise<{
     try {
       const parsed = JSON.parse(map[GACHA_SETTING_KEYS.PACKS]);
       if (parsed && Array.isArray(parsed.packs)) {
-        const validThemes: PackTheme[] = ["sky", "amber", "rose", "emerald", "purple"];
+        const validThemes: PackTheme[] = ["sky", "amber", "rose", "emerald", "purple", "diamond"];
         packs = {
           enabled: Boolean(parsed.enabled ?? true),
           packs: parsed.packs.map((pk: any, i: number) => ({

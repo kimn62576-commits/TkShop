@@ -1,7 +1,13 @@
 export type GachaRarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC";
 export type WheelRewardType = "PRODUCT" | "WALLET" | "COUPON" | "TICKET" | "CUSTOM" | "NONE";
 export type PackItemType = "PRODUCT" | "WALLET" | "COUPON" | "TICKET" | "CUSTOM";
-export type PackTheme = "sky" | "amber" | "rose" | "emerald" | "purple";
+export type PackTheme = "sky" | "amber" | "rose" | "emerald" | "purple" | "diamond";
+
+export const DEFAULT_PACK_COVERS = {
+  THUONG: "/packs/pack-thuong.png",
+  HIEM: "/packs/pack-hiem.png",
+  KIM_CUONG: "/packs/pack-kim-cuong.png",
+} as const;
 
 export const RARITY_META: Record<
   GachaRarity,

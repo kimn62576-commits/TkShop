@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
@@ -116,6 +117,10 @@ export async function POST(req: NextRequest) {
         where: { key: { in: [GACHA_SETTING_KEYS.WHEEL, GACHA_SETTING_KEYS.PACKS] } },
       });
       const fresh = await getGachaConfigs();
+      try {
+        revalidatePath("/");
+        revalidatePath("/gacha");
+      } catch {}
       return NextResponse.json({
         success: true,
         wheel: buildDefaultWheelConfig(fresh.products),
@@ -159,6 +164,10 @@ export async function POST(req: NextRequest) {
     });
 
     const refreshed = await getGachaConfigs();
+    try {
+      revalidatePath("/");
+      revalidatePath("/gacha");
+    } catch {}
     return NextResponse.json({
       success: true,
       wheel: refreshed.wheel,

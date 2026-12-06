@@ -9,7 +9,7 @@ import type { ModelPack, WheelConfig } from "@/lib/gacha-service";
 interface GachaTeaserSectionProps {
   wheel: Pick<WheelConfig, "enabled" | "freeTicketOnCheckin">;
   packs: Array<
-    Pick<ModelPack, "id" | "name" | "price" | "isActive"> & {
+    Pick<ModelPack, "id" | "name" | "price" | "isActive" | "coverImageUrl"> & {
       items?: Array<{ id: string }>;
       itemCount?: number;
     }
@@ -50,15 +50,25 @@ export default function GachaTeaserSection({ wheel, packs }: GachaTeaserSectionP
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {activePacks.slice(0, 2).map((pk) => (
+          {activePacks.slice(0, 3).map((pk) => (
             <Link
               key={pk.id}
               href="/gacha"
               className="px-3.5 py-2.5 rounded-2xl bg-[#090F1E]/90 hover:bg-[#101A33] border border-slate-700 hover:border-amber-400/60 transition-all flex items-center gap-2.5"
             >
-              <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
-                <Package className="w-4 h-4" />
-              </div>
+              {pk.coverImageUrl ? (
+                <div className="w-8 h-11 rounded-lg bg-slate-950 border border-slate-700/80 flex items-center justify-center overflow-hidden shrink-0 p-0.5">
+                  <img
+                    src={pk.coverImageUrl}
+                    alt={pk.name}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
+                  <Package className="w-4 h-4" />
+                </div>
+              )}
               <div>
                 <p className="text-xs font-bold text-white line-clamp-1">{pk.name}</p>
                 <p className="text-[10px] font-mono text-amber-300">{formatVND(pk.price)}</p>

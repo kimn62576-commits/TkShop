@@ -1,11 +1,27 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Package, Sparkles, Ticket, Wallet, Eye, X, CheckCircle2 } from "lucide-react";
+import {
+  Package,
+  Sparkles,
+  Ticket,
+  Wallet,
+  Eye,
+  X,
+  CheckCircle2,
+  Volume2,
+  VolumeX,
+  FastForward,
+  Scissors,
+} from "lucide-react";
 import { formatVND } from "@/lib/utils";
-import { AdaptiveAspectImage } from "@/components/ui/AutoFitImage";
 import type { GachaRarity, ModelPack, PackTheme } from "@/lib/gacha-shared";
+import {
+  playPackChargeSfx,
+  playPackRevealSfx,
+  playPackTearSfx,
+} from "@/lib/pack-sfx";
 
 export interface EnrichedPackItem {
   id: string;
@@ -14,7 +30,13 @@ export interface EnrichedPackItem {
   rarity: GachaRarity;
   weight: number;
   probabilityPercent: number;
-  rarityMeta: { label: string; color: string; badgeClass: string; borderClass: string; glowClass: string };
+  rarityMeta: {
+    label: string;
+    color: string;
+    badgeClass: string;
+    borderClass: string;
+    glowClass: string;
+  };
   product: {
     id: string;
     title: string;
@@ -40,40 +62,83 @@ interface ModelPackOpenerProps {
   onOpenDeposit?: () => void;
 }
 
+type OpeningPhase = "CHARGING" | "TEARING" | "REVEALING";
+
 const THEME_STYLES: Record<
   PackTheme,
-  { border: string; badge: string; button: string; glow: string }
+  {
+    border: string;
+    badge: string;
+    button: string;
+    glow: string;
+    stageRadial: string;
+    tearBeam: string;
+  }
 > = {
+  emerald: {
+    border: "border-emerald-500/45 hover:border-emerald-400",
+    badge: "bg-gradient-to-r from-emerald-400 to-green-500 text-slate-950",
+    button:
+      "from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 text-slate-950",
+    glow: "from-emerald-500/18 via-transparent to-green-500/10",
+    stageRadial: "rgba(34, 197, 94, 0.28)",
+    tearBeam: "from-emerald-300 via-white to-green-400",
+  },
   sky: {
-    border: "border-sky-500/35 hover:border-sky-400",
-    badge: "bg-sky-500 text-slate-950",
-    button: "from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white",
-    glow: "from-sky-500/15 via-transparent to-blue-500/10",
+    border: "border-sky-500/45 hover:border-sky-400",
+    badge: "bg-gradient-to-r from-sky-400 to-blue-600 text-white",
+    button:
+      "from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 text-white",
+    glow: "from-sky-500/18 via-transparent to-blue-500/10",
+    stageRadial: "rgba(56, 189, 248, 0.3)",
+    tearBeam: "from-sky-300 via-white to-blue-400",
+  },
+  diamond: {
+    border:
+      "border-cyan-200/70 dark:border-cyan-300/60 hover:border-white shadow-[0_0_28px_rgba(165,243,252,0.18)]",
+    badge:
+      "bg-gradient-to-r from-white via-cyan-200 to-rose-200 text-slate-950",
+    button:
+      "from-cyan-300 via-white to-rose-300 hover:from-cyan-200 hover:to-rose-200 text-slate-950",
+    glow: "from-cyan-400/20 via-white/5 to-rose-500/15",
+    stageRadial: "rgba(224, 242, 254, 0.34)",
+    tearBeam: "from-cyan-200 via-white to-rose-300",
   },
   amber: {
     border: "border-amber-500/45 hover:border-amber-400",
     badge: "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950",
-    button: "from-amber-400 via-orange-500 to-amber-400 hover:from-amber-300 hover:to-orange-400 text-slate-950",
+    button:
+      "from-amber-400 via-orange-500 to-amber-400 hover:from-amber-300 hover:to-orange-400 text-slate-950",
     glow: "from-amber-500/20 via-transparent to-orange-500/10",
+    stageRadial: "rgba(245, 158, 11, 0.3)",
+    tearBeam: "from-amber-300 via-white to-orange-400",
   },
   rose: {
     border: "border-rose-500/45 hover:border-rose-400",
     badge: "bg-gradient-to-r from-rose-500 to-pink-600 text-white",
-    button: "from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white",
+    button:
+      "from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white",
     glow: "from-rose-500/20 via-transparent to-pink-500/10",
+    stageRadial: "rgba(244, 63, 94, 0.3)",
+    tearBeam: "from-rose-300 via-white to-pink-400",
   },
   purple: {
     border: "border-purple-500/45 hover:border-purple-400",
     badge: "bg-gradient-to-r from-purple-500 to-indigo-600 text-white",
-    button: "from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white",
+    button:
+      "from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white",
     glow: "from-purple-500/20 via-transparent to-indigo-500/10",
+    stageRadial: "rgba(168, 85, 247, 0.3)",
+    tearBeam: "from-purple-300 via-white to-indigo-400",
   },
-  emerald: {
-    border: "border-emerald-500/45 hover:border-emerald-400",
-    badge: "bg-emerald-500 text-slate-950",
-    button: "from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white",
-    glow: "from-emerald-500/20 via-transparent to-teal-500/10",
-  },
+};
+
+const RARITY_BURST_GLOW: Record<GachaRarity, string> = {
+  COMMON: "rgba(16, 185, 129, 0.48)",
+  RARE: "rgba(56, 189, 248, 0.55)",
+  EPIC: "rgba(168, 85, 247, 0.62)",
+  LEGENDARY: "rgba(245, 158, 11, 0.72)",
+  MYTHIC: "rgba(244, 63, 94, 0.75)",
 };
 
 export default function ModelPackOpener({
@@ -88,17 +153,58 @@ export default function ModelPackOpener({
 }: ModelPackOpenerProps) {
   const [inspectPack, setInspectPack] = useState<EnrichedModelPack | null>(null);
   const [openingPack, setOpeningPack] = useState<EnrichedModelPack | null>(null);
-  const [reelItems, setReelItems] = useState<EnrichedPackItem[]>([]);
-  const [reelTranslateX, setReelTranslateX] = useState(0);
-  const [reelSpinning, setReelSpinning] = useState(false);
+  const [phase, setPhase] = useState<OpeningPhase>("CHARGING");
+  const [pendingOutcome, setPendingOutcome] = useState<any>(null);
+  const [wonCardItem, setWonCardItem] = useState<EnrichedPackItem | null>(null);
+  const [isOpeningBusy, setIsOpeningBusy] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const viewportRef = useRef<HTMLDivElement | null>(null);
 
+  const timersRef = useRef<number[]>([]);
   const ownedSet = useMemo(() => new Set(ownedProductIds), [ownedProductIds]);
 
+  const clearSequenceTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearSequenceTimers();
+  }, []);
+
+  const schedulePhase = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+  };
+
+  const finishOpening = (outcome: any) => {
+    clearSequenceTimers();
+    setOpeningPack(null);
+    setPendingOutcome(null);
+    setWonCardItem(null);
+    setIsOpeningBusy(false);
+    onPackOpened(outcome);
+  };
+
+  const startRipStage = (outcome: any, matchedItem: EnrichedPackItem) => {
+    clearSequenceTimers();
+    setPhase("TEARING");
+    playPackTearSfx(muted);
+
+    schedulePhase(() => {
+      setPhase("REVEALING");
+      playPackRevealSfx(matchedItem.rarity || outcome?.play?.rarity || "RARE", muted);
+    }, 1050);
+
+    schedulePhase(() => {
+      finishOpening(outcome);
+    }, 3450);
+  };
+
   const handleOpenPack = async (pack: EnrichedModelPack, useTicket: boolean) => {
-    if (reelSpinning || pack.items.length === 0) return;
+    if (isOpeningBusy || pack.items.length === 0) return;
     setError(null);
+    setIsOpeningBusy(true);
 
     try {
       const res = await fetch("/api/gacha/pack", {
@@ -111,7 +217,7 @@ export default function ModelPackOpener({
         throw new Error(data.error || "Không thể mở Pack Model");
       }
 
-      const wonItemMatched =
+      const matchedItem: EnrichedPackItem =
         pack.items.find(
           (it) =>
             it.id === data.winningItem?.id ||
@@ -129,43 +235,19 @@ export default function ModelPackOpener({
           product: data.wonProduct,
         };
 
-      // Dựng dải 40 thẻ cuộn unboxing đặt phần tử trúng thưởng cố định tại vị trí index 32
-      const WIN_INDEX = 32;
-      const strip: EnrichedPackItem[] = [];
-      for (let i = 0; i < 40; i++) {
-        if (i === WIN_INDEX) {
-          strip.push(wonItemMatched);
-        } else {
-          strip.push(pack.items[Math.floor(Math.random() * pack.items.length)]);
-        }
-      }
-
+      clearSequenceTimers();
       setInspectPack(null);
       setOpeningPack(pack);
-      setReelItems(strip);
-      setReelTranslateX(0);
-      setReelSpinning(false);
+      setPendingOutcome(data);
+      setWonCardItem(matchedItem);
+      setPhase("CHARGING");
+      playPackChargeSfx(muted);
 
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const vpWidth = viewportRef.current?.clientWidth || 640;
-          const cardWidth = 148;
-          const gap = 12;
-          const step = cardWidth + gap;
-          const centerOfWinner = WIN_INDEX * step + cardWidth / 2;
-          const nudge = (Math.random() - 0.5) * 44;
-          const targetX = -(centerOfWinner - vpWidth / 2 + nudge);
-          setReelSpinning(true);
-          setReelTranslateX(targetX);
-        });
-      });
-
-      setTimeout(() => {
-        setOpeningPack(null);
-        setReelSpinning(false);
-        onPackOpened(data);
-      }, 5200);
+      schedulePhase(() => {
+        startRipStage(data, matchedItem);
+      }, 780);
     } catch (err: any) {
+      setIsOpeningBusy(false);
       setError(err.message || "Lỗi mở Pack");
     }
   };
@@ -178,6 +260,20 @@ export default function ModelPackOpener({
     );
   }
 
+  const gridColsClass =
+    packs.length >= 3
+      ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
+      : "grid-cols-1 lg:grid-cols-2";
+
+  const activeTheme = openingPack
+    ? THEME_STYLES[openingPack.theme] || THEME_STYLES.sky
+    : THEME_STYLES.sky;
+  const activeCoverSrc =
+    openingPack?.coverImageUrl ||
+    openingPack?.items[0]?.product.thumbnail ||
+    "/packs/pack-thuong.png";
+  const revealRarity: GachaRarity = wonCardItem?.rarity || "RARE";
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -187,12 +283,26 @@ export default function ModelPackOpener({
             <span>Mở Pack Model Roblox</span>
           </span>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-            Khui Hòm Tài Nguyên — Rinh Siêu Phẩm Giá Hời
+            Xé Túi Foil — Săn Siêu Phẩm Theo Cấp Độ Pack
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Mỗi Pack đảm bảo rơi 100% một Model trong danh sách (tặng kèm License Key vĩnh viễn hoặc hoàn tiền nếu đã sở hữu).
+            Mỗi Pack đảm bảo rơi 100% một vật phẩm trong túi (cấp License Key vĩnh viễn hoặc hoàn tiền nếu đã sở hữu).
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#0D1528] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          title={muted ? "Bật âm thanh xé pack" : "Tắt âm thanh xé pack"}
+        >
+          {muted ? (
+            <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+          ) : (
+            <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+          )}
+          <span>{muted ? "Âm thanh: Tắt" : "Âm thanh: Bật"}</span>
+        </button>
       </div>
 
       {error && (
@@ -206,104 +316,121 @@ export default function ModelPackOpener({
           Hiện chưa có Pack Model nào đang mở bán.
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className={`grid gap-6 ${gridColsClass}`}>
           {packs.map((pack) => {
             const theme = THEME_STYLES[pack.theme] || THEME_STYLES.sky;
             const maxValProduct = pack.items.reduce(
-              (best, cur) => (cur.product.price > (best?.product.price || 0) ? cur : best),
+              (best, cur) =>
+                cur.product.price > (best?.product.price || 0) ? cur : best,
               pack.items[0]
             );
             const coverSrc =
               pack.coverImageUrl ||
               maxValProduct?.product.thumbnail ||
-              "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800";
+              "/packs/pack-thuong.png";
 
             return (
               <div
                 key={pack.id}
-                className={`relative rounded-3xl bg-white dark:bg-[#0D1528] border-2 ${theme.border} overflow-hidden shadow-xl transition-all flex flex-col justify-between`}
+                className={`group relative rounded-3xl bg-white dark:bg-[#0D1528] border-2 ${theme.border} overflow-hidden shadow-xl transition-all flex flex-col justify-between`}
               >
                 <div
                   className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${theme.glow}`}
                 />
 
-                <div className="relative p-5 sm:p-6 space-y-4">
+                <div className="relative p-5 space-y-4">
                   {/* Top Header */}
                   <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${theme.badge}`}>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${theme.badge}`}
+                        >
                           {pack.badgeText}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-mono font-bold">
-                          {pack.items.length} Phần thưởng bên trong
+                          {pack.items.length} món
                         </span>
                       </div>
-                      <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white pt-1">
+                      <h3 className="text-lg font-black text-slate-900 dark:text-white pt-1 truncate">
                         {pack.name}
                       </h3>
                     </div>
 
                     <div className="text-right flex-shrink-0">
-                      <span className="text-[10px] font-mono text-slate-500 uppercase block">Giá mở Pack</span>
-                      <span className="text-xl font-black font-mono text-amber-500">
+                      <span className="text-[10px] font-mono text-slate-500 uppercase block">
+                        Giá mở Pack
+                      </span>
+                      <span className="text-lg font-black font-mono text-amber-500">
                         {pack.price === 0 ? "Miễn Phí" : formatVND(pack.price)}
                       </span>
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-400">{pack.description}</p>
+                  {/* Upright 3D Foil Pouch Stage */}
+                  <div className="relative h-64 sm:h-72 rounded-2xl bg-[#070B14] border border-slate-800/90 overflow-hidden flex items-center justify-center p-3">
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background: `radial-gradient(circle at 50% 52%, ${theme.stageRadial} 0%, transparent 68%)`,
+                      }}
+                    />
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                      <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent animate-gacha-shine" />
+                    </div>
+                    <img
+                      src={coverSrc}
+                      alt={pack.name}
+                      className="relative z-10 h-[92%] w-auto max-w-full object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.75)] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-1 animate-pack-float"
+                    />
+                    <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 w-36 h-3 rounded-full bg-black/65" />
+                  </div>
 
-                  {/* Preview ảnh bìa Pack + Danh sách thu gọn 4 model nổi bật */}
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                    <div className="sm:col-span-5 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
-                      <AdaptiveAspectImage
-                        src={coverSrc}
-                        alt={pack.name}
-                        defaultRatio={16 / 10}
-                        minRatio={1.0}
-                        maxRatio={1.95}
-                      />
-                    </div>
-                    <div className="sm:col-span-7 grid grid-cols-2 gap-2">
-                      {pack.items.slice(0, 4).map((it) => (
-                        <div
-                          key={it.id}
-                          className={`p-2 rounded-xl bg-slate-50 dark:bg-[#131C34] border ${it.rarityMeta.borderClass} space-y-1`}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${it.rarityMeta.badgeClass}`}
-                            >
-                              {it.rarityMeta.label}
-                            </span>
-                            <span className="text-[10px] font-mono font-bold text-sky-500">
-                              {it.probabilityPercent}%
-                            </span>
-                          </div>
-                          <p className="text-[11px] font-bold text-slate-900 dark:text-white line-clamp-1">
-                            {it.product.title}
-                          </p>
-                          <p className="text-[10px] font-mono text-slate-500">
-                            {it.itemType && it.itemType !== "PRODUCT" && it.product.price <= 0
-                              ? it.product.fileFormat
-                              : formatVND(it.product.price)}
-                          </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 min-h-[2rem]">
+                    {pack.description}
+                  </p>
+
+                  {/* 4 Phần thưởng tiêu biểu trong túi */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {pack.items.slice(0, 4).map((it) => (
+                      <div
+                        key={it.id}
+                        className={`p-2 rounded-xl bg-slate-50 dark:bg-[#131C34] border ${it.rarityMeta.borderClass} space-y-0.5`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${it.rarityMeta.badgeClass}`}
+                          >
+                            {it.rarityMeta.label}
+                          </span>
+                          <span className="text-[10px] font-mono font-bold text-sky-500">
+                            {it.probabilityPercent}%
+                          </span>
                         </div>
-                      ))}
-                    </div>
+                        <p className="text-[11px] font-bold text-slate-900 dark:text-white line-clamp-1">
+                          {it.product.title}
+                        </p>
+                        <p className="text-[10px] font-mono text-slate-500">
+                          {it.itemType &&
+                          it.itemType !== "PRODUCT" &&
+                          it.product.price <= 0
+                            ? it.product.fileFormat
+                            : formatVND(it.product.price)}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
                 {/* Footer Action Bar */}
-                <div className="relative px-5 sm:px-6 py-4 bg-slate-50 dark:bg-[#090F1E] border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="relative px-5 py-3.5 bg-slate-50 dark:bg-[#090F1E] border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setInspectPack(pack)}
-                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#162036] hover:bg-slate-100 dark:hover:bg-[#1E2B48] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-white dark:bg-[#162036] hover:bg-slate-100 dark:hover:bg-[#1E2B48] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Soi Tỉ Lệ ({pack.items.length})</span>
+                    <span>Soi Tỉ Lệ</span>
                   </button>
 
                   {!loggedIn ? (
@@ -311,25 +438,25 @@ export default function ModelPackOpener({
                       href="/login?redirect=/gacha"
                       className={`px-4 py-2 rounded-xl bg-gradient-to-r ${theme.button} text-xs font-black shadow-md`}
                     >
-                      Đăng Nhập Để Mở Pack →
+                      Đăng Nhập Mở Pack →
                     </Link>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
                       {pack.acceptTicketCost > 0 && (
                         <button
                           type="button"
-                          disabled={reelSpinning || spinTickets < pack.acceptTicketCost}
+                          disabled={isOpeningBusy || spinTickets < pack.acceptTicketCost}
                           onClick={() => handleOpenPack(pack, true)}
-                          className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-xs font-black flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-xs font-black flex items-center gap-1 disabled:opacity-45 cursor-pointer"
                         >
                           <Ticket className="w-3.5 h-3.5" />
-                          <span>Đổi {pack.acceptTicketCost} Vé</span>
+                          <span>{pack.acceptTicketCost} Vé</span>
                         </button>
                       )}
 
                       <button
                         type="button"
-                        disabled={reelSpinning}
+                        disabled={isOpeningBusy}
                         onClick={() => {
                           if (pack.price > 0 && walletBalance < pack.price && onOpenDeposit) {
                             onOpenDeposit();
@@ -337,12 +464,12 @@ export default function ModelPackOpener({
                           }
                           handleOpenPack(pack, false);
                         }}
-                        className={`px-4 py-2 rounded-xl bg-gradient-to-r ${theme.button} text-xs font-black shadow-lg flex items-center gap-1.5 cursor-pointer disabled:opacity-50`}
+                        className={`px-3.5 py-2 rounded-xl bg-gradient-to-r ${theme.button} text-xs font-black shadow-lg flex items-center gap-1.5 cursor-pointer disabled:opacity-50`}
                       >
                         <Wallet className="w-3.5 h-3.5" />
                         <span>
                           {pack.price > 0 && walletBalance < pack.price
-                            ? `Nạp Ví (${formatVND(pack.price)})`
+                            ? `Nạp (${formatVND(pack.price)})`
                             : `Mở Pack (${formatVND(pack.price)})`}
                         </span>
                       </button>
@@ -366,11 +493,20 @@ export default function ModelPackOpener({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-black text-white">{inspectPack.name}</h3>
-                <p className="text-[11px] text-slate-400">
-                  Toàn bộ danh sách Model có thể rơi ra và tỉ lệ chính xác từng món
-                </p>
+              <div className="flex items-center gap-3">
+                {inspectPack.coverImageUrl && (
+                  <img
+                    src={inspectPack.coverImageUrl}
+                    alt={inspectPack.name}
+                    className="w-10 h-14 rounded-lg object-contain bg-slate-950 border border-slate-700 p-0.5"
+                  />
+                )}
+                <div>
+                  <h3 className="text-base font-black text-white">{inspectPack.name}</h3>
+                  <p className="text-[11px] text-slate-400">
+                    Toàn bộ vật phẩm có thể rơi ra &amp; tỉ lệ chính xác từng món
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -381,10 +517,11 @@ export default function ModelPackOpener({
               </button>
             </div>
 
-            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65dvh] overflow-y-auto">
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[60dvh] overflow-y-auto">
               {inspectPack.items.map((it) => {
                 const isOwned =
-                  (!it.itemType || it.itemType === "PRODUCT") && ownedSet.has(it.product.id);
+                  (!it.itemType || it.itemType === "PRODUCT") &&
+                  ownedSet.has(it.product.id);
                 return (
                   <div
                     key={it.id}
@@ -406,10 +543,14 @@ export default function ModelPackOpener({
                           {it.probabilityPercent}%
                         </span>
                       </div>
-                      <p className="text-xs font-bold text-white truncate">{it.product.title}</p>
+                      <p className="text-xs font-bold text-white truncate">
+                        {it.product.title}
+                      </p>
                       <div className="flex items-center justify-between text-[10px]">
                         <span className="font-mono text-amber-300">
-                          {it.itemType && it.itemType !== "PRODUCT" && it.product.price <= 0
+                          {it.itemType &&
+                          it.itemType !== "PRODUCT" &&
+                          it.product.price <= 0
                             ? it.product.fileFormat
                             : formatVND(it.product.price)}
                         </span>
@@ -428,8 +569,10 @@ export default function ModelPackOpener({
 
             <div className="px-5 py-3.5 bg-[#090F1E] border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
               <span>
-                Trùng Model đã có: hoàn ngay{" "}
-                <strong className="text-emerald-400">{inspectPack.duplicateCashbackPercent}%</strong>
+                Trùng Model đã có: hoàn{" "}
+                <strong className="text-emerald-400">
+                  {inspectPack.duplicateCashbackPercent}%
+                </strong>
               </span>
               {loggedIn && (
                 <button
@@ -437,7 +580,7 @@ export default function ModelPackOpener({
                   onClick={() => handleOpenPack(inspectPack, false)}
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black cursor-pointer"
                 >
-                  Mở Pack Ngay ({formatVND(inspectPack.price)})
+                  Xé Túi Mở Ngay ({formatVND(inspectPack.price)})
                 </button>
               )}
             </div>
@@ -445,62 +588,188 @@ export default function ModelPackOpener({
         </div>
       )}
 
-      {/* Modal Cuộn Thẻ Unboxing (Crate Roll CS:GO / Roblox Style) */}
+      {/* Sân Khấu Animation Xé Túi Foil & Lật Thẻ 3D Như Thật */}
       {openingPack && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="w-full max-w-3xl rounded-3xl bg-[#0B111E] border-2 border-amber-400/50 p-6 sm:p-8 space-y-6 shadow-[0_0_60px_rgba(245,158,11,0.3)]">
-            <div className="text-center space-y-1">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-black uppercase tracking-wider">
-                <Sparkles className="w-4 h-4 animate-spin" />
-                <span>Đang Khui {openingPack.name}...</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90">
+          <div className="relative w-full max-w-xl rounded-3xl bg-gradient-to-b from-[#0E172E] via-[#080E1D] to-[#050811] border border-slate-700/90 p-5 sm:p-7 shadow-2xl overflow-hidden">
+            {/* Radial Burst Glow Behind Pouch / Card */}
+            <div
+              className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+                phase === "CHARGING" ? "opacity-55" : "opacity-100 animate-pack-burst"
+              }`}
+              style={{
+                background:
+                  phase === "REVEALING"
+                    ? `radial-gradient(circle at 50% 48%, ${RARITY_BURST_GLOW[revealRarity]} 0%, transparent 65%)`
+                    : `radial-gradient(circle at 50% 50%, ${activeTheme.stageRadial} 0%, transparent 65%)`,
+              }}
+            />
+
+            {/* Top Controls */}
+            <div className="relative z-20 flex items-center justify-between gap-2 mb-3">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider ${activeTheme.badge}`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{openingPack.name}</span>
               </span>
-              <p className="text-xs text-slate-400">Chúc bạn mở trúng siêu phẩm Huyền Thoại!</p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMuted((m) => !m)}
+                  className="p-2 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                  title="Bật / tắt âm thanh"
+                >
+                  {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                </button>
+                {pendingOutcome && (
+                  <button
+                    type="button"
+                    onClick={() => finishOpening(pendingOutcome)}
+                    className="px-3 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <FastForward className="w-3.5 h-3.5" />
+                    <span>Nhận ngay</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div
-              ref={viewportRef}
-              className="relative w-full h-48 rounded-2xl bg-[#070B14] border border-slate-800 overflow-hidden flex items-center"
-            >
-              {/* Kim chỉ ở chính giữa */}
-              <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] bg-gradient-to-b from-amber-300 via-rose-500 to-amber-300 z-20 shadow-[0_0_15px_rgba(245,158,11,0.9)]" />
-              <div className="absolute top-1 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[8px] border-r-[8px] border-t-[10px] border-l-transparent border-r-transparent border-t-amber-400" />
-              <div className="absolute bottom-1 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[8px] border-r-[8px] border-b-[10px] border-l-transparent border-r-transparent border-b-amber-400" />
-
-              {/* Băng chuyền thẻ Model */}
+            {/* Interactive Rip & Reveal Stage */}
+            <div className="relative z-10 h-[400px] sm:h-[430px] flex flex-col items-center justify-center">
+              {/* Physical Split Foil Pouch */}
               <div
-                style={{
-                  transform: `translateX(${reelTranslateX}px)`,
-                  transition: reelSpinning
-                    ? "transform 5.0s cubic-bezier(0.08, 0.88, 0.16, 1)"
-                    : "none",
+                onClick={() => {
+                  if (phase === "CHARGING" && pendingOutcome && wonCardItem) {
+                    startRipStage(pendingOutcome, wonCardItem);
+                  }
                 }}
-                className="flex items-center gap-3 px-0"
+                className={`relative w-[220px] sm:w-[250px] h-[330px] sm:h-[370px] transition-all duration-700 ${
+                  phase === "CHARGING"
+                    ? "animate-pack-shake cursor-pointer"
+                    : phase === "TEARING"
+                      ? "scale-105"
+                      : "translate-y-24 scale-75 opacity-35"
+                }`}
               >
-                {reelItems.map((it, idx) => (
+                {/* Upper Perforated Strip (clips top ~14.5% matching TK pouch artwork tear strip) */}
+                <img
+                  src={activeCoverSrc}
+                  alt={openingPack.name}
+                  style={{ clipPath: "inset(0 0 85.2% 0)" }}
+                  className={`absolute inset-0 w-full h-full object-contain drop-shadow-2xl select-none ${
+                    phase === "TEARING" || phase === "REVEALING"
+                      ? "animate-pack-rip-top"
+                      : ""
+                  }`}
+                />
+
+                {/* Main Lower Pouch Body (clips bottom 85.2%) */}
+                <img
+                  src={activeCoverSrc}
+                  alt={openingPack.name}
+                  style={{ clipPath: "inset(14.5% 0 0 0)" }}
+                  className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_24px_38px_rgba(0,0,0,0.8)] select-none"
+                />
+
+                {/* Holographic Diagonal Glint on Pouch */}
+                {phase !== "REVEALING" && (
+                  <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+                    <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent animate-gacha-shine" />
+                  </div>
+                )}
+
+                {/* Laser Tear Cut Beam at 14.5% seam */}
+                {phase === "CHARGING" && (
                   <div
-                    key={`${it.id}-${idx}`}
-                    className={`w-[148px] h-36 flex-shrink-0 rounded-2xl bg-[#111A30] border-2 ${it.rarityMeta.borderClass} p-2 flex flex-col justify-between shadow-lg`}
+                    style={{ top: "14.5%" }}
+                    className="pointer-events-none absolute inset-x-3 -translate-y-1/2 flex items-center justify-between"
                   >
-                    <div className="h-20 w-full rounded-xl bg-slate-950 overflow-hidden flex items-center justify-center">
+                    <div className="h-[2px] flex-1 border-t-2 border-dashed border-white/75" />
+                    <span className="ml-1.5 px-2 py-0.5 rounded-full bg-white text-slate-950 text-[9px] font-black uppercase inline-flex items-center gap-1 shadow">
+                      <Scissors className="w-2.5 h-2.5" />
+                      Chạm xé
+                    </span>
+                  </div>
+                )}
+
+                {phase === "TEARING" && (
+                  <>
+                    <div
+                      style={{ top: "14.5%" }}
+                      className={`pointer-events-none absolute -left-4 -right-4 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r ${activeTheme.tearBeam} shadow-[0_0_24px_rgba(255,255,255,0.95)] animate-pack-tear-beam`}
+                    />
+                    <div
+                      style={{ top: "12%" }}
+                      className="pointer-events-none absolute inset-x-4 h-16 -translate-y-1/2 rounded-full opacity-90 animate-pack-burst"
+                    >
+                      <div
+                        className="w-full h-full rounded-full"
+                        style={{
+                          background: `radial-gradient(ellipse at center, ${RARITY_BURST_GLOW[revealRarity]} 0%, transparent 72%)`,
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Emerging 3D Collectible Reward Card */}
+              {phase === "REVEALING" && wonCardItem && (
+                <div className="absolute inset-0 z-30 flex items-center justify-center px-4">
+                  <div
+                    className={`w-64 sm:w-72 rounded-3xl bg-gradient-to-b from-[#172442] via-[#101930] to-[#090F1E] border-2 ${wonCardItem.rarityMeta.borderClass} p-4 shadow-2xl animate-pack-card-emerge space-y-3 relative overflow-hidden`}
+                  >
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                      <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/15 to-transparent animate-gacha-shine" />
+                    </div>
+
+                    <div className="relative flex items-center justify-between">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${wonCardItem.rarityMeta.badgeClass}`}
+                      >
+                        {wonCardItem.rarityMeta.label}
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-400">
+                        {openingPack.name}
+                      </span>
+                    </div>
+
+                    <div className="relative h-36 rounded-2xl bg-slate-950/90 border border-slate-800 overflow-hidden flex items-center justify-center p-2">
                       <img
-                        src={it.product.thumbnail}
-                        alt={it.product.title}
+                        src={wonCardItem.product.thumbnail}
+                        alt={wonCardItem.product.title}
                         className="w-full h-full object-contain"
                       />
                     </div>
-                    <div>
-                      <span
-                        className={`inline-block px-1.5 py-0.5 rounded text-[8px] font-black border ${it.rarityMeta.badgeClass}`}
-                      >
-                        {it.rarityMeta.label}
-                      </span>
-                      <p className="text-[11px] font-bold text-white truncate mt-0.5">
-                        {it.product.title}
+
+                    <div className="relative text-center space-y-1">
+                      <p className="text-sm font-black text-white line-clamp-2">
+                        {wonCardItem.product.title}
+                      </p>
+                      <p className="text-xs font-mono font-bold text-amber-400">
+                        {wonCardItem.itemType &&
+                        wonCardItem.itemType !== "PRODUCT" &&
+                        wonCardItem.product.price <= 0
+                          ? wonCardItem.product.fileFormat
+                          : formatVND(wonCardItem.product.price)}
                       </p>
                     </div>
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
+            </div>
+
+            {/* Live Phase Caption */}
+            <div className="relative z-20 text-center pt-1">
+              <p className="text-xs font-bold text-slate-200">
+                {phase === "CHARGING"
+                  ? "Đang rung túi foil... Chạm vào túi để xé mép ngay!"
+                  : phase === "TEARING"
+                    ? "Đang xé seal — tia sáng phần thưởng đang bung ra!"
+                    : `Tuyệt vời! Bạn vừa khui ra vật phẩm hạng ${wonCardItem?.rarityMeta.label || "HIẾM"}!`}
+              </p>
             </div>
           </div>
         </div>
