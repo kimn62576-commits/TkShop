@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 interface ProductQASectionProps {
   productId: string;
@@ -55,6 +56,11 @@ export default function ProductQASection({
   useEffect(() => {
     loadQuestions();
   }, [loadQuestions]);
+
+  useRealtimeSync(loadQuestions, {
+    intervalMs: 5000,
+    topics: ["qa"],
+  });
 
   const handleAsk = async (e: React.FormEvent) => {
     e.preventDefault();

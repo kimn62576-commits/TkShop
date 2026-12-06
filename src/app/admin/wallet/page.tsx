@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Wallet, Plus, Minus, Search, ShieldAlert, CheckCircle2, RefreshCw } from "lucide-react";
 import { formatVND } from "@/lib/utils";
+import { emitRealtimeEvent } from "@/hooks/useRealtimeSync";
 
 export default function AdminWalletPage() {
   const [users, setUsers] = useState<any[]>([]);
@@ -74,6 +75,9 @@ export default function AdminWalletPage() {
       setMsg(`Thành công! Số dư mới: ${formatVND(data.newBalance)}`);
       setReason("");
       fetchUsers();
+      emitRealtimeEvent("wallet");
+      emitRealtimeEvent("users");
+      emitRealtimeEvent("notifications");
     } catch (err: any) {
       alert("Lỗi: " + err.message);
     } finally {

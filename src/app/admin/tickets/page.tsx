@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { MessageSquare, Send, CheckCircle2, AlertCircle, RefreshCw, X } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import {
   TicketAttachmentGallery,
   TicketImagePicker,
 } from "@/components/support/TicketAttachments";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function AdminTicketsPage() {
   const [tickets, setTickets] = useState<any[]>([]);
@@ -16,26 +18,46 @@ export default function AdminTicketsPage() {
   const [replyImages, setReplyImages] = useState<string[]>([]);
   const [targetStatus, setTargetStatus] = useState("IN_PROGRESS");
   const [sending, setSending] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    fetchTickets();
-  }, []);
-
-  const fetchTickets = async () => {
-    setLoading(true);
+  const fetchTickets = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch("/api/tickets");
-      const data = await res.json();
-      setTickets(data.tickets || []);
-      if (data.tickets?.length > 0 && !activeTicket) {
-        setActiveTicket(data.tickets[0]);
+      const res = await fetch(`/api/tickets?t=${Date.now()}`, { cache: "no-store" });
+      if (res.status === 423) {
+        window.dispatchEvent(new Event("adminVaultLocked"));
+        return;
       }
+      const data = await res.json();
+      const list = data.tickets || [];
+      setTickets(list);
+      setActiveTicket((prev: any) => {
+        if (!prev) {
+          if (list[0]) setTargetStatus(list[0].status);
+          return list[0] || null;
+        }
+        return list.find((t: any) => t.id === prev.id) || prev;
+      });
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchTickets(false);
+  }, [fetchTickets]);
+
+  useRealtimeSync(() => fetchTickets(true), {
+    intervalMs: 3000,
+    topics: ["tickets", "notifications"],
+  });
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [activeTicket?.id, activeTicket?.messages?.length]);
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,10 +82,13 @@ export default function AdminTicketsPage() {
       setActiveTicket(data.ticket);
       setReplyMessage("");
       setReplyImages([]);
-      fetchTickets();
-      alert("Đã cập nhật phản hồi ticket!");
+      await fetchTickets(true);
+      emitRealtimeEvent("tickets");
+      emitRealtimeEvent("notifications");
+      setStatusNotice("Đã gửi phản hồi & đẩy thông báo realtime cho khách!");
+      setTimeout(() => setStatusNotice(null), 3500);
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      setStatusNotice("Lỗi: " + err.message);
     } finally {
       setSending(false);
     }
@@ -71,12 +96,26 @@ export default function AdminTicketsPage() {
 
   return (
     <div className="space-y-6">
-      
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-white">Quản Lý Yêu Cầu Hỗ Trợ (Tickets)</h1>
-        <p className="text-xs text-dark-muted mt-1">
-          Hỗ trợ khách hàng về kỹ thuật cài đặt Roblox Studio, mã nguồn Luau và đơn hàng.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-white">
+              Quản Lý Yêu Cầu Hỗ Trợ (Tickets)
+            </h1>
+            <RealtimeLiveBadge
+              label="Tickets Live · 3s"
+              onRefresh={() => fetchTickets(true)}
+            />
+          </div>
+          <p className="text-xs text-dark-muted mt-1">
+            Tự động nhận ticket mới và tin nhắn phản hồi từ khách hàng mà không cần F5.
+          </p>
+        </div>
+        {statusNotice && (
+          <div className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-semibold">
+            {statusNotice}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -184,6 +223,7 @@ export default function AdminTicketsPage() {
                     </div>
                   );
                 })}
+                <div ref={messagesEndRef} />
               </div>
 
               {/* Reply Form */}

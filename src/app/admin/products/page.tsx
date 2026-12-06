@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -65,13 +67,13 @@ export default function AdminProductsPage() {
     }
   }, [categoryId]);
 
-  const fetchProducts = useCallback(async () => {
-    setLoading(true);
+  const fetchProducts = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch(
         `/api/admin/products?q=${encodeURIComponent(search)}&status=${encodeURIComponent(
           statusFilter
-        )}&page=${page}`,
+        )}&page=${page}&t=${Date.now()}`,
         { cache: "no-store" }
       );
       if (res.status === 423) {
@@ -84,7 +86,7 @@ export default function AdminProductsPage() {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [page, search, statusFilter]);
 
@@ -93,8 +95,13 @@ export default function AdminProductsPage() {
   }, [fetchCategories]);
 
   useEffect(() => {
-    fetchProducts();
+    fetchProducts(false);
   }, [fetchProducts]);
+
+  useRealtimeSync(() => fetchProducts(true), {
+    intervalMs: 8000,
+    topics: ["products", "orders"],
+  });
 
   const handleOpenCreate = () => {
     setEditingProduct(null);
@@ -274,9 +281,10 @@ export default function AdminProductsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <RealtimeLiveBadge label="Live · 8s" onRefresh={() => fetchProducts(true)} />
           <button
-            onClick={fetchProducts}
-            className="px-3 py-2.5 bg-dark-card border border-dark-border text-xs font-mono text-dark-text rounded-xl flex items-center gap-1.5"
+            onClick={() => fetchProducts(false)}
+            className="px-3 py-2.5 bg-dark-card border border-dark-border text-xs font-mono text-dark-text rounded-xl flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Làm mới</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   Download,
@@ -18,6 +18,7 @@ import {
   Code2,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 export default function MyLibraryPage() {
   const [purchasedProducts, setPurchasedProducts] = useState<any[]>([]);
@@ -33,11 +34,12 @@ export default function MyLibraryPage() {
   const [copiedLua, setCopiedLua] = useState(false);
   const [licenseFeedback, setLicenseFeedback] = useState<string | null>(null);
 
-  const fetchLibrary = async () => {
+  const fetchLibrary = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [profRes, licRes] = await Promise.all([
-        fetch("/api/user/profile", { cache: "no-store" }),
-        fetch("/api/licenses", { cache: "no-store" }),
+        fetch(`/api/user/profile?t=${Date.now()}`, { cache: "no-store" }),
+        fetch(`/api/licenses?t=${Date.now()}`, { cache: "no-store" }),
       ]);
       const data = await profRes.json();
       if (data.user?.orders) {
@@ -69,13 +71,18 @@ export default function MyLibraryPage() {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchLibrary();
-  }, []);
+    fetchLibrary(false);
+  }, [fetchLibrary]);
+
+  useRealtimeSync(() => fetchLibrary(true), {
+    intervalMs: 8000,
+    topics: ["orders", "gacha"],
+  });
 
   const handleCopyKey = (key: string, id: string) => {
     navigator.clipboard.writeText(key);

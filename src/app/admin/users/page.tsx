@@ -14,6 +14,8 @@ import { formatVND, formatDate } from "@/lib/utils";
 import AdminUserInspectModal, {
   type InspectTab,
 } from "@/components/admin/AdminUserInspectModal";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<any[]>([]);
@@ -33,12 +35,13 @@ export default function AdminUsersPage() {
   const [banReason, setBanReason] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
+  const fetchUsers = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set("q", search.trim());
       if (roleFilter) params.set("role", roleFilter);
+      params.set("t", String(Date.now()));
       const res = await fetch(`/api/admin/users?${params.toString()}`, {
         cache: "no-store",
       });
@@ -51,13 +54,18 @@ export default function AdminUsersPage() {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [search, roleFilter]);
 
   useEffect(() => {
-    fetchUsers();
+    fetchUsers(false);
   }, [fetchUsers]);
+
+  useRealtimeSync(() => fetchUsers(true), {
+    intervalMs: 8000,
+    topics: ["users", "wallet", "orders"],
+  });
 
   const handleOpenInspect = (u: any, tab: InspectTab = "overview") => {
     setInspectUserId(u.id);
@@ -107,9 +115,12 @@ export default function AdminUsersPage() {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">
-            Quản Lý Người Dùng &amp; Phân Quyền (RBAC)
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-white">
+              Quản Lý Người Dùng &amp; Phân Quyền (RBAC)
+            </h1>
+            <RealtimeLiveBadge label="Live · 8s" onRefresh={() => fetchUsers(true)} />
+          </div>
           <p className="text-xs text-dark-muted mt-1">
             Inspect chi tiết tài khoản, mật khẩu, OAuth, cộng hoặc set số dư ví trực tiếp, lịch sử giao dịch và hoạt động.
           </p>

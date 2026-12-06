@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { 
   QrCode, Check, X, RefreshCw, AlertCircle, 
   Search, CheckCircle2, ShieldCheck 
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function AdminDepositsPage() {
   const [deposits, setDeposits] = useState<any[]>([]);
@@ -13,22 +15,33 @@ export default function AdminDepositsPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [processingId, setProcessingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchDeposits();
-  }, [statusFilter]);
-
-  const fetchDeposits = async () => {
-    setLoading(true);
+  const fetchDeposits = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch(`/api/admin/deposits?status=${statusFilter}`);
+      const res = await fetch(`/api/admin/deposits?status=${statusFilter}&t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (res.status === 423) {
+        window.dispatchEvent(new Event("adminVaultLocked"));
+        return;
+      }
       const data = await res.json();
       setDeposits(data.deposits || []);
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [statusFilter]);
+
+  useEffect(() => {
+    fetchDeposits(false);
+  }, [fetchDeposits]);
+
+  useRealtimeSync(() => fetchDeposits(true), {
+    intervalMs: 5000,
+    topics: ["deposits", "wallet"],
+  });
 
   const handleAction = async (depositId: string, action: "APPROVE" | "REJECT") => {
     const promptMsg = action === "APPROVE"
@@ -52,7 +65,10 @@ export default function AdminDepositsPage() {
       if (!res.ok) throw new Error(data.error);
 
       alert(data.message || "Thao tác thành công!");
-      fetchDeposits();
+      await fetchDeposits(true);
+      emitRealtimeEvent("deposits");
+      emitRealtimeEvent("wallet");
+      emitRealtimeEvent("notifications");
     } catch (err: any) {
       alert("Lỗi: " + err.message);
     } finally {
@@ -66,9 +82,12 @@ export default function AdminDepositsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Quản Lý Giao Dịch Nạp Tiền VietQR</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-white">Quản Lý Giao Dịch Nạp Tiền VietQR</h1>
+            <RealtimeLiveBadge label="Live · 5s" onRefresh={() => fetchDeposits(true)} />
+          </div>
           <p className="text-xs text-dark-muted mt-1">
-            Theo dõi danh sách nạp tiền tự động qua webhook hoặc phê duyệt thủ công cho khách hàng.
+            Theo dõi danh sách nạp tiền tự động theo thời gian thực hoặc phê duyệt thủ công cho khách hàng.
           </p>
         </div>
 

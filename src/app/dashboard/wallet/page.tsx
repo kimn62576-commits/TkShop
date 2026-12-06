@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import DepositModal from "@/components/wallet/DepositModal";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 function TxStatusBadge({ status }: { status: string }) {
   const s = (status || "").toUpperCase();
@@ -113,6 +114,11 @@ export default function WalletPage() {
   useEffect(() => {
     fetchUserData();
   }, [fetchUserData]);
+
+  useRealtimeSync(fetchUserData, {
+    intervalMs: 6000,
+    topics: ["wallet", "deposits", "cards", "orders"],
+  });
 
   const syncPendingTransactions = useCallback(async (showSpinner = false) => {
     if (!userData) return;

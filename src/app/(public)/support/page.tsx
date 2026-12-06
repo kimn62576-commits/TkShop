@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { 
   HelpCircle, MessageSquare, Send, Plus, Clock, 
   CheckCircle2, AlertCircle, RefreshCw, X 
@@ -10,6 +10,8 @@ import {
   TicketAttachmentGallery,
   TicketImagePicker,
 } from "@/components/support/TicketAttachments";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function SupportPage() {
   const [tickets, setTickets] = useState<any[]>([]);
@@ -28,24 +30,40 @@ export default function SupportPage() {
   const [newImages, setNewImages] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    fetchTickets();
-  }, []);
-
-  const fetchTickets = async () => {
+  const fetchTickets = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch("/api/tickets");
+      const res = await fetch(`/api/tickets?t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
       if (res.ok) {
-        setTickets(data.tickets || []);
+        const list = data.tickets || [];
+        setTickets(list);
+        setActiveTicket((prev: any) => {
+          if (!prev) return list[0] || null;
+          return list.find((t: any) => t.id === prev.id) || prev;
+        });
       }
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchTickets(false);
+  }, [fetchTickets]);
+
+  useRealtimeSync(() => fetchTickets(true), {
+    intervalMs: 3000,
+    topics: ["tickets", "notifications"],
+  });
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [activeTicket?.id, activeTicket?.messages?.length]);
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +90,10 @@ export default function SupportPage() {
       setNewSubject("");
       setNewMessage("");
       setNewImages([]);
-      fetchTickets();
+      if (data.ticket) setActiveTicket(data.ticket);
+      await fetchTickets(true);
+      emitRealtimeEvent("tickets");
+      emitRealtimeEvent("notifications");
     } catch (err: any) {
       setError(err.message || "Lỗi tạo ticket");
     } finally {
@@ -102,9 +123,11 @@ export default function SupportPage() {
       setActiveTicket(data.ticket);
       setReplyMessage("");
       setReplyImages([]);
-      fetchTickets();
+      await fetchTickets(true);
+      emitRealtimeEvent("tickets");
+      emitRealtimeEvent("notifications");
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      setError(err.message || "Không thể gửi tin nhắn");
     } finally {
       setSendingReply(false);
     }
@@ -116,9 +139,15 @@ export default function SupportPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Trung Tâm Hỗ Trợ Kỹ Thuật</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Trung Tâm Hỗ Trợ Kỹ Thuật</h1>
+            <RealtimeLiveBadge
+              label="Chat Live · Tự cập nhật"
+              onRefresh={() => fetchTickets(true)}
+            />
+          </div>
           <p className="text-xs text-dark-muted mt-1">
-            Gặp sự cố khi cài đặt asset, lỗi script hoặc vấn đề thanh toán? Hãy tạo ticket để được hỗ trợ trực tiếp.
+            Tin nhắn phản hồi từ Admin sẽ hiển thị tự động theo thời gian thực không cần tải lại trang.
           </p>
         </div>
         <button
@@ -229,6 +258,7 @@ export default function SupportPage() {
                     </div>
                   );
                 })}
+                <div ref={messagesEndRef} />
               </div>
 
               {/* Reply Box */}

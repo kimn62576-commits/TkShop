@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { ShoppingBag, X, CheckCircle2, XCircle, RefreshCw } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 function OrderBadge({ status }: { status: string }) {
   const s = (status || "").toUpperCase();
@@ -37,21 +39,27 @@ export default function UserOrdersPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "COMPLETED" | "FAILED" | "REFUNDED">("ALL");
   const [activeReceipt, setActiveReceipt] = useState<any | null>(null);
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch("/api/user/profile", { cache: "no-store" });
+      const res = await fetch(`/api/user/profile?t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
       setOrders(data.user?.orders || []);
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchOrders(false);
+  }, [fetchOrders]);
+
+  useRealtimeSync(() => fetchOrders(true), {
+    intervalMs: 6000,
+    topics: ["orders", "wallet"],
+  });
 
   const filteredOrders = orders.filter((o) => {
     if (statusFilter === "ALL") return true;

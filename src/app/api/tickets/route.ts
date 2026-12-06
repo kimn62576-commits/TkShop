@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
 import { ADMIN_VAULT_COOKIE, verifyVaultCookieValue } from "@/lib/admin-security";
 
+export const dynamic = "force-dynamic";
+
 const ticketSchema = z.object({
   subject: z.string().min(5, "Tiêu đề ít nhất 5 ký tự"),
   category: z.enum(["BILLING", "TECHNICAL", "ASSET_ISSUE", "GENERAL"]),
@@ -92,6 +94,23 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  // Thông báo realtime cho Admin khi khách tạo ticket mới
+  const admins = await prisma.user.findMany({
+    where: { role: { in: ["ADMIN", "SUPER_ADMIN"] }, id: { not: session.id } },
+    select: { id: true },
+  });
+  if (admins.length > 0) {
+    await prisma.notification.createMany({
+      data: admins.map((a) => ({
+        userId: a.id,
+        title: `🎫 Ticket mới ${ticketNumber}`,
+        message: `${session.displayName}: ${subject}`,
+        type: "INFO",
+        link: "/admin/tickets",
+      })),
+    });
+  }
+
   return NextResponse.json({
     success: true,
     message: "Yêu cầu hỗ trợ đã được tạo thành công!",
@@ -160,6 +179,22 @@ export async function PUT(req: NextRequest) {
         link: "/support",
       },
     });
+  } else if (!isAdmin) {
+    const admins = await prisma.user.findMany({
+      where: { role: { in: ["ADMIN", "SUPER_ADMIN"] }, id: { not: session.id } },
+      select: { id: true },
+    });
+    if (admins.length > 0) {
+      await prisma.notification.createMany({
+        data: admins.map((a) => ({
+          userId: a.id,
+          title: `💬 Ticket ${ticket.ticketNumber} có tin mới`,
+          message: cleanMsg ? `${session.displayName}: ${cleanMsg.slice(0, 90)}` : `${session.displayName} vừa gửi ảnh chụp.`,
+          type: "INFO",
+          link: "/admin/tickets",
+        })),
+      });
+    }
   }
 
   return NextResponse.json({

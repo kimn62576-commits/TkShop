@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { ShoppingBag, Search, Undo2, CheckCircle2, AlertCircle, RefreshCw, X } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -16,22 +18,34 @@ export default function AdminOrdersPage() {
   const [refundReason, setRefundReason] = useState("");
   const [processing, setProcessing] = useState(false);
 
-  useEffect(() => {
-    fetchOrders();
-  }, [search, statusFilter]);
-
-  const fetchOrders = async () => {
-    setLoading(true);
+  const fetchOrders = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch(`/api/admin/orders?q=${encodeURIComponent(search)}&status=${statusFilter}`);
+      const res = await fetch(
+        `/api/admin/orders?q=${encodeURIComponent(search)}&status=${statusFilter}&t=${Date.now()}`,
+        { cache: "no-store" }
+      );
+      if (res.status === 423) {
+        window.dispatchEvent(new Event("adminVaultLocked"));
+        return;
+      }
       const data = await res.json();
       setOrders(data.orders || []);
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [search, statusFilter]);
+
+  useEffect(() => {
+    fetchOrders(false);
+  }, [fetchOrders]);
+
+  useRealtimeSync(() => fetchOrders(true), {
+    intervalMs: 6000,
+    topics: ["orders", "wallet"],
+  });
 
   const handleOpenRefund = (order: any) => {
     setSelectedOrder(order);
@@ -63,7 +77,10 @@ export default function AdminOrdersPage() {
 
       alert("Hoàn tiền thành công!");
       setRefundModalOpen(false);
-      fetchOrders();
+      await fetchOrders(true);
+      emitRealtimeEvent("orders");
+      emitRealtimeEvent("wallet");
+      emitRealtimeEvent("notifications");
     } catch (err: any) {
       alert("Lỗi: " + err.message);
     } finally {
@@ -77,7 +94,10 @@ export default function AdminOrdersPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Quản Lý Đơn Hàng & Hoàn Tiền</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-white">Quản Lý Đơn Hàng &amp; Hoàn Tiền</h1>
+            <RealtimeLiveBadge label="Live · 6s" onRefresh={() => fetchOrders(true)} />
+          </div>
           <p className="text-xs text-dark-muted mt-1">
             Tra cứu toàn bộ đơn hàng mua assets số hóa và thực hiện hoàn tiền theo quy trình kiểm soát.
           </p>

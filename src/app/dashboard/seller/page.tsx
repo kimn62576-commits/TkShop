@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 function ProductStatusBadge({ status }: { status: string }) {
   const s = (status || "").toUpperCase();
@@ -159,14 +161,14 @@ export default function SellerPortalPage() {
     }
   }, [categoryId]);
 
-  const fetchSellerData = useCallback(async () => {
-    setLoading(true);
+  const fetchSellerData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [prodRes, payRes] = await Promise.all([
-        fetch(`/api/seller/products?status=${encodeURIComponent(statusFilter)}`, {
+        fetch(`/api/seller/products?status=${encodeURIComponent(statusFilter)}&t=${Date.now()}`, {
           cache: "no-store",
         }),
-        fetch("/api/seller/payouts", { cache: "no-store" }),
+        fetch(`/api/seller/payouts?t=${Date.now()}`, { cache: "no-store" }),
       ]);
 
       const data = await prodRes.json();
@@ -189,7 +191,7 @@ export default function SellerPortalPage() {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [statusFilter]);
 
@@ -198,8 +200,13 @@ export default function SellerPortalPage() {
   }, [fetchCategories]);
 
   useEffect(() => {
-    fetchSellerData();
+    fetchSellerData(false);
   }, [fetchSellerData]);
+
+  useRealtimeSync(() => fetchSellerData(true), {
+    intervalMs: 8000,
+    topics: ["products", "payouts", "orders", "wallet"],
+  });
 
   const handleOpenCreate = () => {
     setEditingProduct(null);
@@ -408,9 +415,10 @@ export default function SellerPortalPage() {
               <span className="truncate">Gian Hàng</span>
             </Link>
           )}
+          <RealtimeLiveBadge label="Live · 8s" onRefresh={() => fetchSellerData(true)} />
           <button
-            onClick={fetchSellerData}
-            className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] hover:border-[#38BDF8] text-xs font-mono text-[#CBD5E1] flex items-center justify-center gap-1.5"
+            onClick={() => fetchSellerData(false)}
+            className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] hover:border-[#38BDF8] text-xs font-mono text-[#CBD5E1] flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 flex-shrink-0" />
             <span>Làm mới</span>

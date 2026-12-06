@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import { generateVietQRUrl, getBankBin } from "@/lib/payment/vietqr";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function AdminSellersPage() {
   const [sectionTab, setSectionTab] = useState<"SELLERS" | "PAYOUTS">("SELLERS");
@@ -61,12 +63,12 @@ export default function AdminSellersPage() {
   // Modal VietQR chuyển khoản trả Seller nhanh
   const [qrPayout, setQrPayout] = useState<any | null>(null);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
+  const fetchAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [selRes, payRes] = await Promise.all([
-        fetch(`/api/admin/sellers?q=${encodeURIComponent(search)}`, { cache: "no-store" }),
-        fetch(`/api/admin/payouts?status=${encodeURIComponent(payoutStatusFilter)}`, {
+        fetch(`/api/admin/sellers?q=${encodeURIComponent(search)}&t=${Date.now()}`, { cache: "no-store" }),
+        fetch(`/api/admin/payouts?status=${encodeURIComponent(payoutStatusFilter)}&t=${Date.now()}`, {
           cache: "no-store",
         }),
       ]);
@@ -92,13 +94,18 @@ export default function AdminSellersPage() {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [search, payoutStatusFilter, upgradeUserId]);
 
   useEffect(() => {
-    fetchAll();
+    fetchAll(false);
   }, [fetchAll]);
+
+  useRealtimeSync(() => fetchAll(true), {
+    intervalMs: 8000,
+    topics: ["sellers", "payouts", "products", "wallet"],
+  });
 
   const handleCreateOrPromote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -374,9 +381,10 @@ export default function AdminSellersPage() {
                 className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#162036] border border-[#263554] text-xs text-[#F1F3F6]"
               />
             </div>
+            <RealtimeLiveBadge label="Live · 8s" onRefresh={() => fetchAll(true)} />
             <button
-              onClick={fetchAll}
-              className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] text-xs font-mono text-[#CBD5E1] flex items-center gap-1.5"
+              onClick={() => fetchAll(false)}
+              className="px-3 py-2 rounded-lg bg-[#162036] border border-[#263554] text-xs font-mono text-[#CBD5E1] flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Làm mới</span>

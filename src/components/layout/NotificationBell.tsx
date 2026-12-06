@@ -2,22 +2,48 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, Circle } from "lucide-react";
+import { Bell, CheckCheck, Circle, X } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 export function NotificationBell() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [liveToast, setLiveToast] = useState<any | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const initializedRef = useRef(false);
 
   const fetchNotifications = useCallback(async () => {
     try {
-      const res = await fetch("/api/notifications", { cache: "no-store" });
+      const res = await fetch(`/api/notifications?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      setItems(data.notifications || []);
+      const nextItems: any[] = data.notifications || [];
+
+      if (!initializedRef.current) {
+        seenIdsRef.current = new Set(nextItems.map((it) => it.id));
+        initializedRef.current = true;
+      } else {
+        const freshUnread = nextItems.filter(
+          (it) => !it.isRead && !seenIdsRef.current.has(it.id)
+        );
+        for (const it of nextItems) {
+          seenIdsRef.current.add(it.id);
+        }
+        if (freshUnread.length > 0) {
+          const newest = freshUnread[0];
+          setLiveToast(newest);
+          window.setTimeout(() => {
+            setLiveToast((prev: any) => (prev?.id === newest.id ? null : prev));
+          }, 6000);
+          window.dispatchEvent(new Event("refreshUser"));
+        }
+      }
+
+      setItems(nextItems);
       setUnreadCount(data.unreadCount || 0);
     } catch {
       // ignore network error
@@ -26,14 +52,12 @@ export function NotificationBell() {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 20000);
-    const onRefresh = () => fetchNotifications();
-    window.addEventListener("refreshUser", onRefresh);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener("refreshUser", onRefresh);
-    };
   }, [fetchNotifications]);
+
+  useRealtimeSync(fetchNotifications, {
+    intervalMs: 4000,
+    topics: ["notifications", "tickets", "wallet", "orders", "gacha"],
+  });
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {
@@ -149,6 +173,40 @@ export function NotificationBell() {
                 </button>
               ))
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Popup Thông Báo Live Tự Động Đẩy Lên Khi Có Tin Mới */}
+      {liveToast && !open && (
+        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-[#0E172A]/95 border-2 border-sky-400/60 p-3.5 shadow-[0_12px_40px_rgba(56,189,248,0.28)] text-xs animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <div className="flex items-start gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4 animate-bounce" />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const target = liveToast;
+                setLiveToast(null);
+                void handleItemClick(target);
+              }}
+              className="flex-1 min-w-0 text-left cursor-pointer"
+            >
+              <span className="text-[9px] font-mono font-black uppercase text-emerald-400 tracking-wider block">
+                ● Thông Báo Mới Realtime
+              </span>
+              <p className="font-bold text-white line-clamp-1 mt-0.5">{liveToast.title}</p>
+              <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{liveToast.message}</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLiveToast(null)}
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
+              aria-label="Đóng"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       )}

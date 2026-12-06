@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { 
   CreditCard, Search, Filter, CheckCircle2, XCircle, Clock, 
   RefreshCw, Settings, ShieldCheck, Zap, AlertTriangle, ArrowUpRight, Copy, Check
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import TelcoIcon from "@/components/wallet/TelcoIcon";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function AdminCardsPage() {
   const [activeTab, setActiveTab] = useState<"CARDS" | "GATEWAY" | "DISCOUNTS">("CARDS");
@@ -31,28 +33,39 @@ export default function AdminCardsPage() {
     isConfigured: boolean;
   } | null>(null);
 
-  useEffect(() => {
-    fetchCards();
-  }, [filterStatus, filterTelco]);
-
-  const fetchCards = async () => {
-    setLoading(true);
+  const fetchCards = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch(`/api/admin/cards?status=${filterStatus}&telco=${filterTelco}`);
+      const res = await fetch(`/api/admin/cards?status=${filterStatus}&telco=${filterTelco}&t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (res.status === 423) {
+        window.dispatchEvent(new Event("adminVaultLocked"));
+        return;
+      }
       const data = await res.json();
       if (data.success) {
         setCards(data.cards || []);
         setDiscounts(data.discounts || []);
         setStats(data.stats || []);
-        if (typeof data.taxRate === "number") setTaxRateInput(String(data.taxRate));
+        if (!silent && typeof data.taxRate === "number") setTaxRateInput(String(data.taxRate));
         if (data.gatewayConfig) setGatewayConfig(data.gatewayConfig);
       }
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [filterStatus, filterTelco]);
+
+  useEffect(() => {
+    fetchCards(false);
+  }, [fetchCards]);
+
+  useRealtimeSync(() => fetchCards(true), {
+    intervalMs: 5000,
+    topics: ["cards", "wallet"],
+  });
 
   const handleSyncDoithecaoFees = async () => {
     setSyncingFees(true);
@@ -148,13 +161,16 @@ export default function AdminCardsPage() {
           </p>
         </div>
 
-        <button
-          onClick={fetchCards}
-          className="self-start sm:self-auto flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#162036] hover:bg-[#1E2B48] border border-[#263554] text-xs font-mono text-[#F1F3F6] transition-colors"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>Làm Mới</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <RealtimeLiveBadge label="Live · 5s" onRefresh={() => fetchCards(true)} />
+          <button
+            onClick={() => fetchCards(false)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#162036] hover:bg-[#1E2B48] border border-[#263554] text-xs font-mono text-[#F1F3F6] transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>Làm Mới</span>
+          </button>
+        </div>
       </div>
 
       {/* 4 Stats Cards */}

@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { formatDate, formatVND } from "@/lib/utils";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 export type InspectTab = "overview" | "wallet" | "transactions" | "activity";
 
@@ -96,12 +97,14 @@ export default function AdminUserInspectModal({
     setTimeout(() => setCopiedVal(null), 1600);
   };
 
-  const fetchInspect = useCallback(async () => {
+  const fetchInspect = useCallback(async (silent = false) => {
     if (!userId) return;
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
-      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}?t=${Date.now()}`, {
         cache: "no-store",
       });
       if (res.status === 423) {
@@ -114,9 +117,9 @@ export default function AdminUserInspectModal({
       setData(json.user);
       setCanModifySensitive(Boolean(json.canModifySensitive));
     } catch (e: any) {
-      setError(e.message || "Lỗi tải dữ liệu");
+      if (!silent) setError(e.message || "Lỗi tải dữ liệu");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [userId, onClose]);
 
@@ -124,11 +127,17 @@ export default function AdminUserInspectModal({
     if (userId) {
       setNewPassword("");
       setWalletReason("");
-      fetchInspect();
+      fetchInspect(false);
     } else {
       setData(null);
     }
   }, [userId, fetchInspect]);
+
+  useRealtimeSync(() => fetchInspect(true), {
+    intervalMs: 5000,
+    enabled: Boolean(userId),
+    topics: ["users", "wallet", "orders", "tickets"],
+  });
 
   if (!userId) return null;
 
@@ -162,8 +171,9 @@ export default function AdminUserInspectModal({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Đặt mật khẩu thất bại");
       showNotice(true, `${json.message} Bạn có thể bấm Copy mật khẩu mới ngay bên trên.`);
-      await fetchInspect();
+      await fetchInspect(true);
       onUpdated();
+      emitRealtimeEvent("users");
     } catch (err: any) {
       showNotice(false, err.message);
     } finally {
@@ -233,8 +243,11 @@ export default function AdminUserInspectModal({
       if (!res.ok) throw new Error(json.error || "Cập nhật ví thất bại");
       showNotice(true, `Đã cập nhật ví! Số dư mới: ${formatVND(json.newBalance)}`);
       setWalletReason("");
-      await fetchInspect();
+      await fetchInspect(true);
       onUpdated();
+      emitRealtimeEvent("users");
+      emitRealtimeEvent("wallet");
+      emitRealtimeEvent("notifications");
     } catch (err: any) {
       showNotice(false, err.message);
     } finally {
@@ -361,7 +374,7 @@ export default function AdminUserInspectModal({
             )}
             <button
               type="button"
-              onClick={fetchInspect}
+              onClick={() => fetchInspect(false)}
               className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
               title="Làm mới dữ liệu"
             >

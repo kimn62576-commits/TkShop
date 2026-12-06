@@ -46,10 +46,26 @@ export default function Navbar() {
 
   useEffect(() => {
     fetchUser();
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchUser();
+      }
+    }, 6000);
     const handleRefresh = () => fetchUser();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") fetchUser();
+    };
     window.addEventListener("refreshUser", handleRefresh);
+    window.addEventListener("tkshop_realtime", handleRefresh);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
+      window.clearInterval(timer);
       window.removeEventListener("refreshUser", handleRefresh);
+      window.removeEventListener("tkshop_realtime", handleRefresh);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 

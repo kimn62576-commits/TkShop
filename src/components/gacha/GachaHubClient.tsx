@@ -21,6 +21,7 @@ import DepositModal from "@/components/wallet/DepositModal";
 import LuckyWheelView from "./LuckyWheelView";
 import ModelPackOpener from "./ModelPackOpener";
 import GachaRewardModal from "./GachaRewardModal";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 export default function GachaHubClient() {
   const [data, setData] = useState<any>(null);
@@ -52,6 +53,11 @@ export default function GachaHubClient() {
     return () => window.removeEventListener("refreshUser", onRefresh);
   }, [loadGacha]);
 
+  useRealtimeSync(loadGacha, {
+    intervalMs: 6000,
+    topics: ["gacha", "wallet"],
+  });
+
   const handleCopy = (val: string) => {
     navigator.clipboard.writeText(val);
     setCopiedCode(val);
@@ -81,6 +87,9 @@ export default function GachaHubClient() {
     setRewardModal(res);
     loadGacha();
     window.dispatchEvent(new Event("refreshUser"));
+    emitRealtimeEvent("gacha");
+    emitRealtimeEvent("wallet");
+    emitRealtimeEvent("notifications");
   };
 
   if (loading || !data) {

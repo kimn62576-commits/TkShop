@@ -15,6 +15,8 @@ import {
   Ban,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 function LogStatusBadge({ status }: { status: string }) {
   const s = (status || "").toUpperCase();
@@ -73,15 +75,16 @@ export default function AdminLogsPage() {
   const [updatingLicId, setUpdatingLicId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchLogs = useCallback(async () => {
-    setLoading(true);
+  const fetchLogs = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       if (statusFilter !== "ALL") params.set("status", statusFilter);
+      params.set("t", String(Date.now()));
       const [res, licRes] = await Promise.all([
         fetch(`/api/admin/logs?${params.toString()}`, { cache: "no-store" }),
-        fetch(`/api/admin/licenses?q=${encodeURIComponent(q.trim())}`, { cache: "no-store" }),
+        fetch(`/api/admin/licenses?q=${encodeURIComponent(q.trim())}&t=${Date.now()}`, { cache: "no-store" }),
       ]);
       if (res.status === 423 || licRes.status === 423) {
         window.dispatchEvent(new Event("adminVaultLocked"));
@@ -96,9 +99,14 @@ export default function AdminLogsPage() {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [q, statusFilter]);
+
+  useRealtimeSync(() => fetchLogs(true), {
+    intervalMs: 6000,
+    topics: ["logs", "orders", "deposits", "cards", "wallet", "users"],
+  });
 
   const handleToggleLicense = async (lic: any) => {
     const nextStatus = lic.status === "ACTIVE" ? "REVOKED" : "ACTIVE";
@@ -127,7 +135,7 @@ export default function AdminLogsPage() {
   };
 
   useEffect(() => {
-    fetchLogs();
+    fetchLogs(false);
   }, [fetchLogs]);
 
   const transactions = data?.unifiedTransactions || [];
@@ -140,16 +148,19 @@ export default function AdminLogsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold text-[#F1F3F6] tracking-tight">
-            Trung Tâm Nhật Ký & Toàn Bộ Lịch Sử Giao Dịch
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-semibold text-[#F1F3F6] tracking-tight">
+              Trung Tâm Nhật Ký &amp; Toàn Bộ Lịch Sử Giao Dịch
+            </h1>
+            <RealtimeLiveBadge label="Live · 6s" onRefresh={() => fetchLogs(true)} />
+          </div>
           <p className="text-xs text-[#929BAA] mt-1">
             Kiểm toán đầy đủ giao dịch Thành công / Thất bại / Chờ xử lý / Hết hạn, phiên online và nhật ký đăng nhập bảo mật.
           </p>
         </div>
         <button
-          onClick={fetchLogs}
-          className="px-3 py-1.5 rounded-lg bg-[#162036] border border-[#263554] hover:border-[#38BDF8] text-xs font-mono text-[#CBD5E1] flex items-center gap-1.5 self-start"
+          onClick={() => fetchLogs(false)}
+          className="px-3 py-1.5 rounded-lg bg-[#162036] border border-[#263554] hover:border-[#38BDF8] text-xs font-mono text-[#CBD5E1] flex items-center gap-1.5 self-start cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           <span>Làm mới</span>
