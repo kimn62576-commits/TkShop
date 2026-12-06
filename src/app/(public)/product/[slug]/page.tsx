@@ -74,7 +74,18 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
     include: {
       category: true,
       images: { orderBy: { sortOrder: "asc" } },
-      files: { orderBy: { createdAt: "desc" } },
+      files: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          fileName: true,
+          fileSize: true,
+          fileFormat: true,
+          version: true,
+          isLatest: true,
+          createdAt: true,
+        },
+      },
       versions: { orderBy: { releaseDate: "desc" } },
       tags: { include: { tag: true } },
       reviews: {

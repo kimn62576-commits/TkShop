@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { generateLicenseKey, generateWatermarkCode } from "@/lib/license";
 import { sendDiscordNotification } from "@/lib/discord";
+import { isDemoTesterRole } from "@/lib/demo-tester";
 import {
   DEFAULT_GACHA_THUMBNAILS,
   GACHA_SETTING_KEYS,
@@ -392,6 +393,7 @@ async function grantOrCashbackProductInTx(
     sourceLabel: string;
     duplicateBasisAmount: number;
     duplicateCashbackPercent: number;
+    isDemo?: boolean;
   }
 ): Promise<{
   productTitle: string;
@@ -472,6 +474,7 @@ async function grantOrCashbackProductInTx(
   }
 
   const orderNumber = `GCH-${Date.now().toString().slice(-6)}-${crypto.randomInt(1000, 9999)}`;
+  const isDemo = Boolean(params.isDemo);
   const order = await tx.order.create({
     data: {
       orderNumber,
@@ -480,8 +483,10 @@ async function grantOrCashbackProductInTx(
       discountAmount: product.price,
       totalAmount: 0,
       status: "COMPLETED",
-      paymentMethod: params.paymentMethod,
-      adminNotes: `Nhận thưởng từ ${params.sourceLabel}`,
+      paymentMethod: isDemo ? "DEMO_SANDBOX" : params.paymentMethod,
+      adminNotes: isDemo
+        ? `[DEMO TESTER] Nhận thưởng từ ${params.sourceLabel}`
+        : `Nhận thưởng từ ${params.sourceLabel}`,
     },
   });
 
@@ -512,10 +517,12 @@ async function grantOrCashbackProductInTx(
     },
   });
 
-  await tx.product.update({
-    where: { id: product.id },
-    data: { salesCount: { increment: 1 } },
-  });
+  if (!isDemo) {
+    await tx.product.update({
+      where: { id: product.id },
+      data: { salesCount: { increment: 1 } },
+    });
+  }
 
   return {
     productTitle: product.title,
@@ -551,6 +558,7 @@ async function fulfillGachaRewardInTx(
   params: {
     userId: string;
     walletId: string;
+    isDemo?: boolean;
     rewardType: WheelRewardType;
     rarity: GachaRarity;
     fallbackLabel: string;
@@ -601,6 +609,7 @@ async function fulfillGachaRewardInTx(
         sourceLabel: params.sourceTitle,
         duplicateBasisAmount: params.duplicateBasisAmount,
         duplicateCashbackPercent: params.duplicateCashbackPercent,
+        isDemo: params.isDemo,
       });
       productId = targetProductId;
       productTitle = granted.productTitle;
@@ -743,6 +752,11 @@ export async function executeWheelSpin(params: {
   const slotIndex = wheel.slots.findIndex((s) => s.id === chosenActive.id);
 
   const txResult = await prisma.$transaction(async (tx) => {
+    const actor = await tx.user.findUnique({
+      where: { id: params.userId },
+      select: { role: true },
+    });
+    const isDemo = isDemoTesterRole(actor?.role);
     let wallet = await tx.wallet.findUnique({ where: { userId: params.userId } });
     if (!wallet) {
       wallet = await tx.wallet.create({
@@ -802,6 +816,7 @@ export async function executeWheelSpin(params: {
     const fulfilled = await fulfillGachaRewardInTx(tx, {
       userId: params.userId,
       walletId: wallet.id,
+      isDemo,
       rewardType: chosenActive.type,
       rarity: chosenActive.rarity,
       fallbackLabel: chosenActive.label,
@@ -839,6 +854,7 @@ export async function executeWheelSpin(params: {
     const refreshedWallet = await tx.wallet.findUnique({ where: { id: wallet.id } });
 
     return {
+      isDemo,
       play,
       slotIndex,
       slot: chosenActive,
@@ -851,10 +867,11 @@ export async function executeWheelSpin(params: {
   });
 
   if (
-    txResult.play.rewardType === "PRODUCT" ||
-    txResult.play.walletAmount >= 20000 ||
-    (txResult.play.rewardType === "CUSTOM" &&
-      ["EPIC", "LEGENDARY", "MYTHIC"].includes(txResult.play.rarity))
+    !txResult.isDemo &&
+    (txResult.play.rewardType === "PRODUCT" ||
+      txResult.play.walletAmount >= 20000 ||
+      (txResult.play.rewardType === "CUSTOM" &&
+        ["EPIC", "LEGENDARY", "MYTHIC"].includes(txResult.play.rarity)))
   ) {
     sendDiscordNotification({
       title: "🎡 VÒNG QUAY MAY MẮN VỪA NỔ HŨ!",
@@ -908,6 +925,11 @@ export async function executePackOpen(params: {
   const chosen = validCandidates[pickWeightedIndex(validCandidates)];
 
   const txResult = await prisma.$transaction(async (tx) => {
+    const actor = await tx.user.findUnique({
+      where: { id: params.userId },
+      select: { role: true },
+    });
+    const isDemo = isDemoTesterRole(actor?.role);
     let wallet = await tx.wallet.findUnique({ where: { userId: params.userId } });
     if (!wallet) {
       wallet = await tx.wallet.create({
@@ -964,6 +986,7 @@ export async function executePackOpen(params: {
     const fulfilled = await fulfillGachaRewardInTx(tx, {
       userId: params.userId,
       walletId: wallet.id,
+      isDemo,
       rewardType: chosen.itemType,
       rarity: chosen.item.rarity,
       fallbackLabel: chosen.wonProduct.title,
@@ -1002,6 +1025,7 @@ export async function executePackOpen(params: {
     const refreshedWallet = await tx.wallet.findUnique({ where: { id: wallet.id } });
 
     return {
+      isDemo,
       play,
       winningItem: chosen.item,
       wonProduct: chosen.wonProduct,
@@ -1011,7 +1035,7 @@ export async function executePackOpen(params: {
     };
   });
 
-  if (["EPIC", "LEGENDARY", "MYTHIC"].includes(chosen.item.rarity)) {
+  if (!txResult.isDemo && ["EPIC", "LEGENDARY", "MYTHIC"].includes(chosen.item.rarity)) {
     sendDiscordNotification({
       title: `🎁 MỞ PACK MODEL [${RARITY_META[chosen.item.rarity].label.toUpperCase()}]!`,
       description: `**${maskDisplayName(params.userDisplayName)}** vừa mở **${pack.name}** trúng siêu phẩm **${chosen.wonProduct.title}**!`,

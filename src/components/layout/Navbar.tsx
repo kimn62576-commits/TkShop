@@ -18,6 +18,7 @@ import { NotificationBell } from "./NotificationBell";
 import { useCart } from "../cart/CartContext";
 import DailyCheckInButton from "../common/DailyCheckInButton";
 import { isGachaRevealLocked } from "@/lib/gacha-reveal-lock";
+import { isDemoTesterRole } from "@/lib/demo-tester";
 
 export default function Navbar() {
   const router = useRouter();
@@ -459,8 +460,11 @@ export default function Navbar() {
                       )}
                     </div>
                     <div className="hidden sm:flex flex-col text-left">
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 leading-none truncate max-w-[85px]">
-                        {user.displayName}
+                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 leading-none truncate max-w-[100px] flex items-center gap-1">
+                        {isDemoTesterRole(user.role) && (
+                          <span className="text-amber-500 font-black">🧪</span>
+                        )}
+                        <span className="truncate">{user.displayName}</span>
                       </span>
                       <span className="text-[10px] font-mono font-extrabold text-amber-600 dark:text-amber-400 leading-none mt-1">
                         {formatVND(user.walletBalance)}
@@ -473,8 +477,20 @@ export default function Navbar() {
                   {dropdownOpen && (
                     <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[4.25rem] sm:top-full sm:mt-2 w-auto sm:w-64 bg-white dark:bg-[#0E172A] border border-slate-200 dark:border-[#1E2E4E] rounded-2xl shadow-2xl p-2 z-50 text-xs animate-in zoom-in-95 duration-150">
                       <div className="p-3 border-b border-slate-200 dark:border-[#1E2E4E]">
-                        <p className="font-bold text-slate-900 dark:text-white text-sm truncate">{user.displayName}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-bold text-slate-900 dark:text-white text-sm truncate">{user.displayName}</p>
+                          {isDemoTesterRole(user.role) && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-500 text-[9px] font-black shrink-0">
+                              DEMO
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{user.email}</p>
+                        {isDemoTesterRole(user.role) && (
+                          <p className="mt-1.5 text-[10px] text-amber-500 font-semibold leading-snug">
+                            🧪 Tài khoản Demo Tester: Test full tính năng, chặn tải file thật.
+                          </p>
+                        )}
                         <div className="mt-2 flex items-center justify-between p-2 bg-slate-50 dark:bg-[#162036] border border-slate-200 dark:border-[#263554] rounded-xl text-amber-600 dark:text-amber-400 font-bold">
                           <span className="text-slate-600 dark:text-slate-300 text-[11px]">Số dư ví:</span>
                           <span className="font-mono text-sm">{formatVND(user.walletBalance)}</span>

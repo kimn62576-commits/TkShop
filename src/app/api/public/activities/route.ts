@@ -50,9 +50,12 @@ const SAMPLE_ACTIVITIES = [
 
 export async function GET() {
   try {
-    // 01. Lấy dữ liệu Top nạp thật từ DB
+    // 01. Lấy dữ liệu Top nạp thật từ DB (loại trừ tài khoản Demo Tester)
     const topWallets = await prisma.wallet.findMany({
-      where: { totalDeposited: { gt: 0 } },
+      where: {
+        totalDeposited: { gt: 0 },
+        user: { role: { not: "DEMO_TESTER" } },
+      },
       orderBy: { totalDeposited: "desc" },
       take: 10,
       include: {
@@ -85,9 +88,13 @@ export async function GET() {
       topDepositors = [...topDepositors, ...additional];
     }
 
-    // 02. Lấy dữ liệu đơn hàng thật gần đây
+    // 02. Lấy dữ liệu đơn hàng thật gần đây (loại trừ đơn Demo Sandbox)
     const realOrders = await prisma.order.findMany({
-      where: { status: "COMPLETED" },
+      where: {
+        status: "COMPLETED",
+        paymentMethod: { not: "DEMO_SANDBOX" },
+        user: { role: { not: "DEMO_TESTER" } },
+      },
       orderBy: { createdAt: "desc" },
       take: 8,
       include: {

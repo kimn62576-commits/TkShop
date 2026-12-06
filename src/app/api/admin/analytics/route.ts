@@ -55,17 +55,31 @@ export async function GET(req: NextRequest) {
       feeSetting,
     ] = await Promise.all([
       prisma.order.aggregate({
-        where: { status: "COMPLETED" },
+        where: {
+          status: "COMPLETED",
+          paymentMethod: { not: "DEMO_SANDBOX" },
+          user: { role: { not: "DEMO_TESTER" } },
+        },
         _sum: { totalAmount: true },
         _count: { _all: true },
       }),
       prisma.order.aggregate({
-        where: { status: "COMPLETED", createdAt: { gte: todayStart } },
+        where: {
+          status: "COMPLETED",
+          paymentMethod: { not: "DEMO_SANDBOX" },
+          user: { role: { not: "DEMO_TESTER" } },
+          createdAt: { gte: todayStart },
+        },
         _sum: { totalAmount: true },
         _count: { _all: true },
       }),
       prisma.order.aggregate({
-        where: { status: "COMPLETED", createdAt: { gte: sevenDaysAgo } },
+        where: {
+          status: "COMPLETED",
+          paymentMethod: { not: "DEMO_SANDBOX" },
+          user: { role: { not: "DEMO_TESTER" } },
+          createdAt: { gte: sevenDaysAgo },
+        },
         _sum: { totalAmount: true },
         _count: { _all: true },
       }),
@@ -266,6 +280,8 @@ export async function GET(req: NextRequest) {
         prisma.order.aggregate({
           where: {
             status: "COMPLETED",
+            paymentMethod: { not: "DEMO_SANDBOX" },
+            user: { role: { not: "DEMO_TESTER" } },
             createdAt: { gte: dayStart, lte: dayEnd },
           },
           _sum: { totalAmount: true },

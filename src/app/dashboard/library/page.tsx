@@ -21,9 +21,11 @@ import {
 import { formatDate } from "@/lib/utils";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import InstallVideoPlayer from "@/components/marketplace/InstallVideoPlayer";
+import { DEMO_DOWNLOAD_BLOCKED_MSG, isDemoTesterRole } from "@/lib/demo-tester";
 
 export default function MyLibraryPage() {
   const [purchasedProducts, setPurchasedProducts] = useState<any[]>([]);
+  const [isDemoTester, setIsDemoTester] = useState(false);
   const [licensesMap, setLicensesMap] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -44,6 +46,7 @@ export default function MyLibraryPage() {
         fetch(`/api/licenses?t=${Date.now()}`, { cache: "no-store" }),
       ]);
       const data = await profRes.json();
+      setIsDemoTester(isDemoTesterRole(data.user?.role));
       if (data.user?.orders) {
         const items = data.user.orders
           .filter((o: any) => o.status === "COMPLETED")
@@ -173,6 +176,29 @@ export default function MyLibraryPage() {
           />
         </div>
       </div>
+
+      {/* Banner Chế Độ Demo Tester */}
+      {isDemoTester && (
+        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5 text-amber-200">
+            <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-amber-300">
+                🧪 Tài Khoản Demo Tester — Chặn Tải File Thật
+              </p>
+              <p className="text-[11px] text-amber-100/80 mt-0.5">
+                Bạn vẫn có thể test mua hàng, mở Pack, quay thưởng, quản lý License Key / PlaceId và xem Video hướng dẫn. Tính năng tải source về máy được tắt để bảo vệ bản quyền tài nguyên.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/dashboard/wallet"
+            className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] shrink-0 text-center"
+          >
+            Nạp Tiền Test Sandbox
+          </Link>
+        </div>
+      )}
 
       {/* Lưới các tài nguyên đã sở hữu */}
       {loading ? (
@@ -319,6 +345,16 @@ export default function MyLibraryPage() {
                       <ShieldAlert className="w-3.5 h-3.5" />
                       <span>Đã Khóa Tải</span>
                     </span>
+                  ) : isDemoTester ? (
+                    <button
+                      type="button"
+                      onClick={() => alert(DEMO_DOWNLOAD_BLOCKED_MSG)}
+                      title={DEMO_DOWNLOAD_BLOCKED_MSG}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold rounded cursor-not-allowed"
+                    >
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                      <span>Demo: Không Tải</span>
+                    </button>
                   ) : (
                     <a
                       href={`/api/download/${item.id}`}

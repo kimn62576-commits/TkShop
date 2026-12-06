@@ -61,7 +61,19 @@ export async function GET(req: NextRequest) {
               product: {
                 include: {
                   category: true,
-                  files: true,
+                  files: {
+                    orderBy: { createdAt: "desc" },
+                    select: {
+                      id: true,
+                      productId: true,
+                      fileName: true,
+                      fileSize: true,
+                      fileFormat: true,
+                      version: true,
+                      isLatest: true,
+                      createdAt: true,
+                    },
+                  },
                   images: { where: { isThumbnail: true }, take: 1 },
                 },
               },

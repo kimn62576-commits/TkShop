@@ -6,6 +6,7 @@ import { prisma } from "./prisma";
 import { SessionUser, UserRole } from "@/types";
 import { ADMIN_VAULT_COOKIE, verifyVaultCookieValue } from "./admin-security";
 import { getVipStatus } from "./vip";
+import { isDemoTesterRole } from "./demo-tester";
 
 const JWT_SECRET = process.env.JWT_SECRET || "rbxmarket_fallback_secret_key_2026";
 const COOKIE_NAME = "rbx_session_token";
@@ -85,6 +86,7 @@ function buildSessionUser(
     id: user.id,
     email: user.email,
     role: user.role as UserRole,
+    isDemoTester: isDemoTesterRole(user.role),
     displayName: user.profile?.displayName || user.email.split("@")[0],
     avatarUrl: user.profile?.avatarUrl || null,
     robloxUsername: user.profile?.robloxUsername || null,

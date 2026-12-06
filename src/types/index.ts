@@ -1,9 +1,10 @@
-export type UserRole = "GUEST" | "USER" | "SELLER" | "ADMIN" | "SUPER_ADMIN";
+export type UserRole = "GUEST" | "DEMO_TESTER" | "USER" | "SELLER" | "ADMIN" | "SUPER_ADMIN";
 
 export interface SessionUser {
   id: string;
   email: string;
   role: UserRole;
+  isDemoTester?: boolean;
   displayName: string;
   avatarUrl: string | null;
   robloxUsername: string | null;

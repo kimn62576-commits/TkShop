@@ -23,6 +23,7 @@ import {
 import { formatVND } from "@/lib/utils";
 import { DEFAULT_GACHA_THUMBNAILS } from "@/lib/gacha-shared";
 import { playCelebrationFanfareSfx } from "@/lib/pack-sfx";
+import { DEMO_DOWNLOAD_BLOCKED_MSG } from "@/lib/demo-tester";
 
 interface GachaRewardModalProps {
   outcome: any;
@@ -31,6 +32,7 @@ interface GachaRewardModalProps {
     { label?: string; color?: string; badgeClass?: string; borderClass?: string; glowClass?: string }
   >;
   soundMuted?: boolean;
+  isDemoTester?: boolean;
   onClose: () => void;
 }
 
@@ -62,6 +64,7 @@ export default function GachaRewardModal({
   outcome,
   rarityMap,
   soundMuted = false,
+  isDemoTester = false,
   onClose,
 }: GachaRewardModalProps) {
   const [copiedVal, setCopiedVal] = useState<string | null>(null);
@@ -369,13 +372,24 @@ export default function GachaRewardModal({
                     <span>Nhận Sản Phẩm Ngay</span>
                   </Link>
                   {play.productId && (
-                    <a
-                      href={`/api/download/${play.productId}`}
-                      className="px-4 py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/45 text-sky-300 text-xs font-black flex items-center justify-center gap-1.5 transition"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Tải File</span>
-                    </a>
+                    isDemoTester ? (
+                      <button
+                        type="button"
+                        onClick={() => alert(DEMO_DOWNLOAD_BLOCKED_MSG)}
+                        title={DEMO_DOWNLOAD_BLOCKED_MSG}
+                        className="px-4 py-3 rounded-xl bg-amber-500/15 border border-amber-400/45 text-amber-300 text-xs font-black flex items-center justify-center gap-1.5 cursor-not-allowed"
+                      >
+                        <span>🔒 Demo: Không Tải</span>
+                      </button>
+                    ) : (
+                      <a
+                        href={`/api/download/${play.productId}`}
+                        className="px-4 py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/45 text-sky-300 text-xs font-black flex items-center justify-center gap-1.5 transition"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>Tải File</span>
+                      </a>
+                    )
                   )}
                 </>
               )}

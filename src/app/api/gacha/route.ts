@@ -7,6 +7,7 @@ import {
   RARITY_META,
   resolvePackItemMeta,
 } from "@/lib/gacha-service";
+import { isDemoTesterRole } from "@/lib/demo-tester";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
       prisma.gachaPlay.findMany({
         where: {
           rewardType: { not: "NONE" },
+          user: { role: { not: "DEMO_TESTER" } },
         },
         orderBy: { createdAt: "desc" },
         take: 15,
@@ -124,6 +126,7 @@ export async function GET(req: NextRequest) {
       userState: session
         ? {
             loggedIn: true,
+            isDemoTester: isDemoTesterRole(session.role),
             walletBalance,
             spinTickets,
             ownedProductIds,
@@ -131,6 +134,7 @@ export async function GET(req: NextRequest) {
           }
         : {
             loggedIn: false,
+            isDemoTester: false,
             walletBalance: 0,
             spinTickets: 0,
             ownedProductIds: [],

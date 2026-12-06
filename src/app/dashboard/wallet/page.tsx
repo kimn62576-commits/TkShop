@@ -14,11 +14,14 @@ import {
   XCircle,
   ShoppingBag,
   Trash2,
+  FlaskConical,
+  RotateCcw,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import DepositModal from "@/components/wallet/DepositModal";
 import GiftcodeRedeemBox from "@/components/common/GiftcodeRedeemBox";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { isDemoTesterRole } from "@/lib/demo-tester";
 
 function TxStatusBadge({ status }: { status: string }) {
   const s = (status || "").toUpperCase();
@@ -71,6 +74,8 @@ export default function WalletPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "SUCCESS" | "PENDING" | "FAILED">("ALL");
   const [cancellingCode, setCancellingCode] = useState<string | null>(null);
   const [syncingPending, setSyncingPending] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
   const fetchUserData = useCallback(async () => {
     try {
@@ -271,8 +276,77 @@ export default function WalletPage() {
     ["COMPLETED", "SUCCESS"].includes((i.status || "").toUpperCase())
   ).length;
 
+  const isDemoTester = isDemoTesterRole(userData?.role);
+
+  const handleDemoSandbox = async (action: "TOPUP" | "RESET_SANDBOX") => {
+    if (
+      action === "RESET_SANDBOX" &&
+      !confirm("Đặt lại Sandbox sẽ xóa các đơn test/lịch sử gacha demo của bạn và reset ví về 5.000.000đ + 10 Vé Quay. Tiếp tục?")
+    ) {
+      return;
+    }
+    setDemoBusy(true);
+    setDemoNotice(null);
+    try {
+      const res = await fetch("/api/demo/topup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json();
+      setDemoNotice(json.message || json.error || "Đã cập nhật Sandbox");
+      if (res.ok) {
+        await fetchUserData();
+        window.dispatchEvent(new Event("refreshUser"));
+      }
+    } finally {
+      setDemoBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
+      {/* Bảng Điều Khiển Sandbox Riêng Cho Tài Khoản Demo Tester */}
+      {isDemoTester && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-400/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+              <FlaskConical className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-black text-amber-300">
+                Chế Độ Tài Khoản Demo Tester (Sandbox)
+              </h2>
+              <p className="text-xs text-amber-100/80 mt-0.5">
+                Cấp tiền ảo &amp; vé quay để test mua hàng, Combo giỏ, Vòng Quay, Mở Pack, Giftcode. Tài khoản bị khóa tải file sản phẩm thật và không cộng doanh thu Seller.
+              </p>
+              {demoNotice && (
+                <p className="text-xs font-bold text-emerald-300 mt-1.5">{demoNotice}</p>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={demoBusy}
+              onClick={() => handleDemoSandbox("TOPUP")}
+              className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer disabled:opacity-50"
+            >
+              🧪 +1.000.000đ &amp; +5 Vé Test
+            </button>
+            <button
+              type="button"
+              disabled={demoBusy}
+              onClick={() => handleDemoSandbox("RESET_SANDBOX")}
+              className="px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E2B48] border border-slate-700 text-slate-200 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Sandbox</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Tiêu đề trang */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

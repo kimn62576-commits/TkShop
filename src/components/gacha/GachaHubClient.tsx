@@ -196,13 +196,36 @@ export default function GachaHubClient() {
                 <span>{checkingIn ? "Đang nhận..." : "Điểm Danh (+Vé)"}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setDepositOpen(true)}
-                className="px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 text-xs font-black shadow-lg cursor-pointer"
-              >
-                + Nạp Ví
-              </button>
+              {userState.isDemoTester ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch("/api/demo/topup", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "TOPUP" }),
+                    });
+                    const json = await res.json();
+                    setCheckinToast(json.message || json.error || "Đã xử lý");
+                    if (res.ok) {
+                      await loadGacha(true);
+                      window.dispatchEvent(new Event("refreshUser"));
+                    }
+                    setTimeout(() => setCheckinToast(null), 4000);
+                  }}
+                  className="px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 text-xs font-black shadow-lg cursor-pointer"
+                >
+                  🧪 +1M &amp; 5 Vé Demo
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setDepositOpen(true)}
+                  className="px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 text-xs font-black shadow-lg cursor-pointer"
+                >
+                  + Nạp Ví
+                </button>
+              )}
             </>
           ) : (
             <Link
@@ -394,6 +417,7 @@ export default function GachaHubClient() {
         outcome={rewardModal}
         rarityMap={rarityMap}
         soundMuted={soundMuted}
+        isDemoTester={Boolean(userState.isDemoTester)}
         onClose={() => setRewardModal(null)}
       />
 

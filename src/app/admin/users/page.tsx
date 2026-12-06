@@ -10,6 +10,9 @@ import {
   KeyRound,
   Activity,
   Trash2,
+  FlaskConical,
+  Copy,
+  Check,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import AdminUserInspectModal, {
@@ -35,6 +38,21 @@ export default function AdminUsersPage() {
   const [targetBanned, setTargetBanned] = useState(false);
   const [banReason, setBanReason] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // Create Demo Tester modal
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [demoEmail, setDemoEmail] = useState("");
+  const [demoPassword, setDemoPassword] = useState("");
+  const [demoName, setDemoName] = useState("Demo Tester TKSHOP");
+  const [demoBalance, setDemoBalance] = useState(5000000);
+  const [demoTickets, setDemoTickets] = useState(10);
+  const [creatingDemo, setCreatingDemo] = useState(false);
+  const [createdDemoCreds, setCreatedDemoCreds] = useState<{
+    email: string;
+    password: string;
+    displayName: string;
+  } | null>(null);
+  const [copiedDemo, setCopiedDemo] = useState(false);
 
   const fetchUsers = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -107,6 +125,50 @@ export default function AdminUsersPage() {
     }
   };
 
+  const openCreateDemoModal = () => {
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    setDemoEmail(`demo.tester${rand}@tkshop.vn`);
+    setDemoPassword(`Demo@${rand}`);
+    setDemoName(`Demo Tester #${rand}`);
+    setDemoBalance(5000000);
+    setDemoTickets(10);
+    setCreatedDemoCreds(null);
+    setCopiedDemo(false);
+    setDemoModalOpen(true);
+  };
+
+  const handleCreateDemoTester = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingDemo(true);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: demoEmail,
+          password: demoPassword,
+          displayName: demoName,
+          initialBalance: Number(demoBalance) || 0,
+          initialTickets: Number(demoTickets) || 0,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Tạo tài khoản Demo Tester thất bại");
+
+      setCreatedDemoCreds({
+        email: demoEmail.trim().toLowerCase(),
+        password: demoPassword,
+        displayName: demoName,
+      });
+      await fetchUsers(true);
+      emitRealtimeEvent("users");
+    } catch (err: any) {
+      alert("Lỗi: " + err.message);
+    } finally {
+      setCreatingDemo(false);
+    }
+  };
+
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
@@ -154,12 +216,22 @@ export default function AdminUsersPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={openCreateDemoModal}
+            className="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl inline-flex items-center gap-1.5 shadow-lg cursor-pointer"
+          >
+            <FlaskConical className="w-3.5 h-3.5" />
+            <span>Tạo Demo Tester</span>
+          </button>
+
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             className="px-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white focus:outline-none focus:border-brand-primary"
           >
             <option value="">Tất cả vai trò</option>
+            <option value="DEMO_TESTER">DEMO_TESTER (Tài khoản Test)</option>
             <option value="USER">USER</option>
             <option value="SELLER">SELLER</option>
             <option value="ADMIN">ADMIN</option>
@@ -251,10 +323,12 @@ export default function AdminUsersPage() {
                               ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
                               : u.role === "SELLER"
                                 ? "bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
-                                : "bg-brand-primary/10 text-brand-light border border-brand-primary/20"
+                                : u.role === "DEMO_TESTER"
+                                  ? "bg-amber-500/15 text-amber-300 border border-amber-400/35"
+                                  : "bg-brand-primary/10 text-brand-light border border-brand-primary/20"
                         }`}
                       >
-                        {u.role}
+                        {u.role === "DEMO_TESTER" ? "🧪 DEMO_TESTER" : u.role}
                       </span>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
@@ -368,6 +442,7 @@ export default function AdminUsersPage() {
                   className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
                 >
                   <option value="USER">USER (Khách hàng / Developer)</option>
+                  <option value="DEMO_TESTER">DEMO_TESTER (Tài khoản Test — Cấm tải file thật)</option>
                   <option value="SELLER">SELLER (Người bán — đăng bán chờ Admin duyệt)</option>
                   <option value="ADMIN">ADMIN (Quản trị viên sản phẩm & đơn hàng)</option>
                   <option value="SUPER_ADMIN">SUPER_ADMIN (Toàn quyền)</option>
@@ -416,6 +491,140 @@ export default function AdminUsersPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Demo Tester Modal */}
+      {demoModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative w-full max-w-md bg-dark-card border border-amber-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-dark-border pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <FlaskConical className="w-4 h-4 text-amber-400" />
+                <span>Tạo Tài Khoản Demo Tester</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDemoModalOpen(false)}
+                className="text-dark-muted hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-[11px] text-amber-200 leading-relaxed">
+              Tài khoản <strong>DEMO_TESTER</strong> được phép test mua hàng, Combo giỏ, Giftcode, Vòng Quay &amp; Mở Pack thoải mái, nhưng <strong>không tính doanh thu Seller / BXH</strong> và <strong>bị chặn tải file thật</strong>.
+            </div>
+
+            {createdDemoCreds ? (
+              <div className="space-y-3 text-xs">
+                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1.5 font-mono">
+                  <p className="text-emerald-400 font-bold">✓ Tạo tài khoản thành công!</p>
+                  <p className="text-white">Tên: {createdDemoCreds.displayName}</p>
+                  <p className="text-sky-300">Email: {createdDemoCreds.email}</p>
+                  <p className="text-amber-300">Pass: {createdDemoCreds.password}</p>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const text = `TKSHOP Demo Tester\nEmail: ${createdDemoCreds.email}\nMật khẩu: ${createdDemoCreds.password}\nLink: ${window.location.origin}/login`;
+                      navigator.clipboard.writeText(text);
+                      setCopiedDemo(true);
+                      setTimeout(() => setCopiedDemo(false), 1800);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-black inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedDemo ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedDemo ? "Đã chép thông tin!" : "Copy Tài Khoản"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDemoModalOpen(false)}
+                    className="px-4 py-2 rounded-lg bg-dark-bg border border-dark-border text-white cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleCreateDemoTester} className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-dark-text mb-1">TÊN HIỂN THỊ</label>
+                  <input
+                    required
+                    type="text"
+                    value={demoName}
+                    onChange={(e) => setDemoName(e.target.value)}
+                    className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-dark-text mb-1">EMAIL ĐĂNG NHẬP</label>
+                    <input
+                      required
+                      type="email"
+                      value={demoEmail}
+                      onChange={(e) => setDemoEmail(e.target.value)}
+                      className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-dark-text mb-1">MẬT KHẨU</label>
+                    <input
+                      required
+                      minLength={6}
+                      type="text"
+                      value={demoPassword}
+                      onChange={(e) => setDemoPassword(e.target.value)}
+                      className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-dark-text mb-1">SỐ DƯ TEST (VNĐ)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={50000}
+                      value={demoBalance}
+                      onChange={(e) => setDemoBalance(Number(e.target.value))}
+                      className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-dark-text mb-1">VÉ QUAY TEST</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={demoTickets}
+                      onChange={(e) => setDemoTickets(Number(e.target.value))}
+                      className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2 border-t border-dark-border">
+                  <button
+                    type="button"
+                    onClick={() => setDemoModalOpen(false)}
+                    className="px-4 py-2 bg-dark-bg hover:bg-dark-border text-white rounded-lg cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={creatingDemo}
+                    className="px-5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-lg cursor-pointer disabled:opacity-60"
+                  >
+                    {creatingDemo ? "Đang tạo..." : "Tạo Demo Tester"}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

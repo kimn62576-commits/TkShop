@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import DepositModal from "@/components/wallet/DepositModal";
+import { DEMO_DOWNLOAD_BLOCKED_MSG, isDemoTesterRole } from "@/lib/demo-tester";
 
 export default function DashboardOverviewPage() {
   const [userData, setUserData] = useState<any>(null);
@@ -174,13 +175,24 @@ export default function DashboardOverviewPage() {
                       </p>
                     </div>
                   </div>
-                  <a
-                    href={`/api/download/${item.id}`}
-                    className="p-1.5 rounded-lg bg-[#1E2B48] hover:bg-[#263554] text-[#38BDF8] transition-colors flex-shrink-0"
-                    title="Tải File Asset"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                  </a>
+                  {isDemoTesterRole(userData?.role) ? (
+                    <button
+                      type="button"
+                      onClick={() => alert(DEMO_DOWNLOAD_BLOCKED_MSG)}
+                      className="px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[10px] font-bold cursor-not-allowed flex-shrink-0"
+                      title={DEMO_DOWNLOAD_BLOCKED_MSG}
+                    >
+                      Demo
+                    </button>
+                  ) : (
+                    <a
+                      href={`/api/download/${item.id}`}
+                      className="p-1.5 rounded-lg bg-[#1E2B48] hover:bg-[#263554] text-[#38BDF8] transition-colors flex-shrink-0"
+                      title="Tải File Asset"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </a>
+                  )}
                 </div>
               ))}
             </div>

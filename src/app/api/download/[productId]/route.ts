@@ -11,6 +11,7 @@ import {
   generateLicenseKey,
   generateWatermarkCode,
 } from "@/lib/license";
+import { DEMO_DOWNLOAD_BLOCKED_MSG, isDemoTesterRole } from "@/lib/demo-tester";
 
 export async function GET(req: NextRequest, { params }: { params: { productId: string } }) {
   try {
@@ -40,6 +41,22 @@ export async function GET(req: NextRequest, { params }: { params: { productId: s
       userId = session.id;
     }
 
+    const buyer = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, role: true },
+    });
+
+    if (!buyer) {
+      return NextResponse.json({ error: "Tài khoản không tồn tại." }, { status: 403 });
+    }
+
+    if (isDemoTesterRole(buyer.role)) {
+      return NextResponse.json(
+        { error: DEMO_DOWNLOAD_BLOCKED_MSG, demoBlocked: true },
+        { status: 403 }
+      );
+    }
+
     const isOwner = await checkUserOwnership(userId, productId);
     if (!isOwner) {
       return NextResponse.json(
@@ -48,16 +65,12 @@ export async function GET(req: NextRequest, { params }: { params: { productId: s
       );
     }
 
-    const [product, buyer, existingLicense, completedOrderItem] = await Promise.all([
+    const [product, existingLicense, completedOrderItem] = await Promise.all([
       prisma.product.findUnique({
         where: { id: productId },
         include: {
           files: { orderBy: { createdAt: "desc" }, take: 1 },
         },
-      }),
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: { email: true },
       }),
       prisma.productLicense.findFirst({
         where: { userId, productId },

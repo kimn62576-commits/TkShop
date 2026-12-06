@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
+import { hashPassword } from "@/lib/auth";
+
+const ALLOWED_ROLES = new Set(["USER", "DEMO_TESTER", "SELLER", "ADMIN", "SUPER_ADMIN"]);
 
 export async function GET(req: NextRequest) {
   const auth = await requireAdminSession(req);
@@ -91,6 +95,10 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    if (role !== undefined && !ALLOWED_ROLES.has(String(role))) {
+      return NextResponse.json({ error: "Vai trò không hợp lệ" }, { status: 400 });
+    }
+
     // Security Check: Normal ADMIN cannot modify SUPER_ADMIN or grant SUPER_ADMIN
     if (session.role !== "SUPER_ADMIN") {
       if (targetUser.role === "SUPER_ADMIN") {
@@ -124,5 +132,88 @@ export async function PUT(req: NextRequest) {
   } catch (error: any) {
     console.error("Update user error:", error);
     return NextResponse.json({ error: error.message || "Failed to update user" }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const body = await req.json();
+    const rawEmail = String(body?.email || "").trim().toLowerCase();
+    const rawPassword = String(body?.password || "").trim();
+    const displayName = String(body?.displayName || "").trim() || "Demo Tester TKSHOP";
+    const initialBalance = Math.max(0, Math.min(50_000_000, Math.round(Number(body?.initialBalance) || 0)));
+    const initialTickets = Math.max(0, Math.min(200, Math.floor(Number(body?.initialTickets) || 0)));
+
+    if (!rawEmail || !rawEmail.includes("@")) {
+      return NextResponse.json({ error: "Email không hợp lệ" }, { status: 400 });
+    }
+    if (rawPassword.length < 6) {
+      return NextResponse.json({ error: "Mật khẩu tối thiểu 6 ký tự" }, { status: 400 });
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email: rawEmail } });
+    if (existing) {
+      return NextResponse.json({ error: `Email "${rawEmail}" đã tồn tại trên hệ thống!` }, { status: 400 });
+    }
+
+    const passwordHash = await hashPassword(rawPassword);
+    const refCode = `DEMO-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+    const created = await prisma.user.create({
+      data: {
+        email: rawEmail,
+        passwordHash,
+        role: "DEMO_TESTER",
+        referralCode: refCode,
+        profile: {
+          create: {
+            displayName,
+          },
+        },
+        wallet: {
+          create: {
+            balance: initialBalance,
+            spinTickets: initialTickets,
+            totalDeposited: 0,
+            totalSpent: 0,
+          },
+        },
+      },
+      include: {
+        profile: true,
+        wallet: true,
+      },
+    });
+
+    await recordAdminLog({
+      adminId: session.id,
+      action: "CREATE_DEMO_TESTER",
+      targetType: "USER",
+      targetId: created.id,
+      details: { email: created.email, displayName, initialBalance, initialTickets },
+      ipAddress: req.headers.get("x-forwarded-for"),
+    });
+
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: created.id,
+        email: created.email,
+        role: created.role,
+        displayName: created.profile?.displayName || displayName,
+        walletBalance: created.wallet?.balance || 0,
+        spinTickets: created.wallet?.spinTickets || 0,
+      },
+    });
+  } catch (error: any) {
+    console.error("Create demo tester error:", error);
+    return NextResponse.json(
+      { error: error.message || "Không thể tạo tài khoản Demo Tester" },
+      { status: 500 }
+    );
   }
 }

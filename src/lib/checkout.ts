@@ -9,6 +9,7 @@ import {
 } from "@/lib/license";
 import { findBestBundleMatch, getActiveBundles } from "@/lib/bundle-service";
 import { computeAutoComboDiscount, getAutoComboConfig } from "@/lib/combo-service";
+import { isDemoTesterRole } from "@/lib/demo-tester";
 import { SessionUser } from "@/types";
 
 export interface CheckoutItemInput {
@@ -29,6 +30,7 @@ export async function executeOrderCheckout({
   couponCode,
   paymentMethod,
 }: ExecuteCheckoutParams) {
+  const isDemo = isDemoTesterRole(session.role);
   if (!items || items.length === 0) {
     throw new Error("Giỏ hàng đang trống, vui lòng chọn ít nhất 1 sản phẩm.");
   }
@@ -250,9 +252,17 @@ export async function executeOrderCheckout({
         discountAmount: totalDiscount,
         totalAmount: finalTotal,
         status: "COMPLETED",
-        paymentMethod: finalTotal === 0 ? "FREE_CLAIM" : paymentMethod || "WALLET",
+        paymentMethod: isDemo
+          ? "DEMO_SANDBOX"
+          : finalTotal === 0
+            ? "FREE_CLAIM"
+            : paymentMethod || "WALLET",
         couponCode: coupon?.code || null,
-        adminNotes: discountNotes.length > 0 ? discountNotes.join(" · ") : null,
+        adminNotes: isDemo
+          ? ["[DEMO TESTER]", ...discountNotes].join(" · ")
+          : discountNotes.length > 0
+            ? discountNotes.join(" · ")
+            : null,
       },
     });
 
@@ -317,13 +327,15 @@ export async function executeOrderCheckout({
         maxPlaces,
       });
 
-      await tx.product.update({
-        where: { id: product.id },
-        data: { salesCount: { increment: 1 } },
-      });
+      if (!isDemo) {
+        await tx.product.update({
+          where: { id: product.id },
+          data: { salesCount: { increment: 1 } },
+        });
+      }
 
-      // Chia doanh thu 80/20 cho Seller của sản phẩm
-      if (product.sellerId && product.sellerId !== session.id && linePaidPrice > 0) {
+      // Chia doanh thu 80/20 cho Seller của sản phẩm (không cộng tiền thật khi Demo Tester mua thử)
+      if (!isDemo && product.sellerId && product.sellerId !== session.id && linePaidPrice > 0) {
         const sellerNet = Math.max(0, Math.round((linePaidPrice * sharePercent) / 100));
         totalSellerShare += sellerNet;
 
@@ -402,9 +414,9 @@ export async function executeOrderCheckout({
       });
     }
 
-    // Hoa hồng giới thiệu (Affiliate 5% cho người mời nếu đơn trả phí > 0)
+    // Hoa hồng giới thiệu (Affiliate 5% cho người mời nếu đơn trả phí > 0 và không phải Demo Tester)
     let affiliateEarned = 0;
-    if (buyer?.referredById && buyer.referredById !== session.id && finalTotal > 0) {
+    if (!isDemo && buyer?.referredById && buyer.referredById !== session.id && finalTotal > 0) {
       const commissionRate = 5;
       affiliateEarned = Math.round((finalTotal * commissionRate) / 100);
       if (affiliateEarned > 0) {
@@ -481,36 +493,38 @@ export async function executeOrderCheckout({
     };
   });
 
-  await sendDiscordNotification({
-    title:
-      pricedLines.length > 1
-        ? `🛒 Đơn Giỏ Hàng (${pricedLines.length} Sản Phẩm) Thành Công`
-        : "🛒 Đơn Mua Hàng Mới Thành Công",
-    level: "SUCCESS",
-    fields: [
-      { name: "Mã đơn", value: result.order.orderNumber, inline: true },
-      { name: "Khách mua", value: session.email, inline: true },
-      {
-        name: "Sản phẩm",
-        value: pricedLines.map((l) => `${l.product.title} (${l.licenseType})`).join("\n"),
-        inline: false,
-      },
-      {
-        name: "Thanh toán",
-        value: `${finalTotal.toLocaleString("vi-VN")}đ`,
-        inline: true,
-      },
-      ...(comboDiscount > 0
-        ? [{ name: `Combo -${comboRate}%`, value: `-${comboDiscount.toLocaleString("vi-VN")}đ`, inline: true }]
-        : []),
-      ...(result.totalSellerShare > 0
-        ? [{ name: "Chia Seller", value: `${result.totalSellerShare.toLocaleString("vi-VN")}đ`, inline: true }]
-        : []),
-      ...(result.affiliateEarned > 0
-        ? [{ name: "Hoa hồng CTV", value: `${result.affiliateEarned.toLocaleString("vi-VN")}đ`, inline: true }]
-        : []),
-    ],
-  });
+  if (!isDemo) {
+    await sendDiscordNotification({
+      title:
+        pricedLines.length > 1
+          ? `🛒 Đơn Giỏ Hàng (${pricedLines.length} Sản Phẩm) Thành Công`
+          : "🛒 Đơn Mua Hàng Mới Thành Công",
+      level: "SUCCESS",
+      fields: [
+        { name: "Mã đơn", value: result.order.orderNumber, inline: true },
+        { name: "Khách mua", value: session.email, inline: true },
+        {
+          name: "Sản phẩm",
+          value: pricedLines.map((l) => `${l.product.title} (${l.licenseType})`).join("\n"),
+          inline: false,
+        },
+        {
+          name: "Thanh toán",
+          value: `${finalTotal.toLocaleString("vi-VN")}đ`,
+          inline: true,
+        },
+        ...(comboDiscount > 0
+          ? [{ name: `Combo -${comboRate}%`, value: `-${comboDiscount.toLocaleString("vi-VN")}đ`, inline: true }]
+          : []),
+        ...(result.totalSellerShare > 0
+          ? [{ name: "Chia Seller", value: `${result.totalSellerShare.toLocaleString("vi-VN")}đ`, inline: true }]
+          : []),
+        ...(result.affiliateEarned > 0
+          ? [{ name: "Hoa hồng CTV", value: `${result.affiliateEarned.toLocaleString("vi-VN")}đ`, inline: true }]
+          : []),
+      ],
+    });
+  }
 
   return {
     success: true,
