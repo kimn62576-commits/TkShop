@@ -127,3 +127,47 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Không thể cập nhật trạng thái License" }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const { id } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: "Thiếu License ID" }, { status: 400 });
+    }
+
+    const existing = await prisma.productLicense.findUnique({
+      where: { id },
+      select: { id: true, licenseKey: true, watermarkCode: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy License Key" }, { status: 404 });
+    }
+
+    await prisma.productLicense.delete({ where: { id } });
+
+    await recordAdminLog({
+      adminId: session.id,
+      action: "DELETE_LICENSE",
+      targetType: "LICENSE",
+      targetId: id,
+      details: {
+        licenseKey: existing.licenseKey,
+        watermarkCode: existing.watermarkCode,
+      },
+      ipAddress: req.headers.get("x-forwarded-for"),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Đã xóa License ${existing.licenseKey}.`,
+    });
+  } catch (error) {
+    console.error("Admin licenses DELETE error:", error);
+    return NextResponse.json({ error: "Không thể xóa License Key" }, { status: 500 });
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { FolderTree, Plus, Edit2, X, RefreshCw, Box } from "lucide-react";
+import { FolderTree, Plus, Edit2, Trash2, X, RefreshCw, Box } from "lucide-react";
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -80,6 +80,25 @@ export default function AdminCategoriesPage() {
     }
   };
 
+  const handleDelete = async (c: any) => {
+    if (!confirm(`Xác nhận xóa danh mục "${c.name}"?`)) return;
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: c.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Không thể xóa danh mục");
+        return;
+      }
+      fetchCategories();
+    } catch {
+      alert("Lỗi kết nối khi xóa danh mục");
+    }
+  };
+
   return (
     <div className="space-y-6">
       
@@ -139,13 +158,23 @@ export default function AdminCategoriesPage() {
                       {c._count?.products || 0} sản phẩm
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => handleOpenEdit(c)}
-                        className="px-2.5 py-1 bg-dark-bg hover:bg-dark-border border border-dark-border rounded-lg text-dark-text transition-colors"
-                      >
-                        <Edit2 className="w-3.5 h-3.5 inline mr-1" />
-                        <span>Sửa</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleOpenEdit(c)}
+                          className="px-2.5 py-1 bg-dark-bg hover:bg-dark-border border border-dark-border rounded-lg text-dark-text transition-colors"
+                        >
+                          <Edit2 className="w-3.5 h-3.5 inline mr-1" />
+                          <span>Sửa</span>
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c)}
+                          title="Xóa danh mục"
+                          className="px-2.5 py-1 bg-dark-bg hover:bg-red-500/20 border border-dark-border rounded-lg text-red-400 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 inline mr-1" />
+                          <span>Xóa</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

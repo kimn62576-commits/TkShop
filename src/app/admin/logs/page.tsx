@@ -13,6 +13,7 @@ import {
   FileText,
   KeyRound,
   Ban,
+  Trash2,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
@@ -131,6 +132,52 @@ export default function AdminLogsPage() {
       }
     } finally {
       setUpdatingLicId(null);
+    }
+  };
+
+  const handleDeleteLicense = async (lic: any) => {
+    if (!confirm(`Xác nhận XÓA VĨNH VIỄN License Key "${lic.licenseKey}"?`)) return;
+    setUpdatingLicId(lic.id);
+    try {
+      const res = await fetch("/api/admin/licenses", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: lic.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        alert(json?.error || "Không thể xóa License Key");
+        return;
+      }
+      await fetchLogs(true);
+    } finally {
+      setUpdatingLicId(null);
+    }
+  };
+
+  const handleDeleteLogRecord = async (
+    type: "SECURITY_LOG" | "LOGIN_ATTEMPT" | "CLEAR_LOGIN_ATTEMPTS",
+    id?: string
+  ) => {
+    const confirmMsg =
+      type === "CLEAR_LOGIN_ATTEMPTS"
+        ? "Xác nhận dọn sạch toàn bộ lịch sử thử đăng nhập / 2FA PIN?"
+        : "Xác nhận xóa bản ghi log này?";
+    if (!confirm(confirmMsg)) return;
+    try {
+      const res = await fetch("/api/admin/logs", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, id }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        alert(json?.error || "Không thể xóa nhật ký");
+        return;
+      }
+      await fetchLogs(true);
+    } catch {
+      alert("Lỗi kết nối khi xóa nhật ký");
     }
   };
 
@@ -331,19 +378,30 @@ export default function AdminLogsPage() {
                         </span>
                       </td>
                       <td className="p-3 text-right">
-                        <button
-                          type="button"
-                          disabled={updatingLicId === lic.id}
-                          onClick={() => handleToggleLicense(lic)}
-                          className={`px-2.5 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 ${
-                            lic.status === "ACTIVE"
-                              ? "bg-rose-500/15 hover:bg-rose-500/30 text-rose-400"
-                              : "bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400"
-                          }`}
-                        >
-                          <Ban className="w-3 h-3" />
-                          <span>{lic.status === "ACTIVE" ? "Thu hồi Key" : "Khôi phục"}</span>
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={updatingLicId === lic.id}
+                            onClick={() => handleToggleLicense(lic)}
+                            className={`px-2.5 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 ${
+                              lic.status === "ACTIVE"
+                                ? "bg-rose-500/15 hover:bg-rose-500/30 text-rose-400"
+                                : "bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400"
+                            }`}
+                          >
+                            <Ban className="w-3 h-3" />
+                            <span>{lic.status === "ACTIVE" ? "Thu hồi Key" : "Khôi phục"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={updatingLicId === lic.id}
+                            onClick={() => handleDeleteLicense(lic)}
+                            title="Xóa License Key"
+                            className="p-1.5 rounded bg-[#0F172A] hover:bg-rose-500/20 text-rose-400 border border-[#263554]"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -381,7 +439,17 @@ export default function AdminLogsPage() {
                         <LogStatusBadge status={log.status} />
                       </td>
                       <td className="p-3 text-right font-mono text-[10px] text-[#626D7D]">
-                        {formatDate(log.createdAt)}
+                        <div className="inline-flex items-center gap-2">
+                          <span>{formatDate(log.createdAt)}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteLogRecord("SECURITY_LOG", log.id)}
+                            title="Xóa bản ghi log"
+                            className="p-1 rounded bg-[#0F172A] hover:bg-rose-500/20 text-rose-400 border border-[#263554]"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -391,9 +459,19 @@ export default function AdminLogsPage() {
 
             {loginAttempts.length > 0 && (
               <div className="p-4 space-y-2">
-                <h4 className="text-xs font-mono uppercase text-[#929BAA]">
-                  Lịch Sử Thử Xác Thực Password / 2FA PIN (Rate Limit Tracker)
-                </h4>
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-mono uppercase text-[#929BAA]">
+                    Lịch Sử Thử Xác Thực Password / 2FA PIN (Rate Limit Tracker)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLogRecord("CLEAR_LOGIN_ATTEMPTS")}
+                    className="px-2.5 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 text-[10px] font-bold inline-flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Dọn sạch tất cả</span>
+                  </button>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {loginAttempts.slice(0, 30).map((att: any) => (
                     <div

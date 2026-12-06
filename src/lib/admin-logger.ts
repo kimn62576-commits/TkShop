@@ -17,7 +17,9 @@ interface LogAdminParams {
     | "CARD"
     | "SECURITY"
     | "ADMIN_AUTH"
-    | "LICENSE";
+    | "LICENSE"
+    | "TICKET"
+    | "NOTIFICATION";
   targetId?: string | null;
   details: Record<string, unknown> | string;
   ipAddress?: string | null;

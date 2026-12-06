@@ -9,12 +9,13 @@ import {
   Eye,
   KeyRound,
   Activity,
+  Trash2,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import AdminUserInspectModal, {
   type InspectTab,
 } from "@/components/admin/AdminUserInspectModal";
-import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
 export default function AdminUsersPage() {
@@ -78,6 +79,32 @@ export default function AdminUsersPage() {
     setTargetBanned(u.isBanned);
     setBanReason(u.banReason || "");
     setEditModalOpen(true);
+  };
+
+  const handleDeleteUser = async (u: any) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản "${u.email}"?\nMọi đơn hàng, ví, ticket và dữ liệu liên quan sẽ bị xóa và không thể khôi phục!`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Không thể xóa tài khoản");
+        return;
+      }
+      if (inspectUserId === u.id) setInspectUserId(null);
+      await fetchUsers(true);
+      emitRealtimeEvent("users");
+      alert(data?.message || "Đã xóa tài khoản thành công!");
+    } catch {
+      alert("Lỗi kết nối khi xóa tài khoản");
+    }
   };
 
   const handleSaveUser = async (e: React.FormEvent) => {
@@ -288,6 +315,14 @@ export default function AdminUsersPage() {
                         >
                           <Shield className="w-3.5 h-3.5 text-purple-400" />
                           <span>Quyền</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteUser(u)}
+                          className="p-1.5 bg-dark-bg hover:bg-red-500/20 text-red-400 border border-dark-border rounded-lg text-[11px] font-semibold transition-colors inline-flex items-center cursor-pointer"
+                          title="Xóa vĩnh viễn tài khoản"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </td>

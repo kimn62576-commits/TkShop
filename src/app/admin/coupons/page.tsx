@@ -76,9 +76,15 @@ export default function AdminCouponsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      if (res.ok) fetchCoupons();
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Không thể xóa mã giảm giá");
+        return;
+      }
+      fetchCoupons();
     } catch (e) {
       console.error(e);
+      alert("Lỗi kết nối khi xóa coupon");
     }
   };
 

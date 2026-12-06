@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { 
   CreditCard, Search, Filter, CheckCircle2, XCircle, Clock, 
-  RefreshCw, Settings, ShieldCheck, Zap, AlertTriangle, ArrowUpRight, Copy, Check
+  RefreshCw, Settings, ShieldCheck, Zap, AlertTriangle, ArrowUpRight, Copy, Check, Trash2
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import TelcoIcon from "@/components/wallet/TelcoIcon";
@@ -102,6 +102,33 @@ export default function AdminCardsPage() {
         alert(data.message);
       }
       fetchCards();
+    } catch (err: any) {
+      alert("Lỗi: " + err.message);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleDeleteCard = async (item: any) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn XÓA giao dịch thẻ ${item.telco} (${item.requestId})?`
+      )
+    ) {
+      return;
+    }
+    setProcessingId(item.id);
+    try {
+      const res = await fetch("/api/admin/cards", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      await fetchCards(true);
+      emitRealtimeEvent("cards");
+      emitRealtimeEvent("logs");
     } catch (err: any) {
       alert("Lỗi: " + err.message);
     } finally {
@@ -376,40 +403,50 @@ export default function AdminCardsPage() {
                       </td>
 
                       <td className="p-3 text-right font-sans">
-                        {item.status === "PENDING" ? (
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              disabled={processingId === item.id}
-                              onClick={() => handleAction(item.id, "CHECK_GATEWAY")}
-                              className="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] transition-colors"
-                            >
-                              Check API
-                            </button>
-                            <button
-                              disabled={processingId === item.id}
-                              onClick={() => handleAction(item.id, "APPROVE")}
-                              className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition-colors"
-                            >
-                              Duyệt
-                            </button>
-                            <button
-                              disabled={processingId === item.id}
-                              onClick={() => handleAction(item.id, "WRONG_AMOUNT")}
-                              className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] transition-colors"
-                            >
-                              Sai MG
-                            </button>
-                            <button
-                              disabled={processingId === item.id}
-                              onClick={() => handleAction(item.id, "REJECT")}
-                              className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition-colors"
-                            >
-                              Hủy
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[10px] text-[#626D7D]">Đã duyệt</span>
-                        )}
+                        <div className="flex items-center justify-end gap-1.5">
+                          {item.status === "PENDING" ? (
+                            <>
+                              <button
+                                disabled={processingId === item.id}
+                                onClick={() => handleAction(item.id, "CHECK_GATEWAY")}
+                                className="px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] transition-colors"
+                              >
+                                Check API
+                              </button>
+                              <button
+                                disabled={processingId === item.id}
+                                onClick={() => handleAction(item.id, "APPROVE")}
+                                className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition-colors"
+                              >
+                                Duyệt
+                              </button>
+                              <button
+                                disabled={processingId === item.id}
+                                onClick={() => handleAction(item.id, "WRONG_AMOUNT")}
+                                className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] transition-colors"
+                              >
+                                Sai MG
+                              </button>
+                              <button
+                                disabled={processingId === item.id}
+                                onClick={() => handleAction(item.id, "REJECT")}
+                                className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition-colors"
+                              >
+                                Hủy
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-[10px] text-[#626D7D] mr-1">Đã duyệt</span>
+                          )}
+                          <button
+                            disabled={processingId === item.id}
+                            onClick={() => handleDeleteCard(item)}
+                            title="Xóa giao dịch thẻ"
+                            className="p-1.5 rounded bg-[#0B111E] hover:bg-rose-500/20 text-rose-400 border border-[#263554] transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

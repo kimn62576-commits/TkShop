@@ -127,3 +127,54 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message || "Failed to refund order" }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const { id } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: "Order ID is required" }, { status: 400 });
+    }
+
+    const existing = await prisma.order.findUnique({
+      where: { id },
+      select: { id: true, orderNumber: true, totalAmount: true, status: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy đơn hàng" }, { status: 404 });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.productLicense.deleteMany({ where: { orderId: id } });
+      await tx.couponUsage.deleteMany({ where: { orderId: id } });
+      await tx.referralCommission.deleteMany({ where: { orderId: id } });
+      await tx.orderItem.deleteMany({ where: { orderId: id } });
+      await tx.order.delete({ where: { id } });
+    });
+
+    await recordAdminLog({
+      adminId: session.id,
+      action: "DELETE_ORDER",
+      targetType: "ORDER",
+      targetId: id,
+      details: {
+        orderNumber: existing.orderNumber,
+        totalAmount: existing.totalAmount,
+        status: existing.status,
+      },
+      ipAddress: req.headers.get("x-forwarded-for"),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Đã xóa vĩnh viễn đơn hàng ${existing.orderNumber}.`,
+    });
+  } catch (error: any) {
+    console.error("Delete order error:", error);
+    return NextResponse.json({ error: error.message || "Failed to delete order" }, { status: 500 });
+  }
+}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
+import { recordAdminLog } from "@/lib/admin-logger";
 
 export const dynamic = "force-dynamic";
 
@@ -257,6 +258,60 @@ export async function GET(req: NextRequest) {
     console.error("Admin logs error:", error);
     return NextResponse.json(
       { error: "Không thể tải nhật ký hệ thống" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const { type, id } = await req.json();
+
+    if (type === "SECURITY_LOG" && id) {
+      await prisma.userSecurityLog.delete({ where: { id } });
+      return NextResponse.json({ success: true, message: "Đã xóa nhật ký bảo mật." });
+    }
+
+    if (type === "LOGIN_ATTEMPT" && id) {
+      await prisma.loginAttempt.delete({ where: { id } });
+      return NextResponse.json({ success: true, message: "Đã xóa bản ghi thử đăng nhập." });
+    }
+
+    if (type === "CLEAR_LOGIN_ATTEMPTS") {
+      const deleted = await prisma.loginAttempt.deleteMany({});
+      await recordAdminLog({
+        adminId: session.id,
+        action: "CLEAR_LOGIN_ATTEMPTS",
+        targetType: "SECURITY",
+        details: { count: deleted.count },
+        ipAddress: req.headers.get("x-forwarded-for"),
+      });
+      return NextResponse.json({
+        success: true,
+        message: `Đã dọn ${deleted.count} bản ghi thử đăng nhập/2FA.`,
+      });
+    }
+
+    if (type === "ADMIN_LOG" && id) {
+      if (session.role !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          { error: "Chỉ SUPER_ADMIN mới có quyền xóa Admin Audit Log." },
+          { status: 403 }
+        );
+      }
+      await prisma.adminLog.delete({ where: { id } });
+      return NextResponse.json({ success: true, message: "Đã xóa Admin log." });
+    }
+
+    return NextResponse.json({ error: "Loại bản ghi cần xóa không hợp lệ" }, { status: 400 });
+  } catch (error: any) {
+    console.error("Admin logs DELETE error:", error);
+    return NextResponse.json(
+      { error: error.message || "Không thể xóa nhật ký" },
       { status: 500 }
     );
   }

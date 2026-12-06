@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { MessageSquare, Send, CheckCircle2, AlertCircle, RefreshCw, X } from "lucide-react";
+import { MessageSquare, Send, CheckCircle2, AlertCircle, RefreshCw, X, Trash2 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import {
   TicketAttachmentGallery,
@@ -94,6 +94,37 @@ export default function AdminTicketsPage() {
     }
   };
 
+  const handleDeleteTicket = async (ticket: any) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn XÓA VĨNH VIỄN ticket ${ticket.ticketNumber} ("${ticket.subject}")?`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch("/api/tickets", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: ticket.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Không thể xóa ticket");
+        return;
+      }
+      if (activeTicket?.id === ticket.id) {
+        setActiveTicket(null);
+      }
+      await fetchTickets(true);
+      emitRealtimeEvent("tickets");
+      setStatusNotice(data?.message || "Đã xóa ticket thành công!");
+      setTimeout(() => setStatusNotice(null), 3000);
+    } catch {
+      alert("Lỗi kết nối khi xóa ticket");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -133,36 +164,57 @@ export default function AdminTicketsPage() {
           ) : (
             <div className="space-y-2.5 max-h-[550px] overflow-y-auto pr-1">
               {tickets.map((t) => (
-                <button
+                <div
                   key={t.id}
                   onClick={() => {
                     setActiveTicket(t);
                     setTargetStatus(t.status);
                   }}
-                  className={`w-full text-left p-3.5 rounded-xl border transition-all ${
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      setActiveTicket(t);
+                      setTargetStatus(t.status);
+                    }
+                  }}
+                  className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                     activeTicket?.id === t.id
                       ? "bg-dark-bg border-brand-primary shadow-glow"
                       : "bg-dark-bg/60 border-dark-border hover:border-dark-muted"
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="font-mono text-[10px] text-brand-light font-bold">{t.ticketNumber}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      t.status === "OPEN"
-                        ? "bg-yellow-500/10 text-yellow-400"
-                        : t.status === "RESOLVED"
-                        ? "bg-green-500/10 text-green-400"
-                        : "bg-blue-500/10 text-blue-400"
-                    }`}>
-                      {t.status}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        t.status === "OPEN"
+                          ? "bg-yellow-500/10 text-yellow-400"
+                          : t.status === "RESOLVED"
+                          ? "bg-green-500/10 text-green-400"
+                          : "bg-blue-500/10 text-blue-400"
+                      }`}>
+                        {t.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteTicket(t);
+                        }}
+                        title="Xóa vĩnh viễn ticket"
+                        className="p-1 rounded bg-dark-card hover:bg-red-500/20 text-red-400 border border-dark-border transition-colors"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
                   <h4 className="text-xs font-bold text-white truncate">{t.subject}</h4>
                   <div className="flex items-center justify-between text-[10px] text-dark-muted mt-2">
                     <span>{t.user?.email}</span>
                     <span>{formatDate(t.updatedAt)}</span>
                   </div>
-                </button>
+                </div>
               ))}
             </div>
           )}
@@ -195,6 +247,14 @@ export default function AdminTicketsPage() {
                     <option value="RESOLVED">RESOLVED (Đã giải quyết)</option>
                     <option value="CLOSED">CLOSED (Đóng ticket)</option>
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTicket(activeTicket)}
+                    title="Xóa ticket này"
+                    className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-red-400 border border-red-500/30 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
 

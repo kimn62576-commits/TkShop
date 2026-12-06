@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
+import { recordAdminLog } from "@/lib/admin-logger";
 import {
   handleCardCallbackResult,
   fetchDoithecaoFees,
@@ -245,6 +246,55 @@ export async function PUT(req: NextRequest) {
   } catch (error: any) {
     return NextResponse.json(
       { error: error.message || "Lỗi cập nhật chiết khấu" },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE: Xóa giao dịch thẻ cào
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const { id } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: "Thiếu ID giao dịch thẻ" }, { status: 400 });
+    }
+
+    const existing = await prisma.cardDeposit.findUnique({
+      where: { id },
+      select: { id: true, requestId: true, telco: true, declaredAmount: true, status: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy giao dịch thẻ" }, { status: 404 });
+    }
+
+    await prisma.cardDeposit.delete({ where: { id } });
+
+    await recordAdminLog({
+      adminId: session.id,
+      action: "DELETE_CARD_DEPOSIT",
+      targetType: "CARD",
+      targetId: id,
+      details: {
+        requestId: existing.requestId,
+        telco: existing.telco,
+        declaredAmount: existing.declaredAmount,
+        status: existing.status,
+      },
+      ipAddress: req.headers.get("x-forwarded-for"),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Đã xóa giao dịch thẻ ${existing.requestId}.`,
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error.message || "Lỗi xóa giao dịch thẻ" },
       { status: 500 }
     );
   }

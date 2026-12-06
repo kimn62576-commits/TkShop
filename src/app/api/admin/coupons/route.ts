@@ -63,9 +63,37 @@ export async function DELETE(req: NextRequest) {
     const { session } = auth;
 
     const { id } = await req.json();
-    await prisma.coupon.delete({ where: { id } });
+    if (!id) {
+      return NextResponse.json({ error: "Thiếu ID mã giảm giá" }, { status: 400 });
+    }
 
-    return NextResponse.json({ success: true });
+    const coupon = await prisma.coupon.findUnique({
+      where: { id },
+      select: { id: true, code: true },
+    });
+
+    if (!coupon) {
+      return NextResponse.json({ error: "Không tìm thấy mã giảm giá" }, { status: 404 });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.couponUsage.deleteMany({ where: { couponId: id } });
+      await tx.coupon.delete({ where: { id } });
+    });
+
+    await recordAdminLog({
+      adminId: session.id,
+      action: "DELETE_COUPON",
+      targetType: "COUPON",
+      targetId: id,
+      details: { code: coupon.code },
+      ipAddress: req.headers.get("x-forwarded-for"),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Đã xóa mã giảm giá "${coupon.code}".`,
+    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || "Failed to delete coupon" }, { status: 500 });
   }

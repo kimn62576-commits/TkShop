@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
-import { ADMIN_VAULT_COOKIE, verifyVaultCookieValue } from "@/lib/admin-security";
+import {
+  ADMIN_VAULT_COOKIE,
+  requireAdminSession,
+  verifyVaultCookieValue,
+} from "@/lib/admin-security";
+import { recordAdminLog } from "@/lib/admin-logger";
 
 export const dynamic = "force-dynamic";
 
@@ -201,4 +206,48 @@ export async function PUT(req: NextRequest) {
     success: true,
     ticket: updatedTicket,
   });
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const { id } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: "Ticket ID required" }, { status: 400 });
+    }
+
+    const existing = await prisma.supportTicket.findUnique({
+      where: { id },
+      select: { id: true, ticketNumber: true, subject: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy ticket" }, { status: 404 });
+    }
+
+    await prisma.supportTicket.delete({ where: { id } });
+
+    await recordAdminLog({
+      adminId: session.id,
+      action: "DELETE_TICKET",
+      targetType: "TICKET",
+      targetId: id,
+      details: { ticketNumber: existing.ticketNumber, subject: existing.subject },
+      ipAddress: req.headers.get("x-forwarded-for"),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Đã xóa ticket ${existing.ticketNumber}.`,
+    });
+  } catch (error: any) {
+    console.error("Delete ticket error:", error);
+    return NextResponse.json(
+      { error: error.message || "Không thể xóa ticket" },
+      { status: 500 }
+    );
+  }
 }

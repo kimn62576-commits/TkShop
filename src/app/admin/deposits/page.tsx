@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { 
   QrCode, Check, X, RefreshCw, AlertCircle, 
-  Search, CheckCircle2, ShieldCheck 
+  Search, CheckCircle2, ShieldCheck, Trash2 
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
@@ -69,6 +69,33 @@ export default function AdminDepositsPage() {
       emitRealtimeEvent("deposits");
       emitRealtimeEvent("wallet");
       emitRealtimeEvent("notifications");
+    } catch (err: any) {
+      alert("Lỗi: " + err.message);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleDeleteDeposit = async (d: any) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn XÓA giao dịch nạp "${d.transactionCode}" (${formatVND(d.amount)})?`
+      )
+    ) {
+      return;
+    }
+    setProcessingId(d.id);
+    try {
+      const res = await fetch("/api/admin/deposits", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: d.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      await fetchDeposits(true);
+      emitRealtimeEvent("deposits");
+      emitRealtimeEvent("logs");
     } catch (err: any) {
       alert("Lỗi: " + err.message);
     } finally {
@@ -167,28 +194,38 @@ export default function AdminDepositsPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {d.status === "PENDING" ? (
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            disabled={processingId === d.id}
-                            onClick={() => handleAction(d.id, "APPROVE")}
-                            className="px-2.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-[11px] font-bold flex items-center gap-1 transition-colors"
-                          >
-                            <Check className="w-3 h-3" />
-                            <span>Duyệt</span>
-                          </button>
-                          <button
-                            disabled={processingId === d.id}
-                            onClick={() => handleAction(d.id, "REJECT")}
-                            className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-[11px] font-bold flex items-center gap-1 transition-colors"
-                          >
-                            <X className="w-3 h-3" />
-                            <span>Từ chối</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-[10px] text-dark-muted">{d.adminNotes || "Tự động"}</span>
-                      )}
+                      <div className="flex items-center justify-end gap-1.5">
+                        {d.status === "PENDING" ? (
+                          <>
+                            <button
+                              disabled={processingId === d.id}
+                              onClick={() => handleAction(d.id, "APPROVE")}
+                              className="px-2.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-[11px] font-bold flex items-center gap-1 transition-colors"
+                            >
+                              <Check className="w-3 h-3" />
+                              <span>Duyệt</span>
+                            </button>
+                            <button
+                              disabled={processingId === d.id}
+                              onClick={() => handleAction(d.id, "REJECT")}
+                              className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-[11px] font-bold flex items-center gap-1 transition-colors"
+                            >
+                              <X className="w-3 h-3" />
+                              <span>Từ chối</span>
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[10px] text-dark-muted mr-1">{d.adminNotes || "Tự động"}</span>
+                        )}
+                        <button
+                          disabled={processingId === d.id}
+                          onClick={() => handleDeleteDeposit(d)}
+                          title="Xóa giao dịch nạp"
+                          className="p-1.5 rounded bg-dark-bg hover:bg-red-500/20 text-red-400 border border-dark-border transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

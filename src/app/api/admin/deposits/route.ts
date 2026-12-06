@@ -113,3 +113,48 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message || "Failed to process deposit action" }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const { id } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: "Deposit ID is required" }, { status: 400 });
+    }
+
+    const existing = await prisma.deposit.findUnique({
+      where: { id },
+      select: { id: true, transactionCode: true, amount: true, status: true, userId: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: "Không tìm thấy giao dịch nạp tiền" }, { status: 404 });
+    }
+
+    await prisma.deposit.delete({ where: { id } });
+
+    await recordAdminLog({
+      adminId: session.id,
+      action: "DELETE_DEPOSIT",
+      targetType: "DEPOSIT",
+      targetId: id,
+      details: {
+        transactionCode: existing.transactionCode,
+        amount: existing.amount,
+        status: existing.status,
+      },
+      ipAddress: req.headers.get("x-forwarded-for"),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Đã xóa giao dịch nạp ${existing.transactionCode}.`,
+    });
+  } catch (error: any) {
+    console.error("Delete deposit error:", error);
+    return NextResponse.json({ error: error.message || "Failed to delete deposit" }, { status: 500 });
+  }
+}

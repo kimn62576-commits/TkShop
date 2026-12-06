@@ -313,3 +313,67 @@ export async function POST(
     );
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const auth = await requireAdminSession(req);
+    if (!auth.ok) return auth.response;
+    const { session } = auth;
+
+    const userId = params.id;
+    if (!userId) {
+      return NextResponse.json({ error: "Thiếu User ID" }, { status: 400 });
+    }
+
+    if (userId === session.id) {
+      return NextResponse.json(
+        { error: "Không thể tự xóa tài khoản Admin đang đăng nhập." },
+        { status: 400 }
+      );
+    }
+
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, role: true },
+    });
+
+    if (!targetUser) {
+      return NextResponse.json({ error: "Không tìm thấy người dùng." }, { status: 404 });
+    }
+
+    if (
+      (targetUser.role === "SUPER_ADMIN" || targetUser.role === "ADMIN") &&
+      session.role !== "SUPER_ADMIN"
+    ) {
+      return NextResponse.json(
+        { error: "Chỉ SUPER_ADMIN mới có quyền xóa tài khoản Admin khác." },
+        { status: 403 }
+      );
+    }
+
+    await prisma.user.delete({ where: { id: userId } });
+
+    await recordAdminLog({
+      adminId: session.id,
+      action: "DELETE_USER",
+      targetType: "USER",
+      targetId: userId,
+      details: { email: targetUser.email, role: targetUser.role },
+      ipAddress: req.headers.get("x-forwarded-for"),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Đã xóa vĩnh viễn tài khoản ${targetUser.email}.`,
+    });
+  } catch (error: any) {
+    console.error("Delete user error:", error);
+    return NextResponse.json(
+      { error: error.message || "Không thể xóa tài khoản người dùng" },
+      { status: 500 }
+    );
+  }
+}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
+import { deleteProductPermanently } from "@/lib/product-delete";
 import { sendDiscordNotification } from "@/lib/discord";
 import { slugify } from "@/lib/utils";
 import { SessionUser } from "@/types";
@@ -504,14 +505,14 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    await prisma.product.update({
-      where: { id },
-      data: { status: "ARCHIVED" },
-    });
+    const deleted = await deleteProductPermanently(id);
+    if (!deleted) {
+      return NextResponse.json({ error: "Không tìm thấy sản phẩm" }, { status: 404 });
+    }
 
     return NextResponse.json({
       success: true,
-      message: "Đã ẩn/lưu trữ sản phẩm khỏi sàn.",
+      message: `Đã xóa vĩnh viễn sản phẩm "${deleted.title}".`,
     });
   } catch (error: any) {
     return NextResponse.json(

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
+import { deleteProductPermanently } from "@/lib/product-delete";
 import { sendDiscordNotification } from "@/lib/discord";
 import { slugify } from "@/lib/utils";
 
@@ -402,22 +403,24 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
     }
 
-    // Soft delete / archive product so purchased users don't lose access
-    const product = await prisma.product.update({
-      where: { id },
-      data: { status: "ARCHIVED" },
-    });
+    const deleted = await deleteProductPermanently(id);
+    if (!deleted) {
+      return NextResponse.json({ error: "Không tìm thấy sản phẩm" }, { status: 404 });
+    }
 
     await recordAdminLog({
       adminId: session.id,
-      action: "ARCHIVE_PRODUCT",
+      action: "DELETE_PRODUCT",
       targetType: "PRODUCT",
       targetId: id,
-      details: { title: product.title },
+      details: { title: deleted.title, slug: deleted.slug },
       ipAddress: req.headers.get("x-forwarded-for"),
     });
 
-    return NextResponse.json({ success: true, message: "Sản phẩm đã được chuyển vào lưu trữ (Archived)." });
+    return NextResponse.json({
+      success: true,
+      message: `Đã xóa vĩnh viễn sản phẩm "${deleted.title}".`,
+    });
   } catch (error: any) {
     console.error("Delete product error:", error);
     return NextResponse.json({ error: error.message || "Failed to delete product" }, { status: 500 });

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { ShoppingBag, Search, Undo2, CheckCircle2, AlertCircle, RefreshCw, X } from "lucide-react";
+import { ShoppingBag, Search, Undo2, CheckCircle2, AlertCircle, RefreshCw, X, Trash2 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
@@ -85,6 +85,33 @@ export default function AdminOrdersPage() {
       alert("Lỗi: " + err.message);
     } finally {
       setProcessing(false);
+    }
+  };
+
+  const handleDeleteOrder = async (order: any) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn XÓA VĨNH VIỄN đơn hàng ${order.orderNumber}?\nThao tác không thể hoàn tác!`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: order.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Không thể xóa đơn hàng");
+        return;
+      }
+      await fetchOrders(true);
+      emitRealtimeEvent("orders");
+      emitRealtimeEvent("logs");
+    } catch {
+      alert("Lỗi kết nối khi xóa đơn hàng");
     }
   };
 
@@ -175,17 +202,26 @@ export default function AdminOrdersPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {o.status === "COMPLETED" ? (
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {o.status === "COMPLETED" ? (
+                          <button
+                            onClick={() => handleOpenRefund(o)}
+                            className="px-2.5 py-1 bg-dark-bg hover:bg-amber-500/20 text-amber-400 border border-dark-border rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
+                          >
+                            <Undo2 className="w-3.5 h-3.5" />
+                            <span>Hoàn tiền</span>
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-dark-muted italic px-1">Đã hoàn tiền</span>
+                        )}
                         <button
-                          onClick={() => handleOpenRefund(o)}
-                          className="px-2.5 py-1 bg-dark-bg hover:bg-red-500/20 text-red-400 border border-dark-border rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors ml-auto"
+                          onClick={() => handleDeleteOrder(o)}
+                          title="Xóa vĩnh viễn đơn hàng"
+                          className="p-1.5 bg-dark-bg hover:bg-red-500/20 text-red-400 border border-dark-border rounded-lg transition-colors"
                         >
-                          <Undo2 className="w-3.5 h-3.5" />
-                          <span>Hoàn tiền</span>
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      ) : (
-                        <span className="text-[10px] text-dark-muted italic">Đã hoàn tiền</span>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))}

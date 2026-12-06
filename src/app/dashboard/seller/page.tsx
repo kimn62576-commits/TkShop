@@ -324,17 +324,30 @@ export default function SellerPortalPage() {
     }
   };
 
-  const handleArchive = async (id: string) => {
-    if (!confirm("Bạn muốn ẩn/gỡ sản phẩm này khỏi sàn?")) return;
+  const handleDelete = async (p: any) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn XÓA VĨNH VIỄN sản phẩm "${p.title}" khỏi hệ thống? Thao tác không thể hoàn tác!`
+      )
+    ) {
+      return;
+    }
     try {
       const res = await fetch("/api/seller/products", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id: p.id }),
       });
-      if (res.ok) await fetchSellerData();
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Không thể xóa sản phẩm");
+        return;
+      }
+      setToastMsg(data?.message || "Đã xóa vĩnh viễn sản phẩm!");
+      await fetchSellerData();
     } catch (e) {
       console.error(e);
+      alert("Lỗi kết nối khi xóa sản phẩm");
     }
   };
 
@@ -619,15 +632,13 @@ export default function SellerPortalPage() {
                           <Edit2 className="w-3.5 h-3.5" />
                           <span>Sửa</span>
                         </button>
-                        {p.status !== "ARCHIVED" && (
-                          <button
-                            onClick={() => handleArchive(p.id)}
-                            className="py-1.5 px-2.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-400 font-semibold flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Ẩn</span>
-                          </button>
-                        )}
+                        <button
+                          onClick={() => handleDelete(p)}
+                          className="py-1.5 px-2.5 rounded bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-semibold flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Xóa</span>
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -725,14 +736,13 @@ export default function SellerPortalPage() {
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
-                          {p.status !== "ARCHIVED" && (
-                            <button
-                              onClick={() => handleArchive(p.id)}
-                              className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-rose-500/20 border border-[#263554] text-rose-400"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                          <button
+                            onClick={() => handleDelete(p)}
+                            title="Xóa vĩnh viễn sản phẩm"
+                            className="inline-flex p-1.5 rounded bg-[#0B111E] hover:bg-rose-500/20 border border-[#263554] text-rose-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </td>
                       </tr>
                     ))}

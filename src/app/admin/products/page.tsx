@@ -254,17 +254,31 @@ export default function AdminProductsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn lưu trữ (Archive) sản phẩm này không?")) return;
+  const handleDelete = async (p: any) => {
+    if (
+      !confirm(
+        `Bạn có chắc chắn muốn XÓA VĨNH VIỄN sản phẩm "${p.title}"?\nThao tác này sẽ xóa hoàn toàn khỏi hệ thống và không thể hoàn tác!`
+      )
+    ) {
+      return;
+    }
     try {
       const res = await fetch("/api/admin/products", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id: p.id }),
       });
-      if (res.ok) fetchProducts();
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Không thể xóa sản phẩm");
+        return;
+      }
+      await fetchProducts(true);
+      emitRealtimeEvent("products");
+      emitRealtimeEvent("marketplace");
     } catch (e) {
       console.error(e);
+      alert("Lỗi kết nối khi xóa sản phẩm");
     }
   };
 
@@ -476,9 +490,9 @@ export default function AdminProductsPage() {
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => handleDelete(p.id)}
+                        onClick={() => handleDelete(p)}
                         className="p-1.5 rounded-lg bg-dark-bg hover:bg-red-500/20 text-red-400 border border-dark-border transition-colors"
-                        title="Lưu trữ (Archive)"
+                        title="Xóa vĩnh viễn sản phẩm"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
