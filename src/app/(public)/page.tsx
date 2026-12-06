@@ -2,6 +2,7 @@ import React from "react";
 import { prisma } from "@/lib/prisma";
 import { getActiveBundles } from "@/lib/bundle-service";
 import { getPublishedNewsArticles } from "@/lib/news-service";
+import { getGachaConfigs } from "@/lib/gacha-service";
 import EditorialHero from "@/components/home/EditorialHero";
 import EditorialShowcase from "@/components/home/EditorialShowcase";
 import EditorialWorkflow from "@/components/home/EditorialWorkflow";
@@ -11,12 +12,13 @@ import HomeFAQ from "@/components/home/HomeFAQ";
 import FlashSaleSection from "@/components/home/FlashSaleSection";
 import PromoBannerStrip from "@/components/home/PromoBannerStrip";
 import BundleShowcase from "@/components/home/BundleShowcase";
+import GachaTeaserSection from "@/components/home/GachaTeaserSection";
 
 export const revalidate = 30;
 
 export default async function HomePage() {
   const now = new Date();
-  const [categories, featuredProducts, flashSaleProducts, banners, bundles, articles] =
+  const [categories, featuredProducts, flashSaleProducts, banners, bundles, articles, gacha] =
     await Promise.all([
       prisma.productCategory.findMany({
         where: { isActive: true },
@@ -52,6 +54,7 @@ export default async function HomePage() {
       }),
       getActiveBundles(),
       getPublishedNewsArticles(),
+      getGachaConfigs(),
     ]);
 
   return (
@@ -69,6 +72,9 @@ export default async function HomePage() {
 
       {/* 01C. COMBO MUA GÓI SIÊU TIẾT KIỆM */}
       {bundles.length > 0 && <BundleShowcase bundles={bundles} />}
+
+      {/* 01D. VÒNG QUAY MAY MẮN & MỞ PACK MODEL */}
+      <GachaTeaserSection wheel={gacha.wheel} packs={gacha.packs.packs} />
 
       {/* 02. ASYMMETRIC CURATED BENTO SHOWCASE */}
       <EditorialShowcase products={featuredProducts as any} categories={categories as any} />

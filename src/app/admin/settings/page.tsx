@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Save,
   QrCode,
@@ -15,7 +16,18 @@ import {
   Check,
   KeyRound,
   Activity,
+  Sparkles,
 } from "lucide-react";
+import AdminGachaSettingsPanel from "@/components/admin/AdminGachaSettingsPanel";
+
+function SettingsTabSync({ onChange }: { onChange: (tab: "general" | "gacha") => void }) {
+  const searchParams = useSearchParams();
+  const tab = searchParams.get("tab");
+  useEffect(() => {
+    onChange(tab === "gacha" ? "gacha" : "general");
+  }, [tab, onChange]);
+  return null;
+}
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<Record<string, string>>({
@@ -58,10 +70,15 @@ export default function AdminSettingsPage() {
   const [testingTarget, setTestingTarget] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [origin, setOrigin] = useState("https://tk-shop-sooty.vercel.app");
+  const [activeTab, setActiveTab] = useState<"general" | "gacha">("general");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       setOrigin(window.location.origin);
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("tab") === "gacha") {
+        setActiveTab("gacha");
+      }
     }
     fetchSettings();
   }, []);
@@ -157,35 +174,72 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-white">Cấu Hình Toàn Hệ Thống</h1>
-        <p className="text-xs text-dark-muted mt-1">
-          Thiết lập thanh toán thật SePay + Gạch Thẻ, OAuth 1-Click (Google/Discord), Discord Webhook và Email hệ thống.
-        </p>
+    <div className="max-w-5xl space-y-6">
+      <Suspense fallback={null}>
+        <SettingsTabSync onChange={setActiveTab} />
+      </Suspense>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-white">Cấu Hình Toàn Hệ Thống</h1>
+          <p className="text-xs text-dark-muted mt-1">
+            Thiết lập thanh toán SePay + Gạch Thẻ, OAuth, Email hệ thống và Vòng Quay / Mở Pack Model.
+          </p>
+        </div>
+
+        {/* Bộ chuyển Tab ngay trong Cấu Hình Hệ Thống */}
+        <div className="inline-flex p-1 rounded-xl bg-dark-card border border-dark-border gap-1 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab("general")}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === "general"
+                ? "bg-brand-primary text-white shadow-sm"
+                : "text-dark-muted hover:text-white"
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Thanh Toán & Hệ Thống</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("gacha")}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === "gacha"
+                ? "bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black shadow-sm"
+                : "text-amber-300 hover:bg-slate-800/70"
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Vòng Quay & Mở Pack Model</span>
+          </button>
+        </div>
       </div>
 
-      {savedMsg && (
-        <div className="p-3.5 rounded-xl bg-green-500/10 border border-green-500/20 text-xs text-green-400 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-          <span>{savedMsg}</span>
-        </div>
-      )}
+      {activeTab === "gacha" ? (
+        <AdminGachaSettingsPanel />
+      ) : (
+        <>
+          {savedMsg && (
+            <div className="p-3.5 rounded-xl bg-green-500/10 border border-green-500/20 text-xs text-green-400 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+              <span>{savedMsg}</span>
+            </div>
+          )}
 
-      {testResult && (
-        <div
-          className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 ${
-            testResult.ok
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-              : "bg-rose-500/10 border-rose-500/30 text-rose-300"
-          }`}
-        >
-          <Activity className="w-4 h-4 flex-shrink-0" />
-          <span>{testResult.text}</span>
-        </div>
-      )}
+          {testResult && (
+            <div
+              className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 ${
+                testResult.ok
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                  : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+              }`}
+            >
+              <Activity className="w-4 h-4 flex-shrink-0" />
+              <span>{testResult.text}</span>
+            </div>
+          )}
 
-      <form onSubmit={handleSave} className="space-y-6 text-xs">
+          <form onSubmit={handleSave} className="space-y-6 text-xs">
         {/* General Settings */}
         <div className="bg-dark-card border border-dark-border rounded-2xl p-6 space-y-4">
           <h3 className="font-bold text-sm text-white flex items-center gap-2 border-b border-dark-border pb-3">
@@ -642,6 +696,8 @@ export default function AdminSettingsPage() {
           </button>
         </div>
       </form>
+        </>
+      )}
     </div>
   );
 }

@@ -39,6 +39,7 @@ import {
   Newspaper,
   Image as ImageIcon,
   Layers,
+  Sparkles,
 } from "lucide-react";
 
 interface AdminAuthState {
@@ -577,6 +578,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin/tickets", label: "Hỗ Trợ Khách Hàng", icon: MessageSquare },
         { href: "/admin/users", label: "Người Dùng RBAC", icon: Users },
         { href: "/admin/settings", label: "Cấu Hình Hệ Thống", icon: Settings },
+        { href: "/admin/settings?tab=gacha", label: "Vòng Quay & Pack Model", icon: Sparkles },
       ],
     },
   ];

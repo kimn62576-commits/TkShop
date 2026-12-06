@@ -8,6 +8,7 @@ export interface SessionUser {
   avatarUrl: string | null;
   robloxUsername: string | null;
   walletBalance: number;
+  spinTickets?: number;
   createdAt?: string | Date;
   lastLoginAt?: string | Date | null;
   lastSeenAt?: string | Date | null;

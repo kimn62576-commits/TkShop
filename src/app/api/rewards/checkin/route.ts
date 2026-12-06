@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
+import { getGachaConfigs } from "@/lib/gacha-service";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest) {
     }
 
     const todayKey = getTodayKeyVN();
+    const { wheel } = await getGachaConfigs();
+    const bonusTicket = wheel.enabled && wheel.freeTicketOnCheckin ? 1 : 0;
 
     const result = await prisma.$transaction(async (tx) => {
       const already = await tx.rewardClaim.findUnique({
@@ -75,13 +78,19 @@ export async function POST(req: NextRequest) {
       let wallet = await tx.wallet.findUnique({ where: { userId: session.id } });
       if (!wallet) {
         wallet = await tx.wallet.create({
-          data: { userId: session.id, balance: 0, totalDeposited: 0, totalSpent: 0 },
+          data: { userId: session.id, balance: 0, totalDeposited: 0, totalSpent: 0, spinTickets: 0 },
         });
       }
 
       const before = wallet.balance;
       const after = before + rewardAmount;
-      await tx.wallet.update({ where: { id: wallet.id }, data: { balance: after } });
+      await tx.wallet.update({
+        where: { id: wallet.id },
+        data: {
+          balance: after,
+          ...(bonusTicket > 0 ? { spinTickets: { increment: bonusTicket } } : {}),
+        },
+      });
 
       await tx.walletTransaction.create({
         data: {
@@ -91,18 +100,24 @@ export async function POST(req: NextRequest) {
           balanceBefore: before,
           balanceAfter: after,
           referenceId: todayKey,
-          description: `Quà điểm danh ngày #${dayInCycle} (+${rewardAmount.toLocaleString("vi-VN")}đ)`,
+          description: `Quà điểm danh ngày #${dayInCycle} (+${rewardAmount.toLocaleString("vi-VN")}đ${bonusTicket > 0 ? " + 1 Vé Quay" : ""})`,
           status: "COMPLETED",
         },
       });
 
-      return { rewardAmount, dayInCycle, newBalance: after, totalCheckins: prevCount + 1 };
+      return {
+        rewardAmount,
+        bonusTicket,
+        dayInCycle,
+        newBalance: after,
+        totalCheckins: prevCount + 1,
+      };
     });
 
     return NextResponse.json({
       success: true,
       ...result,
-      message: `Điểm danh ngày ${result.dayInCycle}/7 thành công! Ví được cộng +${result.rewardAmount.toLocaleString("vi-VN")}đ.`,
+      message: `Điểm danh ngày ${result.dayInCycle}/7 thành công! Ví được cộng +${result.rewardAmount.toLocaleString("vi-VN")}đ${result.bonusTicket > 0 ? " và +1 Vé Quay May Mắn" : ""}.`,
     });
   } catch (error: any) {
     return NextResponse.json(

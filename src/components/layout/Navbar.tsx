@@ -238,7 +238,20 @@ export default function Navbar() {
               </div>
             </div>
 
-            {/* 3. Tin Tức & Cẩm Nang */}
+            {/* 3. Vòng Quay & Mở Pack Model */}
+            <Link
+              href="/gacha"
+              className={`nav-pill whitespace-nowrap px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-all ${
+                pathname.startsWith("/gacha")
+                  ? "bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black shadow-xs ring-1 ring-amber-300/60"
+                  : "text-amber-600 dark:text-amber-300 hover:bg-amber-500/15 border border-amber-500/25 font-bold"
+              }`}
+            >
+              <Sparkles className={`w-3.5 h-3.5 ${pathname.startsWith("/gacha") ? "text-slate-950" : "text-amber-500"}`} />
+              <span>Vòng Quay</span>
+            </Link>
+
+            {/* 4. Tin Tức & Cẩm Nang */}
             <Link 
               href="/news" 
               className={`nav-pill whitespace-nowrap px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-all ${
@@ -473,6 +486,22 @@ export default function Navbar() {
                           <span>Mời Bạn Kiếm +5% Hoa Hồng</span>
                         </Link>
 
+                        <Link
+                          href="/gacha"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-amber-600 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10 font-bold transition-colors"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Sparkles className="w-4 h-4" />
+                            <span>Vòng Quay &amp; Mở Pack</span>
+                          </span>
+                          {(user.spinTickets || 0) > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black font-mono">
+                              {user.spinTickets} Vé
+                            </span>
+                          )}
+                        </Link>
+
                         {(user.role === "SELLER" || user.role === "ADMIN" || user.role === "SUPER_ADMIN") && (
                           <Link
                             href="/dashboard/seller"
@@ -632,6 +661,21 @@ export default function Navbar() {
             >
               <Layers className="w-4 h-4 text-indigo-500" />
               <span>Bản Đồ</span>
+            </Link>
+            <Link
+              href="/gacha"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-between py-2 px-3 rounded-xl text-amber-600 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 font-bold hover:bg-amber-500/20 transition-colors"
+            >
+              <span className="flex items-center gap-2.5">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                <span>Vòng Quay &amp; Mở Pack Model</span>
+              </span>
+              {user && (user.spinTickets || 0) > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black font-mono">
+                  {user.spinTickets} Vé
+                </span>
+              )}
             </Link>
             <Link 
               href="/news" 

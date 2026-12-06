@@ -56,6 +56,7 @@ model User {
   sellerFollowers     SellerFollow[]       @relation("SellerFollowers")
   followingSellers    SellerFollow[]       @relation("FollowingSellers")
   productQuestions    ProductQuestion[]
+  gachaPlays          GachaPlay[]
 
   @@map("users")
 }
@@ -254,6 +255,7 @@ model Wallet {
   balance        Float               @default(0)
   totalDeposited Float               @default(0)
   totalSpent     Float               @default(0)
+  spinTickets    Int                 @default(0)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
@@ -805,4 +807,31 @@ model SellerFollow {
   @@unique([followerId, sellerId])
   @@index([sellerId])
   @@map("seller_follows")
+}
+
+model GachaPlay {
+  id             String   @id @default(cuid())
+  userId         String
+  playType       String   // WHEEL, PACK
+  packId         String?
+  packName       String?
+  costAmount     Float    @default(0)
+  usedTicket     Boolean  @default(false)
+  rewardType     String   // PRODUCT, WALLET, COUPON, TICKET, NONE
+  rewardLabel    String
+  rarity         String   @default("COMMON") // COMMON, RARE, EPIC, LEGENDARY, MYTHIC
+  productId      String?
+  productTitle   String?
+  walletAmount   Float    @default(0)
+  couponCode     String?
+  licenseKey     String?
+  isDuplicate    Boolean  @default(false)
+  cashbackAmount Float    @default(0)
+  createdAt      DateTime @default(now())
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([playType, createdAt])
+  @@map("gacha_plays")
 }

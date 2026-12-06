@@ -74,7 +74,7 @@ function buildSessionUser(
     lastLoginAt: Date | null;
     lastSeenAt: Date | null;
     profile: { displayName: string | null; avatarUrl: string | null; robloxUsername: string | null } | null;
-    wallet: { balance: number; totalDeposited?: number } | null;
+    wallet: { balance: number; totalDeposited?: number; spinTickets?: number } | null;
     accounts: { provider: string }[];
   },
   vaultToken?: string | null
@@ -89,6 +89,7 @@ function buildSessionUser(
     avatarUrl: user.profile?.avatarUrl || null,
     robloxUsername: user.profile?.robloxUsername || null,
     walletBalance: user.wallet?.balance || 0,
+    spinTickets: user.wallet?.spinTickets || 0,
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt,
     lastSeenAt: user.lastSeenAt,
