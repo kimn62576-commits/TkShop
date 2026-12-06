@@ -14,6 +14,7 @@ import {
   History,
   Download,
   RefreshCw,
+  ExternalLink,
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import DepositModal from "@/components/wallet/DepositModal";
@@ -276,18 +277,31 @@ export default function GachaHubClient() {
                         </td>
                         <td className="p-3 font-mono">
                           {codeVal ? (
-                            <button
-                              type="button"
-                              onClick={() => handleCopy(codeVal)}
-                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-sky-500 dark:text-sky-300 text-[11px] cursor-pointer"
-                            >
-                              <span>{codeVal}</span>
-                              {copiedCode === codeVal ? (
-                                <Check className="w-3 h-3 text-emerald-400" />
-                              ) : (
-                                <Copy className="w-3 h-3" />
+                            <div className="inline-flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(codeVal)}
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-sky-500 dark:text-sky-300 text-[11px] cursor-pointer max-w-[200px]"
+                              >
+                                <span className="truncate">{codeVal}</span>
+                                {copiedCode === codeVal ? (
+                                  <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                                ) : (
+                                  <Copy className="w-3 h-3 shrink-0" />
+                                )}
+                              </button>
+                              {/^https?:\/\//i.test(codeVal) && (
+                                <a
+                                  href={codeVal}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold hover:bg-emerald-500/25"
+                                >
+                                  <span>Mở</span>
+                                  <ExternalLink className="w-2.5 h-2.5" />
+                                </a>
                               )}
-                            </button>
+                            </div>
                           ) : (
                             <span className="text-slate-400">—</span>
                           )}
@@ -354,22 +368,28 @@ export default function GachaHubClient() {
 
             {(rewardModal.play.licenseKey || rewardModal.play.couponCode) && (
               <div className="p-3 rounded-2xl bg-[#090F1E] border border-slate-800 flex items-center justify-between gap-2 text-xs font-mono">
-                <span className="text-slate-400">
-                  {rewardModal.play.licenseKey ? "License Key:" : "Mã Voucher:"}
+                <span className="text-slate-400 shrink-0">
+                  {rewardModal.play.licenseKey
+                    ? "License Key:"
+                    : rewardModal.play.rewardType === "CUSTOM"
+                      ? "Link / Mã Quà:"
+                      : "Mã Voucher:"}
                 </span>
                 <button
                   type="button"
                   onClick={() =>
                     handleCopy(rewardModal.play.licenseKey || rewardModal.play.couponCode)
                   }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold cursor-pointer max-w-[230px]"
                 >
-                  <span>{rewardModal.play.licenseKey || rewardModal.play.couponCode}</span>
+                  <span className="truncate">
+                    {rewardModal.play.licenseKey || rewardModal.play.couponCode}
+                  </span>
                   {copiedCode ===
                   (rewardModal.play.licenseKey || rewardModal.play.couponCode) ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   ) : (
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-3.5 h-3.5 shrink-0" />
                   )}
                 </button>
               </div>
@@ -385,6 +405,19 @@ export default function GachaHubClient() {
                   <span>Vào Thư Viện Tải Ngay</span>
                 </Link>
               )}
+              {rewardModal.play.rewardType === "CUSTOM" &&
+                rewardModal.play.couponCode &&
+                /^https?:\/\//i.test(rewardModal.play.couponCode) && (
+                  <a
+                    href={rewardModal.play.couponCode}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Mở Link Quà Ngay</span>
+                  </a>
+                )}
               <button
                 type="button"
                 onClick={() => setRewardModal(null)}

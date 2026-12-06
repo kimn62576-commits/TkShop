@@ -5,10 +5,11 @@ import Link from "next/link";
 import { Package, Sparkles, Ticket, Wallet, Eye, X, CheckCircle2 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import { AdaptiveAspectImage } from "@/components/ui/AutoFitImage";
-import type { GachaRarity, ModelPack, PackTheme } from "@/lib/gacha-service";
+import type { GachaRarity, ModelPack, PackTheme } from "@/lib/gacha-shared";
 
 export interface EnrichedPackItem {
   id: string;
+  itemType?: "PRODUCT" | "WALLET" | "COUPON" | "TICKET" | "CUSTOM";
   productId: string;
   rarity: GachaRarity;
   weight: number;
@@ -111,7 +112,11 @@ export default function ModelPackOpener({
       }
 
       const wonItemMatched =
-        pack.items.find((it) => it.productId === data.wonProduct?.id) || {
+        pack.items.find(
+          (it) =>
+            it.id === data.winningItem?.id ||
+            (Boolean(it.productId) && it.productId === data.wonProduct?.id)
+        ) || {
           ...data.winningItem,
           probabilityPercent: 0,
           rarityMeta: {
@@ -231,7 +236,7 @@ export default function ModelPackOpener({
                           {pack.badgeText}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-mono font-bold">
-                          {pack.items.length} Model bên trong
+                          {pack.items.length} Phần thưởng bên trong
                         </span>
                       </div>
                       <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white pt-1">
@@ -280,7 +285,9 @@ export default function ModelPackOpener({
                             {it.product.title}
                           </p>
                           <p className="text-[10px] font-mono text-slate-500">
-                            {formatVND(it.product.price)}
+                            {it.itemType && it.itemType !== "PRODUCT" && it.product.price <= 0
+                              ? it.product.fileFormat
+                              : formatVND(it.product.price)}
                           </p>
                         </div>
                       ))}
@@ -376,7 +383,8 @@ export default function ModelPackOpener({
 
             <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65dvh] overflow-y-auto">
               {inspectPack.items.map((it) => {
-                const isOwned = ownedSet.has(it.product.id);
+                const isOwned =
+                  (!it.itemType || it.itemType === "PRODUCT") && ownedSet.has(it.product.id);
                 return (
                   <div
                     key={it.id}
@@ -400,7 +408,11 @@ export default function ModelPackOpener({
                       </div>
                       <p className="text-xs font-bold text-white truncate">{it.product.title}</p>
                       <div className="flex items-center justify-between text-[10px]">
-                        <span className="font-mono text-amber-300">{formatVND(it.product.price)}</span>
+                        <span className="font-mono text-amber-300">
+                          {it.itemType && it.itemType !== "PRODUCT" && it.product.price <= 0
+                            ? it.product.fileFormat
+                            : formatVND(it.product.price)}
+                        </span>
                         {isOwned && (
                           <span className="text-emerald-400 font-bold flex items-center gap-0.5">
                             <CheckCircle2 className="w-3 h-3" />

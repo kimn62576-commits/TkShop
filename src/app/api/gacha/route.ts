@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
-import { getGachaConfigs, maskDisplayName, RARITY_META } from "@/lib/gacha-service";
+import {
+  getGachaConfigs,
+  maskDisplayName,
+  RARITY_META,
+  resolvePackItemMeta,
+} from "@/lib/gacha-service";
 
 export const dynamic = "force-dynamic";
 
@@ -49,9 +54,9 @@ export async function GET(req: NextRequest) {
       .map((pk) => {
         const validItems = pk.items
           .map((it) => {
-            const p = productMap.get(it.productId);
-            if (!p) return null;
-            return { ...it, product: p };
+            const meta = resolvePackItemMeta(it, productMap);
+            if (!meta.valid || it.weight <= 0) return null;
+            return { ...it, itemType: meta.itemType, product: meta.product };
           })
           .filter(Boolean) as Array<any>;
 

@@ -2,115 +2,39 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { generateLicenseKey, generateWatermarkCode } from "@/lib/license";
 import { sendDiscordNotification } from "@/lib/discord";
+import {
+  DEFAULT_GACHA_THUMBNAILS,
+  GACHA_SETTING_KEYS,
+  RARITY_META,
+  resolvePackItemMeta,
+  type GachaRarity,
+  type ModelPack,
+  type ModelPacksConfig,
+  type PackItemType,
+  type PackPoolItem,
+  type PackTheme,
+  type ProductLite,
+  type WheelConfig,
+  type WheelRewardType,
+  type WheelSlot,
+} from "@/lib/gacha-shared";
 
-export type GachaRarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC";
-export type WheelRewardType = "PRODUCT" | "WALLET" | "COUPON" | "TICKET" | "NONE";
-export type PackTheme = "sky" | "amber" | "rose" | "emerald" | "purple";
-
-export const RARITY_META: Record<
-  GachaRarity,
-  { label: string; color: string; badgeClass: string; borderClass: string; glowClass: string }
-> = {
-  COMMON: {
-    label: "Thường",
-    color: "#94A3B8",
-    badgeClass: "bg-slate-500/20 text-slate-300 border-slate-500/40",
-    borderClass: "border-slate-500/50",
-    glowClass: "shadow-slate-500/20",
-  },
-  RARE: {
-    label: "Hiếm",
-    color: "#38BDF8",
-    badgeClass: "bg-sky-500/20 text-sky-300 border-sky-400/50",
-    borderClass: "border-sky-400/60",
-    glowClass: "shadow-sky-500/30",
-  },
-  EPIC: {
-    label: "Sử Thi",
-    color: "#A855F7",
-    badgeClass: "bg-purple-500/20 text-purple-300 border-purple-400/50",
-    borderClass: "border-purple-400/70",
-    glowClass: "shadow-purple-500/40",
-  },
-  LEGENDARY: {
-    label: "Huyền Thoại",
-    color: "#F59E0B",
-    badgeClass: "bg-amber-500/20 text-amber-300 border-amber-400/60",
-    borderClass: "border-amber-400/80",
-    glowClass: "shadow-amber-500/50",
-  },
-  MYTHIC: {
-    label: "Thần Thoại",
-    color: "#F43F5E",
-    badgeClass: "bg-rose-500/20 text-rose-300 border-rose-400/60",
-    borderClass: "border-rose-400/80",
-    glowClass: "shadow-rose-500/50",
-  },
+export {
+  DEFAULT_GACHA_THUMBNAILS,
+  GACHA_SETTING_KEYS,
+  RARITY_META,
+  resolvePackItemMeta,
+  type GachaRarity,
+  type ModelPack,
+  type ModelPacksConfig,
+  type PackItemType,
+  type PackPoolItem,
+  type PackTheme,
+  type ProductLite,
+  type WheelConfig,
+  type WheelRewardType,
+  type WheelSlot,
 };
-
-export interface WheelSlot {
-  id: string;
-  label: string;
-  type: WheelRewardType;
-  rarity: GachaRarity;
-  color: string;
-  weight: number;
-  productId?: string | null;
-  walletAmount?: number;
-  couponPercent?: number;
-  ticketCount?: number;
-}
-
-export interface WheelConfig {
-  enabled: boolean;
-  title: string;
-  subtitle: string;
-  spinCost: number;
-  allowWalletPurchase: boolean;
-  freeTicketOnCheckin: boolean;
-  duplicateCashbackPercent: number;
-  slots: WheelSlot[];
-}
-
-export interface PackPoolItem {
-  id: string;
-  productId: string;
-  rarity: GachaRarity;
-  weight: number;
-}
-
-export interface ModelPack {
-  id: string;
-  name: string;
-  description: string;
-  badgeText: string;
-  theme: PackTheme;
-  coverImageUrl?: string | null;
-  price: number;
-  acceptTicketCost: number;
-  duplicateCashbackPercent: number;
-  isActive: boolean;
-  items: PackPoolItem[];
-}
-
-export interface ModelPacksConfig {
-  enabled: boolean;
-  packs: ModelPack[];
-}
-
-export const GACHA_SETTING_KEYS = {
-  WHEEL: "GACHA_WHEEL_CONFIG",
-  PACKS: "MODEL_PACKS_CONFIG",
-} as const;
-
-export interface ProductLite {
-  id: string;
-  title: string;
-  slug: string;
-  price: number;
-  fileFormat: string;
-  thumbnail: string;
-}
 
 export async function getPublishedProductsLite(): Promise<ProductLite[]> {
   const rows = await prisma.product.findMany({
@@ -327,7 +251,7 @@ export async function getGachaConfigs(): Promise<{
           slots: parsed.slots.map((s: any, i: number) => ({
             id: String(s.id || `slot-${i + 1}`),
             label: String(s.label || `Ô #${i + 1}`),
-            type: (["PRODUCT", "WALLET", "COUPON", "TICKET", "NONE"].includes(s.type)
+            type: (["PRODUCT", "WALLET", "COUPON", "TICKET", "CUSTOM", "NONE"].includes(s.type)
               ? s.type
               : "NONE") as WheelRewardType,
             rarity: (["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"].includes(s.rarity)
@@ -339,6 +263,7 @@ export async function getGachaConfigs(): Promise<{
             walletAmount: Math.max(0, Number(s.walletAmount ?? 0)),
             couponPercent: Math.min(95, Math.max(1, Number(s.couponPercent ?? 10))),
             ticketCount: Math.max(1, Math.floor(Number(s.ticketCount ?? 1))),
+            customRewardValue: s.customRewardValue ? String(s.customRewardValue) : null,
           })),
         };
         isWheelCustomized = true;
@@ -374,11 +299,22 @@ export async function getGachaConfigs(): Promise<{
             items: Array.isArray(pk.items)
               ? pk.items.map((it: any, j: number) => ({
                   id: String(it.id || `item-${j + 1}`),
+                  itemType: (["PRODUCT", "WALLET", "COUPON", "TICKET", "CUSTOM"].includes(
+                    it.itemType
+                  )
+                    ? it.itemType
+                    : "PRODUCT") as PackItemType,
                   productId: String(it.productId || ""),
                   rarity: (["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"].includes(it.rarity)
                     ? it.rarity
                     : "COMMON") as GachaRarity,
                   weight: Math.max(0, Number(it.weight ?? 10)),
+                  customTitle: it.customTitle ? String(it.customTitle) : null,
+                  customImageUrl: it.customImageUrl ? String(it.customImageUrl) : null,
+                  customRewardValue: it.customRewardValue ? String(it.customRewardValue) : null,
+                  walletAmount: Math.max(0, Number(it.walletAmount ?? 0)),
+                  couponPercent: Math.min(95, Math.max(1, Number(it.couponPercent ?? 10))),
+                  ticketCount: Math.max(1, Math.floor(Number(it.ticketCount ?? 1))),
                 }))
               : [],
           })),
@@ -558,6 +494,202 @@ async function grantOrCashbackProductInTx(
   };
 }
 
+interface FulfilledGachaReward {
+  rewardType: WheelRewardType;
+  rewardLabel: string;
+  productId: string | null;
+  productTitle: string | null;
+  productSlug: string | null;
+  productThumbnail: string | null;
+  walletAmount: number;
+  couponCode: string | null;
+  licenseKey: string | null;
+  customRewardValue: string | null;
+  isDuplicate: boolean;
+  cashbackAmount: number;
+}
+
+/**
+ * Trao thưởng hợp nhất trong transaction cho cả Vòng Quay May Mắn lẫn Mở Pack Model
+ */
+async function fulfillGachaRewardInTx(
+  tx: any,
+  params: {
+    userId: string;
+    walletId: string;
+    rewardType: WheelRewardType;
+    rarity: GachaRarity;
+    fallbackLabel: string;
+    paymentMethod: "GACHA_WHEEL" | "MODEL_PACK";
+    sourceTitle: string;
+    duplicateBasisAmount: number;
+    duplicateCashbackPercent: number;
+    productId?: string | null;
+    walletAmount?: number;
+    couponPercent?: number;
+    ticketCount?: number;
+    customRewardValue?: string | null;
+    fallbackProducts?: ProductLite[];
+  }
+): Promise<FulfilledGachaReward> {
+  let rewardType: WheelRewardType = params.rewardType;
+  let rewardLabel = params.fallbackLabel;
+  let productId: string | null = null;
+  let productTitle: string | null = null;
+  let productSlug: string | null = null;
+  let productThumbnail: string | null = null;
+  let walletAmount = 0;
+  let couponCode: string | null = null;
+  let licenseKey: string | null = null;
+  const customRewardValue = params.customRewardValue?.trim() || null;
+  let isDuplicate = false;
+  let cashbackAmount = 0;
+
+  if (rewardType === "PRODUCT") {
+    let targetProductId = params.productId || null;
+    const pool = params.fallbackProducts || [];
+    if (!targetProductId && pool.length > 0) {
+      const ownedRows = await tx.orderItem.findMany({
+        where: { order: { userId: params.userId, status: "COMPLETED" } },
+        select: { productId: true },
+      });
+      const ownedSet = new Set(ownedRows.map((o: { productId: string }) => o.productId));
+      const unowned = pool.filter((p) => !ownedSet.has(p.id));
+      const candidatePool = unowned.length > 0 ? unowned : pool;
+      targetProductId = candidatePool[crypto.randomInt(0, candidatePool.length)].id;
+    }
+
+    if (targetProductId) {
+      const granted = await grantOrCashbackProductInTx(tx, {
+        userId: params.userId,
+        productId: targetProductId,
+        paymentMethod: params.paymentMethod,
+        sourceLabel: params.sourceTitle,
+        duplicateBasisAmount: params.duplicateBasisAmount,
+        duplicateCashbackPercent: params.duplicateCashbackPercent,
+      });
+      productId = targetProductId;
+      productTitle = granted.productTitle;
+      productSlug = granted.productSlug;
+      productThumbnail = granted.productThumbnail;
+      licenseKey = granted.licenseKey;
+      isDuplicate = granted.isDuplicate;
+      cashbackAmount = granted.cashbackAmount;
+      rewardLabel = granted.isDuplicate
+        ? `Trùng ${granted.productTitle} (+${granted.cashbackAmount.toLocaleString("vi-VN")}đ)`
+        : params.paymentMethod === "GACHA_WHEEL"
+          ? `Model: ${granted.productTitle}`
+          : granted.productTitle;
+    } else {
+      rewardType = "WALLET";
+      walletAmount = Math.max(10000, params.duplicateBasisAmount || 10000);
+      rewardLabel = `+${walletAmount.toLocaleString("vi-VN")}đ Ví`;
+    }
+  }
+
+  if (rewardType === "WALLET") {
+    walletAmount = walletAmount || Math.max(1000, Math.round(Number(params.walletAmount || 5000)));
+    const latestWallet = await tx.wallet.findUnique({ where: { id: params.walletId } });
+    if (latestWallet) {
+      const before = latestWallet.balance;
+      const after = before + walletAmount;
+      await tx.wallet.update({
+        where: { id: params.walletId },
+        data: { balance: after },
+      });
+      const refPrefix = params.paymentMethod === "GACHA_WHEEL" ? "WHEEL_WIN" : "PACK_WIN";
+      await tx.walletTransaction.create({
+        data: {
+          walletId: params.walletId,
+          type: "DEPOSIT",
+          amount: walletAmount,
+          balanceBefore: before,
+          balanceAfter: after,
+          referenceId: `${refPrefix}_${Date.now().toString().slice(-6)}`,
+          description: `Trúng thưởng ${params.sourceTitle} (+${walletAmount.toLocaleString("vi-VN")}đ)`,
+          status: "COMPLETED",
+        },
+      });
+    }
+    rewardLabel = `+${walletAmount.toLocaleString("vi-VN")}đ Ví`;
+  } else if (rewardType === "COUPON") {
+    const pct = Math.min(95, Math.max(1, Number(params.couponPercent || 15)));
+    const codePrefix = params.paymentMethod === "GACHA_WHEEL" ? "TKS-SPIN" : "TKS-PACK";
+    couponCode = `${codePrefix}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    await tx.coupon.create({
+      data: {
+        code: couponCode,
+        discountType: "PERCENTAGE",
+        discountValue: pct,
+        minOrderValue: 0,
+        maxUses: 1,
+        usedCount: 0,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        isActive: true,
+      },
+    });
+    rewardLabel = `Voucher giảm ${pct}% (${couponCode})`;
+  } else if (rewardType === "TICKET") {
+    const qty = Math.max(1, Math.floor(Number(params.ticketCount || 1)));
+    await tx.wallet.update({
+      where: { id: params.walletId },
+      data: { spinTickets: { increment: qty } },
+    });
+    rewardLabel = `+${qty} Vé Quay Miễn Phí`;
+  } else if (rewardType === "CUSTOM") {
+    couponCode = customRewardValue;
+    rewardLabel = params.fallbackLabel?.trim() || "Quà Tặng Đặc Biệt";
+  }
+
+  if (rewardType !== "NONE") {
+    const titlePrefix =
+      params.paymentMethod === "GACHA_WHEEL" ? "Vòng Quay May Mắn" : `Mở ${params.sourceTitle}`;
+    let message = `Phần thưởng ${rewardLabel} đã được cộng tự động vào tài khoản của bạn.`;
+    let link = "/gacha";
+
+    if (rewardType === "PRODUCT") {
+      if (isDuplicate) {
+        message = `Bạn trúng ${productTitle} (đã sở hữu trước đó) — Hệ thống hoàn ngay +${cashbackAmount.toLocaleString("vi-VN")}đ vào Ví!`;
+        link = "/dashboard/wallet";
+      } else {
+        message = `Chúc mừng! Model [${RARITY_META[params.rarity].label}] ${productTitle} đã được mở khóa trong Kho Asset của bạn.`;
+        link = "/dashboard/library";
+      }
+    } else if (rewardType === "COUPON") {
+      message = `Bạn trúng mã giảm giá ${couponCode}! Nhập mã này khi thanh toán để được giảm giá.`;
+    } else if (rewardType === "CUSTOM") {
+      message = customRewardValue
+        ? `Chúc mừng bạn trúng "${rewardLabel}"! Nội dung/Link nhận quà: ${customRewardValue}`
+        : `Chúc mừng bạn trúng quà đặc biệt "${rewardLabel}"! Hãy chụp ảnh hoặc liên hệ Hỗ Trợ để Admin trao quà.`;
+    }
+
+    await tx.notification.create({
+      data: {
+        userId: params.userId,
+        title: `${titlePrefix}: ${rewardLabel}`,
+        message,
+        type: "SUCCESS",
+        link,
+      },
+    });
+  }
+
+  return {
+    rewardType,
+    rewardLabel,
+    productId,
+    productTitle,
+    productSlug,
+    productThumbnail,
+    walletAmount,
+    couponCode,
+    licenseKey,
+    customRewardValue,
+    isDuplicate,
+    cashbackAmount,
+  };
+}
+
 export async function executeWheelSpin(params: {
   userId: string;
   userDisplayName: string;
@@ -633,123 +765,23 @@ export async function executeWheelSpin(params: {
       }
     }
 
-    let rewardType: WheelRewardType = chosenActive.type;
-    let rewardLabel = chosenActive.label;
-    let productId: string | null = null;
-    let productTitle: string | null = null;
-    let productSlug: string | null = null;
-    let productThumbnail: string | null = null;
-    let walletAmount = 0;
-    let couponCode: string | null = null;
-    let licenseKey: string | null = null;
-    let isDuplicate = false;
-    let cashbackAmount = 0;
-
-    if (chosenActive.type === "PRODUCT") {
-      let targetProductId = chosenActive.productId || null;
-      if (!targetProductId && products.length > 0) {
-        // Ưu tiên chọn ngẫu nhiên sản phẩm người dùng chưa sở hữu
-        const ownedRows = await tx.orderItem.findMany({
-          where: { order: { userId: params.userId, status: "COMPLETED" } },
-          select: { productId: true },
-        });
-        const ownedSet = new Set(ownedRows.map((o) => o.productId));
-        const unowned = products.filter((p) => !ownedSet.has(p.id));
-        const candidatePool = unowned.length > 0 ? unowned : products;
-        targetProductId = candidatePool[crypto.randomInt(0, candidatePool.length)].id;
-      }
-
-      if (targetProductId) {
-        const granted = await grantOrCashbackProductInTx(tx, {
-          userId: params.userId,
-          productId: targetProductId,
-          paymentMethod: "GACHA_WHEEL",
-          sourceLabel: "Vòng Quay May Mắn",
-          duplicateBasisAmount: Math.max(costAmount || 20000, 10000),
-          duplicateCashbackPercent: wheel.duplicateCashbackPercent,
-        });
-        productId = targetProductId;
-        productTitle = granted.productTitle;
-        productSlug = granted.productSlug;
-        productThumbnail = granted.productThumbnail;
-        licenseKey = granted.licenseKey;
-        isDuplicate = granted.isDuplicate;
-        cashbackAmount = granted.cashbackAmount;
-        rewardLabel = granted.isDuplicate
-          ? `Trùng ${granted.productTitle} (+${granted.cashbackAmount.toLocaleString("vi-VN")}đ)`
-          : `Model: ${granted.productTitle}`;
-      } else {
-        // Không có sản phẩm nào -> tự quy đổi tiền ví
-        rewardType = "WALLET";
-        walletAmount = Math.max(10000, costAmount || 10000);
-        rewardLabel = `+${walletAmount.toLocaleString("vi-VN")}đ Ví`;
-      }
-    }
-
-    if (rewardType === "WALLET") {
-      walletAmount = walletAmount || Math.max(1000, Number(chosenActive.walletAmount || 5000));
-      const latestWallet = await tx.wallet.findUnique({ where: { id: wallet.id } });
-      if (latestWallet) {
-        const before = latestWallet.balance;
-        const after = before + walletAmount;
-        await tx.wallet.update({
-          where: { id: wallet.id },
-          data: { balance: after },
-        });
-        await tx.walletTransaction.create({
-          data: {
-            walletId: wallet.id,
-            type: "DEPOSIT",
-            amount: walletAmount,
-            balanceBefore: before,
-            balanceAfter: after,
-            referenceId: `WHEEL_WIN_${Date.now().toString().slice(-6)}`,
-            description: `Trúng thưởng Vòng Quay May Mắn (+${walletAmount.toLocaleString("vi-VN")}đ)`,
-            status: "COMPLETED",
-          },
-        });
-      }
-    } else if (rewardType === "COUPON") {
-      const pct = Math.min(95, Math.max(5, Number(chosenActive.couponPercent || 15)));
-      couponCode = `TKS-SPIN-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-      await tx.coupon.create({
-        data: {
-          code: couponCode,
-          discountType: "PERCENTAGE",
-          discountValue: pct,
-          minOrderValue: 0,
-          maxUses: 1,
-          usedCount: 0,
-          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-          isActive: true,
-        },
-      });
-      rewardLabel = `Voucher giảm ${pct}% (${couponCode})`;
-    } else if (rewardType === "TICKET") {
-      const qty = Math.max(1, Number(chosenActive.ticketCount || 1));
-      await tx.wallet.update({
-        where: { id: wallet.id },
-        data: { spinTickets: { increment: qty } },
-      });
-      rewardLabel = `+${qty} Vé Quay Miễn Phí`;
-    }
-
-    if (rewardType !== "NONE") {
-      await tx.notification.create({
-        data: {
-          userId: params.userId,
-          title: `Vòng Quay May Mắn: ${rewardLabel}`,
-          message:
-            rewardType === "PRODUCT" && !isDuplicate
-              ? `Chúc mừng! Model ${productTitle} đã được mở khóa trong Kho Asset của bạn.`
-              : rewardType === "COUPON"
-                ? `Bạn trúng mã giảm giá ${couponCode}! Nhập mã này khi thanh toán để được giảm giá.`
-                : `Phần thưởng ${rewardLabel} đã được cộng tự động vào tài khoản của bạn.`,
-          type: "SUCCESS",
-          link: rewardType === "PRODUCT" && !isDuplicate ? "/dashboard/library" : "/gacha",
-        },
-      });
-    }
+    const fulfilled = await fulfillGachaRewardInTx(tx, {
+      userId: params.userId,
+      walletId: wallet.id,
+      rewardType: chosenActive.type,
+      rarity: chosenActive.rarity,
+      fallbackLabel: chosenActive.label,
+      paymentMethod: "GACHA_WHEEL",
+      sourceTitle: "Vòng Quay May Mắn",
+      duplicateBasisAmount: Math.max(costAmount || 20000, 10000),
+      duplicateCashbackPercent: wheel.duplicateCashbackPercent,
+      productId: chosenActive.productId,
+      walletAmount: chosenActive.walletAmount,
+      couponPercent: chosenActive.couponPercent,
+      ticketCount: chosenActive.ticketCount,
+      customRewardValue: chosenActive.customRewardValue,
+      fallbackProducts: products,
+    });
 
     const play = await tx.gachaPlay.create({
       data: {
@@ -757,16 +789,16 @@ export async function executeWheelSpin(params: {
         playType: "WHEEL",
         costAmount,
         usedTicket,
-        rewardType,
-        rewardLabel,
+        rewardType: fulfilled.rewardType,
+        rewardLabel: fulfilled.rewardLabel,
         rarity: chosenActive.rarity,
-        productId,
-        productTitle,
-        walletAmount,
-        couponCode,
-        licenseKey,
-        isDuplicate,
-        cashbackAmount,
+        productId: fulfilled.productId,
+        productTitle: fulfilled.productTitle,
+        walletAmount: fulfilled.walletAmount,
+        couponCode: fulfilled.couponCode,
+        licenseKey: fulfilled.licenseKey,
+        isDuplicate: fulfilled.isDuplicate,
+        cashbackAmount: fulfilled.cashbackAmount,
       },
     });
 
@@ -776,14 +808,20 @@ export async function executeWheelSpin(params: {
       play,
       slotIndex,
       slot: chosenActive,
-      productSlug,
-      productThumbnail,
+      productSlug: fulfilled.productSlug,
+      productThumbnail: fulfilled.productThumbnail,
+      customRewardValue: fulfilled.customRewardValue,
       newBalance: refreshedWallet?.balance || 0,
       spinTickets: refreshedWallet?.spinTickets || 0,
     };
   });
 
-  if (txResult.play.rewardType === "PRODUCT" || txResult.play.walletAmount >= 20000) {
+  if (
+    txResult.play.rewardType === "PRODUCT" ||
+    txResult.play.walletAmount >= 20000 ||
+    (txResult.play.rewardType === "CUSTOM" &&
+      ["EPIC", "LEGENDARY", "MYTHIC"].includes(txResult.play.rarity))
+  ) {
     sendDiscordNotification({
       title: "🎡 VÒNG QUAY MAY MẮN VỪA NỔ HŨ!",
       description: `**${maskDisplayName(params.userDisplayName)}** vừa quay trúng **${txResult.play.rewardLabel}** [${txResult.play.rarity}]!`,
@@ -811,14 +849,29 @@ export async function executePackOpen(params: {
   }
 
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const validItems = pack.items.filter((it) => it.weight > 0 && productMap.has(it.productId));
-  if (validItems.length === 0) {
-    throw new Error("Pack này hiện chưa có model hợp lệ bên trong.");
+  const validCandidates = pack.items
+    .map((it) => {
+      const meta = resolvePackItemMeta(it, productMap);
+      if (it.weight <= 0 || !meta.valid) return null;
+      return {
+        item: it,
+        weight: it.weight,
+        itemType: meta.itemType,
+        wonProduct: meta.product,
+      };
+    })
+    .filter(Boolean) as Array<{
+    item: PackPoolItem;
+    weight: number;
+    itemType: PackItemType;
+    wonProduct: ProductLite;
+  }>;
+
+  if (validCandidates.length === 0) {
+    throw new Error("Pack này hiện chưa có phần thưởng hợp lệ bên trong.");
   }
 
-  const winningIndexInValid = pickWeightedIndex(validItems);
-  const winningItem = validItems[winningIndexInValid];
-  const wonProductMeta = productMap.get(winningItem.productId)!;
+  const chosen = validCandidates[pickWeightedIndex(validCandidates)];
 
   const txResult = await prisma.$transaction(async (tx) => {
     let wallet = await tx.wallet.findUnique({ where: { userId: params.userId } });
@@ -874,29 +927,21 @@ export async function executePackOpen(params: {
       }
     }
 
-    const granted = await grantOrCashbackProductInTx(tx, {
+    const fulfilled = await fulfillGachaRewardInTx(tx, {
       userId: params.userId,
-      productId: wonProductMeta.id,
+      walletId: wallet.id,
+      rewardType: chosen.itemType,
+      rarity: chosen.item.rarity,
+      fallbackLabel: chosen.wonProduct.title,
       paymentMethod: "MODEL_PACK",
-      sourceLabel: pack.name,
+      sourceTitle: pack.name,
       duplicateBasisAmount: Math.max(pack.price, 20000),
       duplicateCashbackPercent: pack.duplicateCashbackPercent,
-    });
-
-    const rewardLabel = granted.isDuplicate
-      ? `Trùng ${granted.productTitle} (+${granted.cashbackAmount.toLocaleString("vi-VN")}đ)`
-      : granted.productTitle;
-
-    await tx.notification.create({
-      data: {
-        userId: params.userId,
-        title: `Mở ${pack.name}: ${granted.productTitle}`,
-        message: granted.isDuplicate
-          ? `Bạn mở ra ${granted.productTitle} (đã sở hữu trước đó) — Hệ thống hoàn ngay +${granted.cashbackAmount.toLocaleString("vi-VN")}đ vào Ví!`
-          : `Chúc mừng! Bạn mở trúng Model [${RARITY_META[winningItem.rarity].label}] ${granted.productTitle}. Tải ngay trong Kho Asset!`,
-        type: "SUCCESS",
-        link: granted.isDuplicate ? "/dashboard/wallet" : "/dashboard/library",
-      },
+      productId: chosen.itemType === "PRODUCT" ? chosen.wonProduct.id : null,
+      walletAmount: chosen.item.walletAmount,
+      couponPercent: chosen.item.couponPercent,
+      ticketCount: chosen.item.ticketCount,
+      customRewardValue: chosen.item.customRewardValue,
     });
 
     const play = await tx.gachaPlay.create({
@@ -907,14 +952,16 @@ export async function executePackOpen(params: {
         packName: pack.name,
         costAmount,
         usedTicket,
-        rewardType: "PRODUCT",
-        rewardLabel,
-        rarity: winningItem.rarity,
-        productId: wonProductMeta.id,
-        productTitle: granted.productTitle,
-        licenseKey: granted.licenseKey,
-        isDuplicate: granted.isDuplicate,
-        cashbackAmount: granted.cashbackAmount,
+        rewardType: fulfilled.rewardType,
+        rewardLabel: fulfilled.rewardLabel,
+        rarity: chosen.item.rarity,
+        productId: fulfilled.productId,
+        productTitle: fulfilled.productTitle,
+        walletAmount: fulfilled.walletAmount,
+        couponCode: fulfilled.couponCode,
+        licenseKey: fulfilled.licenseKey,
+        isDuplicate: fulfilled.isDuplicate,
+        cashbackAmount: fulfilled.cashbackAmount,
       },
     });
 
@@ -922,18 +969,19 @@ export async function executePackOpen(params: {
 
     return {
       play,
-      winningItem,
-      wonProduct: wonProductMeta,
+      winningItem: chosen.item,
+      wonProduct: chosen.wonProduct,
+      customRewardValue: fulfilled.customRewardValue,
       newBalance: refreshedWallet?.balance || 0,
       spinTickets: refreshedWallet?.spinTickets || 0,
     };
   });
 
-  if (["EPIC", "LEGENDARY", "MYTHIC"].includes(winningItem.rarity)) {
+  if (["EPIC", "LEGENDARY", "MYTHIC"].includes(chosen.item.rarity)) {
     sendDiscordNotification({
-      title: `🎁 MỞ PACK MODEL [${RARITY_META[winningItem.rarity].label.toUpperCase()}]!`,
-      description: `**${maskDisplayName(params.userDisplayName)}** vừa mở **${pack.name}** trúng siêu phẩm **${wonProductMeta.title}**!`,
-      level: winningItem.rarity === "MYTHIC" ? "DANGER" : "WARNING",
+      title: `🎁 MỞ PACK MODEL [${RARITY_META[chosen.item.rarity].label.toUpperCase()}]!`,
+      description: `**${maskDisplayName(params.userDisplayName)}** vừa mở **${pack.name}** trúng siêu phẩm **${chosen.wonProduct.title}**!`,
+      level: chosen.item.rarity === "MYTHIC" ? "DANGER" : "WARNING",
     }).catch(() => null);
   }
 

@@ -4,12 +4,12 @@ import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Sparkles, Ticket, Wallet, ShieldCheck, Info } from "lucide-react";
 import { formatVND } from "@/lib/utils";
-import type { WheelConfig } from "@/lib/gacha-service";
+import type { WheelConfig } from "@/lib/gacha-shared";
 
 export interface EnrichedWheelSlot {
   id: string;
   label: string;
-  type: "PRODUCT" | "WALLET" | "COUPON" | "TICKET" | "NONE";
+  type: "PRODUCT" | "WALLET" | "COUPON" | "TICKET" | "CUSTOM" | "NONE";
   rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC";
   color: string;
   weight: number;

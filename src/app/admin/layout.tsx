@@ -66,6 +66,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/sellers": "Quản Lý Seller & Chi Trả 80/20",
   "/admin/categories": "Danh Mục Tài Nguyên",
   "/admin/bundles": "Combo Mua Gói (Bundle)",
+  "/admin/gacha": "Custom Vòng Quay & Pack Model",
   "/admin/banners": "Quản Lý Banner Quảng Cáo",
   "/admin/news": "Tin Tức & Changelog CMS",
   "/admin/orders": "Đơn Hàng & Hoàn Tiền",
@@ -556,6 +557,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       items: [
         { href: "/admin/products", label: "Sản Phẩm & Duyệt Bài", icon: Package },
         { href: "/admin/bundles", label: "Combo Mua Gói (Bundle)", icon: Layers },
+        { href: "/admin/gacha", label: "Vòng Quay & Pack Model", icon: Sparkles },
         { href: "/admin/sellers", label: "Seller & Chi Trả 80/20", icon: Store },
         { href: "/admin/categories", label: "Danh Mục Tài Nguyên", icon: FolderTree },
         { href: "/admin/banners", label: "Quản Lý Banner", icon: ImageIcon },
@@ -578,7 +580,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin/tickets", label: "Hỗ Trợ Khách Hàng", icon: MessageSquare },
         { href: "/admin/users", label: "Người Dùng RBAC", icon: Users },
         { href: "/admin/settings", label: "Cấu Hình Hệ Thống", icon: Settings },
-        { href: "/admin/settings?tab=gacha", label: "Vòng Quay & Pack Model", icon: Sparkles },
       ],
     },
   ];
