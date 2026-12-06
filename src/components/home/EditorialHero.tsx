@@ -22,19 +22,12 @@ interface TopDepositor {
   avatar: string;
 }
 
-const FALLBACK_TOP_5: TopDepositor[] = [
-  { rank: 1, maskedName: "an***23", totalAmount: 3840000, avatar: "/avatars/top1.png" },
-  { rank: 2, maskedName: "du***98", totalAmount: 3500000, avatar: "/avatars/top2.png" },
-  { rank: 3, maskedName: "md***3b", totalAmount: 3200000, avatar: "/avatars/top3.png" },
-  { rank: 4, maskedName: "m6***d0", totalAmount: 3200000, avatar: "/avatars/top4.png" },
-  { rank: 5, maskedName: "vu***uy", totalAmount: 2400000, avatar: "/avatars/top5.png" },
-];
-
 export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [topUsers, setTopUsers] = useState<TopDepositor[]>(FALLBACK_TOP_5);
+  const [topUsers, setTopUsers] = useState<TopDepositor[]>([]);
+  const [loadingTop, setLoadingTop] = useState(true);
   const [isDesktopPointer, setIsDesktopPointer] = useState(false);
 
   useEffect(() => {
@@ -70,13 +63,13 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
     mouseY.set(0);
   };
 
-  // Lấy dữ liệu Top Nạp tự động nếu có
+  // Lấy dữ liệu Top Nạp thật từ DB
   useEffect(() => {
     const fetchTop = async () => {
       try {
-        const res = await fetch("/api/public/activities");
+        const res = await fetch(`/api/public/activities?t=${Date.now()}`, { cache: "no-store" });
         const data = await res.json();
-        if (data.success && Array.isArray(data.topDepositors) && data.topDepositors.length > 0) {
+        if (data.success && Array.isArray(data.topDepositors)) {
           const mapped: TopDepositor[] = data.topDepositors.slice(0, 5).map((u: any, idx: number) => ({
             rank: idx + 1,
             maskedName: u.maskedName || `user***${idx + 1}`,
@@ -86,7 +79,9 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
           setTopUsers(mapped);
         }
       } catch {
-        // Giữ fallback mặc định giống ảnh mẫu
+        setTopUsers([]);
+      } finally {
+        setLoadingTop(false);
       }
     };
     fetchTop();
@@ -174,36 +169,48 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
 
               {/* Danh sách 5 dòng Top Nạp */}
               <div className="space-y-2.5 sm:space-y-3">
-                {topUsers.slice(0, 5).map((item) => (
-                  <div
-                    key={item.rank}
-                    className="flex items-center justify-between text-xs py-1 border-b border-dashed border-slate-100 dark:border-slate-800/60 last:border-none"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {/* Số thứ hạng #1, #2... màu xanh dương đậm nét */}
-                      <span className="font-black text-blue-600 dark:text-sky-400 w-5 flex-shrink-0 text-left text-xs sm:text-sm">
-                        #{item.rank}
-                      </span>
-                      {/* Avatar tròn viền gọn */}
-                      <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 flex-shrink-0 bg-slate-100 dark:bg-slate-800 shadow-xs">
-                        <img
-                          src={item.avatar || `/avatars/top${item.rank}.png`}
-                          alt={item.maskedName}
-                          className="w-full h-full object-cover"
-                        />
+                {loadingTop ? (
+                  <div className="space-y-2.5 py-1">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="h-8 rounded-lg bg-slate-100 dark:bg-slate-800/70 animate-pulse" />
+                    ))}
+                  </div>
+                ) : topUsers.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-8">
+                    Chưa có dữ liệu nạp tiền trong kỳ.
+                  </p>
+                ) : (
+                  topUsers.slice(0, 5).map((item) => (
+                    <div
+                      key={item.rank}
+                      className="flex items-center justify-between text-xs py-1 border-b border-dashed border-slate-100 dark:border-slate-800/60 last:border-none"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {/* Số thứ hạng #1, #2... màu xanh dương đậm nét */}
+                        <span className="font-black text-blue-600 dark:text-sky-400 w-5 flex-shrink-0 text-left text-xs sm:text-sm">
+                          #{item.rank}
+                        </span>
+                        {/* Avatar tròn viền gọn */}
+                        <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 flex-shrink-0 bg-slate-100 dark:bg-slate-800 shadow-xs">
+                          <img
+                            src={item.avatar || `/avatars/top${item.rank}.png`}
+                            alt={item.maskedName}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        {/* Tên tài khoản che sao */}
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate text-xs">
+                          {item.maskedName}
+                        </span>
                       </div>
-                      {/* Tên tài khoản che sao */}
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate text-xs">
-                        {item.maskedName}
+
+                      {/* Số tiền nạp màu cam vàng nổi bật */}
+                      <span className="font-bold text-amber-500 dark:text-amber-400 flex-shrink-0 ml-2 whitespace-nowrap text-xs sm:text-sm">
+                        {item.totalAmount.toLocaleString("vi-VN")} đ
                       </span>
                     </div>
-
-                    {/* Số tiền nạp màu cam vàng nổi bật */}
-                    <span className="font-bold text-amber-500 dark:text-amber-400 flex-shrink-0 ml-2 whitespace-nowrap text-xs sm:text-sm">
-                      {item.totalAmount.toLocaleString("vi-VN")} đ
-                    </span>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
 

@@ -30,7 +30,7 @@ export default function HomeHeroBoard() {
   const [topUsers, setTopUsers] = useState<TopUser[]>([]);
 
   useEffect(() => {
-    fetch("/api/public/activities")
+    fetch(`/api/public/activities?t=${Date.now()}`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
@@ -41,15 +41,7 @@ export default function HomeHeroBoard() {
       .catch((e) => console.error("Lỗi tải activities:", e));
   }, []);
 
-  const defaultActivities: ActivityItem[] = [
-    { type: "ORDER", maskedUser: "dev_roblox****", title: "ACS Combat v2.5", amount: 120000, timeAgo: "1 phút trước" },
-    { type: "DEPOSIT", maskedUser: "trung****025", title: "Nạp VietQR +20%", amount: 200000, timeAgo: "3 phút trước" },
-    { type: "ORDER", maskedUser: "user_098****321", title: "OmniSave DataStore", amount: 80000, timeAgo: "5 phút trước" },
-    { type: "DEPOSIT", maskedUser: "phuong****2k", title: "Nạp thẻ Viettel", amount: 100000, timeAgo: "9 phút trước" },
-    { type: "ORDER", maskedUser: "gamer_viet****", title: "Valhalla RPG Inventory", amount: 290000, timeAgo: "14 phút trước" },
-  ];
-
-  const displayActivities = activities.length > 0 ? activities.slice(0, 5) : defaultActivities;
+  const displayActivities = activities.slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -228,12 +220,12 @@ export default function HomeHeroBoard() {
                     <div className="flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] flex items-center justify-center">1</span>
                       <span className="font-bold text-slate-900 dark:text-white truncate max-w-[120px]">
-                        {topUsers[0]?.maskedName || "trung****025"}
+                        {topUsers[0]?.maskedName || "Chưa có"}
                       </span>
                     </div>
                     <div className="text-right">
                       <div className="font-black text-amber-600 dark:text-amber-400">
-                        {formatVND(topUsers[0]?.totalAmount || 3850000)}
+                        {formatVND(topUsers[0]?.totalAmount || 0)}
                       </div>
                       <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-sans font-bold">
                         {topUsers[0]?.prize || "Cúp Vàng + 350k"}
@@ -246,12 +238,12 @@ export default function HomeHeroBoard() {
                     <div className="flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-slate-300 dark:bg-slate-600 text-slate-800 dark:text-white font-black text-[10px] flex items-center justify-center">2</span>
                       <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[120px]">
-                        {topUsers[1]?.maskedName || "roblox****888"}
+                        {topUsers[1]?.maskedName || "Chưa có"}
                       </span>
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-blue-600 dark:text-sky-400">
-                        {formatVND(topUsers[1]?.totalAmount || 2400000)}
+                        {formatVND(topUsers[1]?.totalAmount || 0)}
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 font-sans">
                         {topUsers[1]?.prize || "Cúp Bạc + 200k"}
@@ -264,12 +256,12 @@ export default function HomeHeroBoard() {
                     <div className="flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-amber-700/60 text-amber-200 font-black text-[10px] flex items-center justify-center">3</span>
                       <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[120px]">
-                        {topUsers[2]?.maskedName || "dev_acs****99"}
+                        {topUsers[2]?.maskedName || "Chưa có"}
                       </span>
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-blue-600 dark:text-sky-400">
-                        {formatVND(topUsers[2]?.totalAmount || 1750000)}
+                        {formatVND(topUsers[2]?.totalAmount || 0)}
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400 font-sans">
                         {topUsers[2]?.prize || "Cúp Đồng + 150k"}
@@ -293,33 +285,37 @@ export default function HomeHeroBoard() {
             {/* Tab 3: Lịch Sử Vừa Mua & Nạp (Được Che Tên User Bảo Mật) */}
             {activeTab === "recent" && (
               <div className="py-2.5 space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800 font-mono animate-in fade-in duration-150">
-                {displayActivities.map((act, idx) => (
-                  <div key={idx} className="pt-2 first:pt-0 flex items-center justify-between text-slate-700 dark:text-slate-300">
-                    <div className="flex items-center gap-2 truncate pr-2">
-                      {act.type === "DEPOSIT" ? (
-                        <span className="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold border border-amber-500/30 flex-shrink-0">
-                          NẠP
+                {displayActivities.length === 0 ? (
+                  <p className="text-center text-slate-400 font-sans py-6">Chưa có giao dịch gần đây.</p>
+                ) : (
+                  displayActivities.map((act, idx) => (
+                    <div key={idx} className="pt-2 first:pt-0 flex items-center justify-between text-slate-700 dark:text-slate-300">
+                      <div className="flex items-center gap-2 truncate pr-2">
+                        {act.type === "DEPOSIT" ? (
+                          <span className="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold border border-amber-500/30 flex-shrink-0">
+                            NẠP
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold border border-emerald-500/30 flex-shrink-0">
+                            MUA
+                          </span>
+                        )}
+                        <span className="truncate max-w-[130px] text-slate-900 dark:text-white font-bold">
+                          {act.maskedUser}
                         </span>
-                      ) : (
-                        <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold border border-emerald-500/30 flex-shrink-0">
-                          MUA
-                        </span>
-                      )}
-                      <span className="truncate max-w-[130px] text-slate-900 dark:text-white font-bold">
-                        {act.maskedUser}
-                      </span>
-                    </div>
+                      </div>
 
-                    <div className="text-right flex-shrink-0">
-                      <div className={`font-bold text-[11px] truncate max-w-[140px] ${act.type === "DEPOSIT" ? "text-amber-600 dark:text-amber-400" : "text-sky-600 dark:text-sky-400"}`}>
-                        {act.title}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {act.timeAgo}
+                      <div className="text-right flex-shrink-0">
+                        <div className={`font-bold text-[11px] truncate max-w-[140px] ${act.type === "DEPOSIT" ? "text-amber-600 dark:text-amber-400" : "text-sky-600 dark:text-sky-400"}`}>
+                          {act.title}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {act.timeAgo}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             )}
           </div>

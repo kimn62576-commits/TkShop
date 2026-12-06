@@ -23,13 +23,13 @@ interface ActivityItem {
 export default function LeaderboardSection() {
   const [topUsers, setTopUsers] = useState<TopUser[]>([]);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
-  const [cycleTitle, setCycleTitle] = useState("ĐUA TOP NẠP T11");
+  const [cycleTitle, setCycleTitle] = useState("ĐUA TOP NẠP THÁNG");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await fetch("/api/public/activities");
+        const res = await fetch(`/api/public/activities?t=${Date.now()}`, { cache: "no-store" });
         const data = await res.json();
         if (data.success) {
           setTopUsers(data.topDepositors || []);
@@ -47,9 +47,9 @@ export default function LeaderboardSection() {
     return () => clearInterval(interval);
   }, []);
 
-  const top1 = topUsers[0] || { rank: 1, maskedName: "trung****025", totalAmount: 3850000, prize: "Cúp Vàng + 350k", badge: "TOP 1" };
-  const top2 = topUsers[1] || { rank: 2, maskedName: "roblox****888", totalAmount: 2400000, prize: "Cúp Bạc + 200k", badge: "TOP 2" };
-  const top3 = topUsers[2] || { rank: 3, maskedName: "dev_acs****99", totalAmount: 1750000, prize: "Cúp Đồng + 150k", badge: "TOP 3" };
+  const top1 = topUsers[0];
+  const top2 = topUsers[1];
+  const top3 = topUsers[2];
   const rest = topUsers.slice(3, 7);
 
   return (
@@ -91,8 +91,8 @@ export default function LeaderboardSection() {
           <div className="rounded-xl bg-slate-100 dark:bg-[#131F38] border border-slate-300/60 dark:border-slate-600/30 p-2.5 text-center flex flex-col items-center gap-0.5 shadow-sm">
             <span className="text-lg leading-none">🥈</span>
             <span className="text-[9px] font-black font-mono text-slate-500 dark:text-slate-400 uppercase tracking-wider mt-0.5">TOP 2</span>
-            <span className="text-[10px] font-black text-slate-800 dark:text-white font-mono truncate max-w-full">{top2.maskedName}</span>
-            <span className="text-[10px] font-bold text-sky-600 dark:text-sky-400 font-mono">{formatVND(top2.totalAmount)}</span>
+            <span className="text-[10px] font-black text-slate-800 dark:text-white font-mono truncate max-w-full">{top2?.maskedName || "Chưa có"}</span>
+            <span className="text-[10px] font-bold text-sky-600 dark:text-sky-400 font-mono">{formatVND(top2?.totalAmount || 0)}</span>
             <span className="text-[8px] font-bold text-slate-500 dark:text-slate-400 bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.5 rounded-full mt-0.5">+200k</span>
           </div>
 
@@ -103,8 +103,8 @@ export default function LeaderboardSection() {
             </div>
             <span className="text-xl leading-none mt-1">🥇</span>
             <span className="text-[9px] font-black font-mono text-amber-600 dark:text-amber-400 uppercase tracking-widest">TOP 1</span>
-            <span className="text-[11px] font-black text-slate-900 dark:text-amber-200 font-mono truncate max-w-full">{top1.maskedName}</span>
-            <span className="text-[11px] font-black text-amber-600 dark:text-amber-400 font-mono">{formatVND(top1.totalAmount)}</span>
+            <span className="text-[11px] font-black text-slate-900 dark:text-amber-200 font-mono truncate max-w-full">{top1?.maskedName || "Chưa có"}</span>
+            <span className="text-[11px] font-black text-amber-600 dark:text-amber-400 font-mono">{formatVND(top1?.totalAmount || 0)}</span>
             <span className="text-[8px] font-black text-amber-950 bg-amber-300 dark:bg-amber-400 px-2 py-0.5 rounded-full mt-0.5">🏆 +350k</span>
           </div>
 
@@ -112,8 +112,8 @@ export default function LeaderboardSection() {
           <div className="rounded-xl bg-orange-50 dark:bg-[#1A1410] border border-orange-300/60 dark:border-orange-600/25 p-2.5 text-center flex flex-col items-center gap-0.5 shadow-sm">
             <span className="text-lg leading-none">🥉</span>
             <span className="text-[9px] font-black font-mono text-orange-600 dark:text-orange-400 uppercase tracking-wider mt-0.5">TOP 3</span>
-            <span className="text-[10px] font-black text-slate-800 dark:text-white font-mono truncate max-w-full">{top3.maskedName}</span>
-            <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 font-mono">{formatVND(top3.totalAmount)}</span>
+            <span className="text-[10px] font-black text-slate-800 dark:text-white font-mono truncate max-w-full">{top3?.maskedName || "Chưa có"}</span>
+            <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 font-mono">{formatVND(top3?.totalAmount || 0)}</span>
             <span className="text-[8px] font-bold text-slate-500 dark:text-slate-400 bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.5 rounded-full mt-0.5">+150k</span>
           </div>
 
@@ -153,30 +153,36 @@ export default function LeaderboardSection() {
         </div>
 
         <div className="px-4 pb-3 space-y-1.5 max-h-[160px] overflow-y-auto">
-          {activities.slice(0, 5).map((item, idx) => (
-            <div key={idx} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-[#090E1A] border border-slate-200/60 dark:border-slate-800 hover:border-sky-500/30 transition-colors">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                  item.type === "DEPOSIT"
-                    ? "bg-amber-500/15 text-amber-500"
-                    : "bg-sky-500/15 text-sky-500"
-                }`}>
-                  {item.type === "DEPOSIT" ? <Wallet className="w-3 h-3" /> : <ShoppingBag className="w-3 h-3" />}
+          {!loading && activities.length === 0 ? (
+            <p className="text-[11px] text-slate-400 text-center py-4">Chưa có giao dịch gần đây.</p>
+          ) : (
+            activities.slice(0, 5).map((item, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-[#090E1A] border border-slate-200/60 dark:border-slate-800 hover:border-sky-500/30 transition-colors">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                    item.type === "DEPOSIT"
+                      ? "bg-amber-500/15 text-amber-500"
+                      : "bg-sky-500/15 text-sky-500"
+                  }`}>
+                    {item.type === "DEPOSIT" ? <Wallet className="w-3 h-3" /> : <ShoppingBag className="w-3 h-3" />}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="font-bold text-[10px] text-slate-800 dark:text-slate-200 font-mono truncate block">{item.maskedUser}</span>
+                    <span className="text-[9px] text-slate-500 dark:text-slate-400 truncate block">{item.title}</span>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <span className="font-bold text-[10px] text-slate-800 dark:text-slate-200 font-mono truncate block">{item.maskedUser}</span>
-                  <span className="text-[9px] text-slate-500 dark:text-slate-400 truncate block">{item.title}</span>
+                <div className="text-right flex-shrink-0">
+                  <div className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                    {item.amount > 0 ? `+${formatVND(item.amount)}` : "Nhận model"}
+                  </div>
+                  <div className="flex items-center justify-end gap-0.5 text-[9px] text-slate-400">
+                    <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500" />
+                    <span>{item.timeAgo}</span>
+                  </div>
                 </div>
               </div>
-              <div className="text-right flex-shrink-0">
-                <div className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 font-mono">+{formatVND(item.amount)}</div>
-                <div className="flex items-center gap-0.5 text-[9px] text-slate-400">
-                  <CheckCircle2 className="w-2.5 h-2.5 text-emerald-500" />
-                  <span>{item.timeAgo}</span>
-                </div>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
 

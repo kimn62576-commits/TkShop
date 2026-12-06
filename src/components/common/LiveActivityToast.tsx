@@ -9,6 +9,7 @@ interface ActivityEntry {
   maskedUser: string;
   title: string;
   amount: number;
+  actionLabel?: string;
   timeAgo: string;
 }
 
@@ -22,7 +23,7 @@ export default function LiveActivityToast() {
     let mounted = true;
     const load = async () => {
       try {
-        const res = await fetch("/api/public/activities");
+        const res = await fetch(`/api/public/activities?t=${Date.now()}`, { cache: "no-store" });
         const data = await res.json();
         if (mounted && data?.success && Array.isArray(data.recentActivities) && data.recentActivities.length > 0) {
           setEntries(data.recentActivities);
@@ -58,6 +59,7 @@ export default function LiveActivityToast() {
   if (dismissed || !visible || entries.length === 0) return null;
 
   const item = entries[index];
+  const actionText = item.actionLabel || (item.type === "ORDER" ? "vừa mua model" : "vừa nạp ví");
 
   return (
     <div className="hidden md:flex fixed bottom-5 left-5 z-30 max-w-xs items-center gap-3 p-2.5 pr-7 rounded-2xl bg-white/95 dark:bg-[#0D1528]/95 border border-slate-200 dark:border-sky-500/30 shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-300">
@@ -69,11 +71,12 @@ export default function LiveActivityToast() {
       <div className="min-w-0 text-[11px] leading-snug">
         <div className="font-bold text-slate-900 dark:text-white truncate">
           <span className="text-sky-600 dark:text-sky-400 font-mono">{item.maskedUser}</span>{" "}
-          {item.type === "ORDER" ? "vừa mua & cấp key" : "vừa nạp ví"}
+          {actionText}
         </div>
         <div className="text-slate-600 dark:text-slate-300 truncate">{item.title}</div>
         <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
-          {formatVND(item.amount)} · {item.timeAgo}
+          {item.amount > 0 ? `${formatVND(item.amount)} · ` : ""}
+          {item.timeAgo}
         </div>
       </div>
       <button
