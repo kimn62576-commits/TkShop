@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Package,
@@ -158,6 +159,7 @@ export default function ModelPackOpener({
   const [wonCardItem, setWonCardItem] = useState<EnrichedPackItem | null>(null);
   const [isOpeningBusy, setIsOpeningBusy] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const timersRef = useRef<number[]>([]);
@@ -169,6 +171,7 @@ export default function ModelPackOpener({
   };
 
   useEffect(() => {
+    setMounted(true);
     return () => clearSequenceTimers();
   }, []);
 
@@ -483,11 +486,13 @@ export default function ModelPackOpener({
       )}
 
       {/* Modal Soi Danh Sách Model & Tỉ Lệ Trong Pack */}
-      {inspectPack && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
-          onClick={() => setInspectPack(null)}
-        >
+      {mounted &&
+        inspectPack &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[95] !m-0 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+            onClick={() => setInspectPack(null)}
+          >
           <div
             className="w-full max-w-2xl rounded-3xl bg-[#0D1528] border border-slate-700 shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
@@ -585,12 +590,15 @@ export default function ModelPackOpener({
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Sân Khấu Animation Xé Túi Foil & Lật Thẻ 3D Như Thật */}
-      {openingPack && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90">
+      {mounted &&
+        openingPack &&
+        createPortal(
+          <div className="fixed inset-0 z-[95] !m-0 flex items-center justify-center p-4 bg-black/90">
           <div className="relative w-full max-w-xl rounded-3xl bg-gradient-to-b from-[#0E172E] via-[#080E1D] to-[#050811] border border-slate-700/90 p-5 sm:p-7 shadow-2xl overflow-hidden">
             {/* Radial Burst Glow Behind Pouch / Card */}
             <div
@@ -772,8 +780,9 @@ export default function ModelPackOpener({
               </p>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

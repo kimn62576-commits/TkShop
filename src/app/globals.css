@@ -45,6 +45,12 @@ button, input, select, textarea, optgroup {
   letter-spacing: inherit;
 }
 
+/* Đảm bảo mọi overlay fixed inset-0 luôn phủ kín toàn màn hình, không bị .space-y-* đẩy xuống */
+.fixed.inset-0 {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
 /* Custom Minimalist Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;

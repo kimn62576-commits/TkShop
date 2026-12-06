@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Circle, X } from "lucide-react";
 import { formatDate } from "@/lib/utils";
@@ -12,7 +13,12 @@ export function NotificationBell() {
   const [items, setItems] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [liveToast, setLiveToast] = useState<any | null>(null);
+  const [mounted, setMounted] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const seenIdsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
 
@@ -177,39 +183,43 @@ export function NotificationBell() {
         </div>
       )}
 
-      {/* Popup Thông Báo Live Tự Động Đẩy Lên Khi Có Tin Mới */}
-      {liveToast && !open && (
-        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-[#0E172A]/95 border-2 border-sky-400/60 p-3.5 shadow-[0_12px_40px_rgba(56,189,248,0.28)] text-xs animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <div className="flex items-start gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center shrink-0">
-              <Bell className="w-4 h-4 animate-bounce" />
+      {/* Popup Thông Báo Live Tự Động Đẩy Lên Khi Có Tin Mới (Portal ra body tránh bị kẹt trong header sticky) */}
+      {mounted &&
+        liveToast &&
+        !open &&
+        createPortal(
+          <div className="fixed bottom-4 right-4 z-[110] w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-[#0E172A]/95 border-2 border-sky-400/60 p-3.5 shadow-[0_12px_40px_rgba(56,189,248,0.28)] text-xs animate-in fade-in slide-in-from-bottom-3 duration-200">
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4 animate-bounce" />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = liveToast;
+                  setLiveToast(null);
+                  void handleItemClick(target);
+                }}
+                className="flex-1 min-w-0 text-left cursor-pointer"
+              >
+                <span className="text-[9px] font-mono font-black uppercase text-emerald-400 tracking-wider block">
+                  ● Thông Báo Mới Realtime
+                </span>
+                <p className="font-bold text-white line-clamp-1 mt-0.5">{liveToast.title}</p>
+                <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{liveToast.message}</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLiveToast(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
+                aria-label="Đóng"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const target = liveToast;
-                setLiveToast(null);
-                void handleItemClick(target);
-              }}
-              className="flex-1 min-w-0 text-left cursor-pointer"
-            >
-              <span className="text-[9px] font-mono font-black uppercase text-emerald-400 tracking-wider block">
-                ● Thông Báo Mới Realtime
-              </span>
-              <p className="font-bold text-white line-clamp-1 mt-0.5">{liveToast.title}</p>
-              <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{liveToast.message}</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setLiveToast(null)}
-              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
-              aria-label="Đóng"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

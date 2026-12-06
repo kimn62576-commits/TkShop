@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Check,
@@ -61,8 +62,13 @@ export default function GachaRewardModal({
   onClose,
 }: GachaRewardModalProps) {
   const [copiedVal, setCopiedVal] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
 
-  if (!outcome?.play) return null;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!outcome?.play || !mounted) return null;
 
   const { play } = outcome;
   const isMiss = play.rewardType === "NONE";
@@ -96,9 +102,9 @@ export default function GachaRewardModal({
     setTimeout(() => setCopiedVal(null), 1800);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
+      className="fixed inset-0 z-[95] !m-0 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
@@ -437,6 +443,7 @@ export default function GachaRewardModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
