@@ -27,8 +27,10 @@ import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [owners, setOwners] = useState<any[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [ownerFilter, setOwnerFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page] = useState(1);
@@ -40,6 +42,8 @@ export default function AdminProductsPage() {
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [sellerId, setSellerId] = useState<string>("");
+  const [creatorName, setCreatorName] = useState<string>("");
   const [price, setPrice] = useState(0);
   const [extendedPrice, setExtendedPrice] = useState<string>("");
   const [originalPrice, setOriginalPrice] = useState(0);
@@ -62,6 +66,8 @@ export default function AdminProductsPage() {
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [moderatingId, setModeratingId] = useState<string | null>(null);
+  const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [ownerToast, setOwnerToast] = useState<string | null>(null);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -82,7 +88,7 @@ export default function AdminProductsPage() {
       const res = await fetch(
         `/api/admin/products?q=${encodeURIComponent(search)}&status=${encodeURIComponent(
           statusFilter
-        )}&page=${page}&t=${Date.now()}`,
+        )}&sellerId=${encodeURIComponent(ownerFilter)}&page=${page}&t=${Date.now()}`,
         { cache: "no-store" }
       );
       if (res.status === 423) {
@@ -91,13 +97,16 @@ export default function AdminProductsPage() {
       }
       const data = await res.json();
       setProducts(data.products || []);
+      if (Array.isArray(data.owners)) {
+        setOwners(data.owners);
+      }
       setPendingCount(data.pendingCount || 0);
     } catch (e) {
       console.error(e);
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [page, search, statusFilter]);
+  }, [ownerFilter, page, search, statusFilter]);
 
   useEffect(() => {
     fetchCategories();
@@ -116,6 +125,8 @@ export default function AdminProductsPage() {
     setEditingProduct(null);
     setTitle("");
     setSubtitle("");
+    setSellerId("");
+    setCreatorName("TKSHOP.VN");
     setPrice(100000);
     setExtendedPrice("");
     setOriginalPrice(150000);
@@ -144,6 +155,8 @@ export default function AdminProductsPage() {
     setTitle(p.title);
     setSubtitle(p.subtitle || "");
     setCategoryId(p.categoryId);
+    setSellerId(p.sellerId || "");
+    setCreatorName(p.creatorName || p.seller?.profile?.displayName || "TKSHOP.VN");
     setPrice(p.price);
     setExtendedPrice(p.extendedPrice != null ? String(p.extendedPrice) : "");
     setOriginalPrice(p.originalPrice || 0);
@@ -193,6 +206,8 @@ export default function AdminProductsPage() {
             title,
             subtitle,
             categoryId,
+            sellerId: sellerId || null,
+            creatorName: creatorName.trim(),
             price,
             extendedPrice: extendedPrice === "" ? null : Number(extendedPrice),
             originalPrice,
@@ -226,6 +241,8 @@ export default function AdminProductsPage() {
             title,
             subtitle,
             categoryId,
+            sellerId: sellerId || null,
+            creatorName: creatorName.trim(),
             price,
             extendedPrice: extendedPrice === "" ? null : Number(extendedPrice),
             originalPrice,
@@ -263,6 +280,40 @@ export default function AdminProductsPage() {
       alert("Lỗi: " + err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleQuickAssignOwner = async (p: any, nextSellerId: string) => {
+    if ((p.sellerId || "") === nextSellerId) return;
+    setAssigningId(p.id);
+    try {
+      const selectedOwner = owners.find((o) => o.id === nextSellerId);
+      const nextCreatorName = selectedOwner ? selectedOwner.displayName : "TKSHOP.VN";
+      const res = await fetch("/api/admin/products", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: p.id,
+          action: "ASSIGN_OWNER",
+          sellerId: nextSellerId || null,
+          creatorName: nextCreatorName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || "Không thể chuyển chủ sở hữu model");
+        return;
+      }
+      setOwnerToast(data.message || "Đã cập nhật chủ sở hữu model.");
+      setTimeout(() => setOwnerToast(null), 4000);
+      await fetchProducts(true);
+      emitRealtimeEvent("products");
+      emitRealtimeEvent("marketplace");
+    } catch (e) {
+      console.error(e);
+      alert("Lỗi kết nối khi cập nhật chủ sở hữu");
+    } finally {
+      setAssigningId(null);
     }
   };
 
@@ -355,8 +406,22 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
-      {/* Tabs Trạng Thái + Tìm Kiếm */}
-      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      {/* Toast thông báo đổi chủ sở hữu */}
+      {ownerToast && (
+        <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>✓ {ownerToast}</span>
+          <button
+            type="button"
+            onClick={() => setOwnerToast(null)}
+            className="text-emerald-200 hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Tabs Trạng Thái + Lọc Chủ Sở Hữu + Tìm Kiếm */}
+      <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <div className="flex flex-wrap gap-1.5 text-xs">
           {[
             { key: "ALL", label: "Tất cả" },
@@ -385,15 +450,31 @@ export default function AdminProductsPage() {
           ))}
         </div>
 
-        <div className="relative w-full md:w-72">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-dark-muted" />
-          <input
-            type="text"
-            placeholder="Tìm theo tên sản phẩm, slug..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white placeholder-dark-muted focus:outline-none focus:border-brand-primary"
-          />
+        <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+          <select
+            value={ownerFilter}
+            onChange={(e) => setOwnerFilter(e.target.value)}
+            className="px-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white focus:outline-none focus:border-brand-primary"
+          >
+            <option value="ALL">Mọi chủ sở hữu</option>
+            <option value="ADMIN_SHOP">Admin Shop (TKSHOP)</option>
+            {owners.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.displayName} [{o.role}] — {o.email}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-dark-muted" />
+            <input
+              type="text"
+              placeholder="Tìm tên model, tác giả, email..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-8 pr-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white placeholder-dark-muted focus:outline-none focus:border-brand-primary"
+            />
+          </div>
         </div>
       </div>
 
@@ -413,7 +494,7 @@ export default function AdminProductsPage() {
               <thead className="bg-dark-bg text-dark-muted uppercase font-semibold border-b border-dark-border">
                 <tr>
                   <th className="px-4 py-3">Sản phẩm</th>
-                  <th className="px-4 py-3">Người đăng (Seller)</th>
+                  <th className="px-4 py-3">Chủ sở hữu (Model của ai)</th>
                   <th className="px-4 py-3">Danh mục</th>
                   <th className="px-4 py-3">Giá bán</th>
                   <th className="px-4 py-3">Đã bán</th>
@@ -472,21 +553,43 @@ export default function AdminProductsPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      {p.seller ? (
-                        <div>
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 text-[10px] font-mono">
-                            <Store className="w-3 h-3" />
-                            {p.seller.profile?.displayName || p.creatorName}
-                          </span>
-                          <p className="text-[10px] text-dark-muted font-mono mt-0.5">
-                            {p.seller.email}
-                          </p>
+                      <div className="space-y-1 min-w-[210px]">
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={p.sellerId || ""}
+                            disabled={assigningId === p.id}
+                            onChange={(e) => handleQuickAssignOwner(p, e.target.value)}
+                            className="w-full max-w-[230px] px-2 py-1 rounded-lg bg-dark-bg border border-dark-border text-[11px] font-medium text-white focus:outline-none focus:border-sky-400 disabled:opacity-60 cursor-pointer"
+                            title="Đổi chủ sở hữu / người nhận doanh thu cho model này"
+                          >
+                            <option value="">🏪 Admin Shop (TKSHOP)</option>
+                            {p.seller && !owners.some((o) => o.id === p.seller.id) && (
+                              <option value={p.seller.id}>
+                                👤 {p.seller.profile?.displayName || p.seller.email} (Hiện tại)
+                              </option>
+                            )}
+                            {owners.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                👤 {o.displayName} [{o.role}] — {o.email}
+                              </option>
+                            ))}
+                          </select>
+                          {p.seller && (
+                            <Link
+                              href={`/seller/${p.seller.id}`}
+                              target="_blank"
+                              className="p-1 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 hover:bg-cyan-500/20 flex-shrink-0"
+                              title="Xem trang Seller công khai"
+                            >
+                              <Store className="w-3 h-3" />
+                            </Link>
+                          )}
                         </div>
-                      ) : (
-                        <span className="text-[11px] font-mono text-dark-muted">
-                          Admin Shop
-                        </span>
-                      )}
+                        <p className="text-[10px] text-dark-muted font-mono truncate max-w-[230px]">
+                          Hiển thị: <span className="text-slate-300">{p.creatorName || "TKSHOP.VN"}</span>
+                          {assigningId === p.id ? " · Đang lưu..." : ""}
+                        </p>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-dark-text whitespace-nowrap">
                       {p.category?.name}
@@ -648,6 +751,56 @@ export default function AdminProductsPage() {
                     <option value=".zip">.zip (Full Source Pack)</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Chủ sở hữu & Tên tác giả hiển thị */}
+              <div className="p-3.5 rounded-xl bg-sky-500/5 border border-sky-500/25 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-semibold text-sky-300 mb-1">
+                      CHỦ SỞ HỮU MODEL (MODEL CỦA AI)
+                    </label>
+                    <select
+                      value={sellerId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSellerId(nextId);
+                        const chosen = owners.find((o) => o.id === nextId);
+                        setCreatorName(chosen ? chosen.displayName : "TKSHOP.VN");
+                      }}
+                      className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
+                    >
+                      <option value="">🏪 Admin Shop (TKSHOP.VN — không chia hoa hồng)</option>
+                      {editingProduct?.seller &&
+                        !owners.some((o) => o.id === editingProduct.seller.id) && (
+                          <option value={editingProduct.seller.id}>
+                            👤 {editingProduct.seller.profile?.displayName || editingProduct.seller.email} (Hiện tại)
+                          </option>
+                        )}
+                      {owners.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          👤 {o.displayName} [{o.role}] — {o.email}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-dark-text mb-1">
+                      TÊN TÁC GIẢ HIỂN THỊ (CREATOR NAME)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: TKSHOP.VN hoặc tên Studio"
+                      value={creatorName}
+                      onChange={(e) => setCreatorName(e.target.value)}
+                      className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-dark-muted">
+                  Khi chọn tài khoản chủ sở hữu, doanh thu bán model sẽ tự động chia về ví của tài khoản đó và hiển thị trên trang shop riêng của họ.
+                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -8,28 +8,89 @@ import { getInstallVideoMap, setInstallVideoUrl } from "@/lib/install-video-serv
 import { sendDiscordNotification } from "@/lib/discord";
 import { slugify } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
+
+async function resolveProductOwner(
+  sellerIdInput: unknown,
+  creatorNameInput: unknown,
+  fallbackCreatorName: string
+): Promise<
+  | { ok: true; sellerId: string | null; creatorName: string }
+  | { ok: false; status: number; error: string }
+> {
+  const customCreator =
+    typeof creatorNameInput === "string" && creatorNameInput.trim()
+      ? creatorNameInput.trim()
+      : null;
+
+  const rawSellerId = typeof sellerIdInput === "string" ? sellerIdInput.trim() : "";
+  if (!rawSellerId || rawSellerId === "ADMIN_SHOP") {
+    return {
+      ok: true,
+      sellerId: null,
+      creatorName: customCreator || fallbackCreatorName,
+    };
+  }
+
+  const owner = await prisma.user.findUnique({
+    where: { id: rawSellerId },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      isBanned: true,
+      profile: { select: { displayName: true } },
+    },
+  });
+
+  if (!owner) {
+    return { ok: false, status: 404, error: "Không tìm thấy tài khoản chủ sở hữu được chọn." };
+  }
+  if (owner.isBanned) {
+    return { ok: false, status: 400, error: "Không thể gán sản phẩm cho tài khoản đang bị khóa." };
+  }
+  if (owner.role === "DEMO_TESTER") {
+    return { ok: false, status: 400, error: "Không thể gán sản phẩm thật cho tài khoản Demo Tester." };
+  }
+
+  return {
+    ok: true,
+    sellerId: owner.id,
+    creatorName: customCreator || owner.profile?.displayName || owner.email.split("@")[0],
+  };
+}
+
 export async function GET(req: NextRequest) {
   const auth = await requireAdminSession(req);
   if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q") || "";
+  const q = (searchParams.get("q") || "").trim();
   const status = (searchParams.get("status") || "ALL").toUpperCase();
+  const ownerFilter = (searchParams.get("sellerId") || "ALL").trim();
   const page = parseInt(searchParams.get("page") || "1");
-  const limit = parseInt(searchParams.get("limit") || "20");
+  const limit = parseInt(searchParams.get("limit") || "50");
 
   const where: any = {};
   if (q) {
     where.OR = [
-      { title: { contains: q } },
-      { slug: { contains: q } },
+      { title: { contains: q, mode: "insensitive" } },
+      { slug: { contains: q, mode: "insensitive" } },
+      { creatorName: { contains: q, mode: "insensitive" } },
+      { seller: { email: { contains: q, mode: "insensitive" } } },
+      { seller: { profile: { displayName: { contains: q, mode: "insensitive" } } } },
     ];
   }
   if (status && status !== "ALL") {
     where.status = status;
   }
+  if (ownerFilter === "ADMIN_SHOP") {
+    where.sellerId = null;
+  } else if (ownerFilter && ownerFilter !== "ALL") {
+    where.sellerId = ownerFilter;
+  }
 
-  const [total, pendingCount, products] = await Promise.all([
+  const [total, pendingCount, products, rawOwners] = await Promise.all([
     prisma.product.count({ where }),
     prisma.product.count({ where: { status: "PENDING_REVIEW" } }),
     prisma.product.findMany({
@@ -46,12 +107,47 @@ export async function GET(req: NextRequest) {
           select: {
             id: true,
             email: true,
+            role: true,
             profile: { select: { displayName: true } },
           },
         },
       },
     }),
+    prisma.user.findMany({
+      where: {
+        isBanned: false,
+        role: { not: "DEMO_TESTER" },
+        email: { not: { endsWith: "@robloxmarket.dev" } },
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        profile: { select: { displayName: true } },
+      },
+    }),
   ]);
+
+  const rolePriority: Record<string, number> = {
+    SELLER: 0,
+    SUPER_ADMIN: 1,
+    ADMIN: 2,
+    USER: 3,
+  };
+  const owners = rawOwners
+    .map((u) => ({
+      id: u.id,
+      email: u.email,
+      role: u.role,
+      displayName: u.profile?.displayName || u.email.split("@")[0],
+    }))
+    .sort((a, b) => {
+      const pa = rolePriority[a.role] ?? 9;
+      const pb = rolePriority[b.role] ?? 9;
+      if (pa !== pb) return pa - pb;
+      return a.displayName.localeCompare(b.displayName, "vi");
+    });
 
   const videoMap = await getInstallVideoMap(products.map((p) => p.id));
 
@@ -60,6 +156,7 @@ export async function GET(req: NextRequest) {
       ...p,
       installVideoUrl: videoMap.get(p.id) || null,
     })),
+    owners,
     pendingCount,
     pagination: {
       page,
@@ -98,6 +195,7 @@ export async function POST(req: NextRequest) {
       robloxVersion,
       fileFormat,
       creatorName,
+      sellerId,
       thumbnailUrl,
       fileName,
       fileSize,
@@ -109,6 +207,15 @@ export async function POST(req: NextRequest) {
 
     if (!title || !description || !categoryId) {
       return NextResponse.json({ error: "Vui lòng điền đầy đủ tiêu đề, mô tả và danh mục." }, { status: 400 });
+    }
+
+    const ownerResolution = await resolveProductOwner(
+      sellerId,
+      creatorName,
+      session.displayName || "Roblox Assets Studio"
+    );
+    if (!ownerResolution.ok) {
+      return NextResponse.json({ error: ownerResolution.error }, { status: ownerResolution.status });
     }
 
     let slug = slugify(title);
@@ -148,7 +255,8 @@ export async function POST(req: NextRequest) {
           categoryId,
           robloxVersion: robloxVersion || "Studio v0.640+",
           fileFormat: fileFormat || ".rbxm",
-          creatorName: creatorName || session.displayName || "Roblox Assets Studio",
+          sellerId: ownerResolution.sellerId,
+          creatorName: ownerResolution.creatorName,
         },
       });
 
@@ -219,6 +327,7 @@ export async function POST(req: NextRequest) {
       revalidatePath("/");
       revalidatePath("/marketplace");
       revalidatePath(`/product/${product.slug}`);
+      if (ownerResolution.sellerId) revalidatePath(`/seller/${ownerResolution.sellerId}`);
     } catch {}
 
     return NextResponse.json({
@@ -265,11 +374,21 @@ export async function PUT(req: NextRequest) {
       isBestSeller,
       status,
       categoryId,
+      sellerId,
+      creatorName,
       thumbnailUrl,
     } = body;
 
     if (!id) {
       return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
+    }
+
+    const existingProduct = await prisma.product.findUnique({
+      where: { id },
+      select: { id: true, title: true, slug: true, sellerId: true, creatorName: true },
+    });
+    if (!existingProduct) {
+      return NextResponse.json({ error: "Không tìm thấy sản phẩm" }, { status: 404 });
     }
 
     if (action === "APPROVE" || action === "REJECT") {
@@ -368,6 +487,71 @@ export async function PUT(req: NextRequest) {
       });
     }
 
+    let ownerPatch: { sellerId?: string | null; creatorName?: string } = {};
+    if (action === "ASSIGN_OWNER" || sellerId !== undefined) {
+      const resolved = await resolveProductOwner(
+        sellerId,
+        creatorName,
+        session.displayName || "TKSHOP.VN"
+      );
+      if (!resolved.ok) {
+        return NextResponse.json({ error: resolved.error }, { status: resolved.status });
+      }
+      ownerPatch = {
+        sellerId: resolved.sellerId,
+        creatorName: resolved.creatorName,
+      };
+    } else if (typeof creatorName === "string" && creatorName.trim()) {
+      ownerPatch.creatorName = creatorName.trim();
+    }
+
+    if (action === "ASSIGN_OWNER") {
+      const reassigned = await prisma.product.update({
+        where: { id },
+        data: ownerPatch,
+        include: {
+          seller: {
+            select: {
+              id: true,
+              email: true,
+              role: true,
+              profile: { select: { displayName: true } },
+            },
+          },
+        },
+      });
+
+      await recordAdminLog({
+        adminId: session.id,
+        action: "ASSIGN_PRODUCT_OWNER",
+        targetType: "PRODUCT",
+        targetId: id,
+        details: {
+          title: reassigned.title,
+          previousSellerId: existingProduct.sellerId,
+          newSellerId: reassigned.sellerId,
+          creatorName: reassigned.creatorName,
+        },
+        ipAddress: req.headers.get("x-forwarded-for"),
+      });
+
+      try {
+        revalidatePath("/");
+        revalidatePath("/marketplace");
+        revalidatePath(`/product/${reassigned.slug}`);
+        if (existingProduct.sellerId) revalidatePath(`/seller/${existingProduct.sellerId}`);
+        if (reassigned.sellerId) revalidatePath(`/seller/${reassigned.sellerId}`);
+      } catch {}
+
+      return NextResponse.json({
+        success: true,
+        product: reassigned,
+        message: reassigned.seller
+          ? `Đã chuyển quyền sở hữu "${reassigned.title}" cho ${reassigned.seller.profile?.displayName || reassigned.seller.email}.`
+          : `Đã chuyển "${reassigned.title}" về Admin Shop (TKSHOP.VN).`,
+      });
+    }
+
     const updated = await prisma.product.update({
       where: { id },
       data: {
@@ -398,6 +582,7 @@ export async function PUT(req: NextRequest) {
         ...(isBestSeller !== undefined && { isBestSeller }),
         ...(status && { status }),
         ...(categoryId && { categoryId }),
+        ...ownerPatch,
       },
     });
 
@@ -499,7 +684,13 @@ export async function PUT(req: NextRequest) {
       action: "UPDATE_PRODUCT",
       targetType: "PRODUCT",
       targetId: id,
-      details: { title: updated.title, price: updated.price, status: updated.status },
+      details: {
+        title: updated.title,
+        price: updated.price,
+        status: updated.status,
+        sellerId: updated.sellerId,
+        creatorName: updated.creatorName,
+      },
       ipAddress: req.headers.get("x-forwarded-for"),
     });
 
@@ -507,6 +698,8 @@ export async function PUT(req: NextRequest) {
       revalidatePath("/");
       revalidatePath("/marketplace");
       revalidatePath(`/product/${updated.slug}`);
+      if (existingProduct.sellerId) revalidatePath(`/seller/${existingProduct.sellerId}`);
+      if (updated.sellerId) revalidatePath(`/seller/${updated.sellerId}`);
     } catch {}
 
     return NextResponse.json({
