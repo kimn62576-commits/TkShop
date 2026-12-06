@@ -14,9 +14,10 @@ export async function GET(req: NextRequest) {
   const where: any = {};
   if (q) {
     where.OR = [
-      { email: { contains: q } },
-      { profile: { displayName: { contains: q } } },
-      { profile: { robloxUsername: { contains: q } } },
+      { id: { contains: q, mode: "insensitive" } },
+      { email: { contains: q, mode: "insensitive" } },
+      { profile: { displayName: { contains: q, mode: "insensitive" } } },
+      { profile: { robloxUsername: { contains: q, mode: "insensitive" } } },
     ];
   }
   if (role) {
@@ -29,8 +30,18 @@ export async function GET(req: NextRequest) {
     include: {
       profile: true,
       wallet: true,
+      accounts: {
+        select: { provider: true },
+      },
       _count: {
-        select: { orders: true, deposits: true, cardDeposits: true, securityLogs: true },
+        select: {
+          orders: true,
+          deposits: true,
+          cardDeposits: true,
+          securityLogs: true,
+          gachaPlays: true,
+          downloadLogs: true,
+        },
       },
     },
   });
@@ -46,15 +57,20 @@ export async function GET(req: NextRequest) {
       lastLoginAt: u.lastLoginAt,
       lastSeenAt: u.lastSeenAt,
       lastIp: u.lastIp,
+      hasPassword: Boolean(u.passwordHash),
+      oauthProviders: u.accounts.map((a) => a.provider),
       hasAdminPin: Boolean(u.adminPinHash),
       displayName: u.profile?.displayName || "N/A",
       robloxUsername: u.profile?.robloxUsername || "N/A",
       avatarUrl: u.profile?.avatarUrl,
       walletBalance: u.wallet?.balance || 0,
+      spinTickets: u.wallet?.spinTickets || 0,
       totalOrders: u._count.orders,
       totalDeposits: u._count.deposits,
       totalCardDeposits: u._count.cardDeposits,
       totalSecurityLogs: u._count.securityLogs,
+      totalGachaPlays: u._count.gachaPlays,
+      totalDownloads: u._count.downloadLogs,
     })),
   });
 }

@@ -1,17 +1,30 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { 
-  Users, Search, Shield, Ban, CheckCircle, 
-  Wallet, ShoppingBag, X, RefreshCw 
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  Search,
+  Shield,
+  Wallet,
+  X,
+  Eye,
+  KeyRound,
+  Activity,
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
+import AdminUserInspectModal, {
+  type InspectTab,
+} from "@/components/admin/AdminUserInspectModal";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
+
+  // Inspect modal state
+  const [inspectUserId, setInspectUserId] = useState<string | null>(null);
+  const [inspectTab, setInspectTab] = useState<InspectTab>("overview");
 
   // Edit role / ban modal
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -20,14 +33,19 @@ export default function AdminUsersPage() {
   const [banReason, setBanReason] = useState("");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    fetchUsers();
-  }, [search]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/users?q=${encodeURIComponent(search)}`);
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("q", search.trim());
+      if (roleFilter) params.set("role", roleFilter);
+      const res = await fetch(`/api/admin/users?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (res.status === 423) {
+        window.dispatchEvent(new Event("adminVaultLocked"));
+        return;
+      }
       const data = await res.json();
       setUsers(data.users || []);
     } catch (e) {
@@ -35,6 +53,15 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
+  }, [search, roleFilter]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
+
+  const handleOpenInspect = (u: any, tab: InspectTab = "overview") => {
+    setInspectUserId(u.id);
+    setInspectTab(tab);
   };
 
   const handleOpenEdit = (u: any) => {
@@ -77,42 +104,59 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Quản Lý Người Dùng & Phân Quyền (RBAC)</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-white">
+            Quản Lý Người Dùng &amp; Phân Quyền (RBAC)
+          </h1>
           <p className="text-xs text-dark-muted mt-1">
-            Xem danh sách lập trình viên, số dư ví, đơn hàng và quản lý khóa/mở khóa tài khoản.
+            Inspect chi tiết tài khoản, mật khẩu, OAuth, cộng hoặc set số dư ví trực tiếp, lịch sử giao dịch và hoạt động.
           </p>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-dark-muted" />
-          <input
-            type="text"
-            placeholder="Tìm theo email, tên, roblox..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white placeholder-dark-muted focus:outline-none focus:border-brand-primary"
-          />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="px-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white focus:outline-none focus:border-brand-primary"
+          >
+            <option value="">Tất cả vai trò</option>
+            <option value="USER">USER</option>
+            <option value="SELLER">SELLER</option>
+            <option value="ADMIN">ADMIN</option>
+            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+          </select>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-dark-muted" />
+            <input
+              type="text"
+              placeholder="Tìm ID, email, tên, roblox..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-8 pr-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white placeholder-dark-muted focus:outline-none focus:border-brand-primary"
+            />
+          </div>
         </div>
       </div>
 
       {/* Users Table */}
       <div className="bg-dark-card border border-dark-border rounded-2xl overflow-hidden shadow-card">
         {loading ? (
-          <div className="p-8 text-center text-xs text-dark-muted">Đang tải danh sách người dùng...</div>
+          <div className="p-8 text-center text-xs text-dark-muted">
+            Đang tải danh sách người dùng...
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-dark-bg text-dark-muted uppercase font-semibold border-b border-dark-border">
                 <tr>
                   <th className="px-4 py-3">Người dùng</th>
-                  <th className="px-4 py-3">Roblox Username</th>
+                  <th className="px-4 py-3">Đăng nhập / Bảo mật</th>
                   <th className="px-4 py-3">Vai trò</th>
-                  <th className="px-4 py-3">Số dư ví</th>
-                  <th className="px-4 py-3">Đơn hàng</th>
+                  <th className="px-4 py-3">Ví &amp; Vé quay</th>
+                  <th className="px-4 py-3">GD &amp; Hoạt động</th>
                   <th className="px-4 py-3">Trạng thái</th>
                   <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
@@ -122,36 +166,77 @@ export default function AdminUsersPage() {
                   <tr key={u.id} className="hover:bg-dark-cardHover/50 transition-colors">
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-brand-primary/20 text-brand-light flex items-center justify-center font-bold text-xs">
+                        <div className="w-8 h-8 rounded-lg bg-brand-primary/20 text-brand-light flex items-center justify-center font-bold text-xs shrink-0">
                           {u.displayName.charAt(0).toUpperCase()}
                         </div>
                         <div>
                           <p className="font-bold text-white">{u.displayName}</p>
-                          <span className="text-[10px] text-dark-muted">{u.email}</span>
+                          <span className="text-[10px] text-dark-muted block">{u.email}</span>
+                          {u.lastIp && (
+                            <span className="text-[10px] font-mono text-slate-500 block">
+                              IP: {u.lastIp}
+                              {u.lastSeenAt ? ` · ${formatDate(u.lastSeenAt)}` : ""}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-dark-muted whitespace-nowrap">
-                      {u.robloxUsername || "—"}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                            u.hasPassword
+                              ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                              : "bg-slate-800 text-slate-400 border-slate-700"
+                          }`}
+                        >
+                          <KeyRound className="w-2.5 h-2.5 inline mr-1" />
+                          {u.hasPassword ? "Có Pass" : "Không Pass"}
+                        </span>
+                        {Array.isArray(u.oauthProviders) &&
+                          u.oauthProviders.map((p: string) => (
+                            <span
+                              key={p}
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-sky-500/10 text-sky-300 border border-sky-500/20"
+                            >
+                              {p}
+                            </span>
+                          ))}
+                      </div>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        u.role === "SUPER_ADMIN"
-                          ? "bg-red-500/10 text-red-400 border border-red-500/20"
-                          : u.role === "ADMIN"
-                          ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
-                          : u.role === "SELLER"
-                          ? "bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
-                          : "bg-brand-primary/10 text-brand-light border border-brand-primary/20"
-                      }`}>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          u.role === "SUPER_ADMIN"
+                            ? "bg-red-500/10 text-red-400 border border-red-500/20"
+                            : u.role === "ADMIN"
+                              ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                              : u.role === "SELLER"
+                                ? "bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
+                                : "bg-brand-primary/10 text-brand-light border border-brand-primary/20"
+                        }`}
+                      >
                         {u.role}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono font-bold text-white whitespace-nowrap">
-                      {formatVND(u.walletBalance)}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="font-mono font-bold text-white">
+                        {formatVND(u.walletBalance)}
+                      </div>
+                      <div className="text-[10px] font-mono text-amber-300">
+                        {u.spinTickets || 0} vé quay
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-dark-muted whitespace-nowrap">
-                      {u.totalOrders} đơn
+                    <td className="px-4 py-3 whitespace-nowrap text-[11px] text-dark-muted">
+                      <div>
+                        {u.totalOrders || 0} đơn · {(u.totalDeposits || 0) + (u.totalCardDeposits || 0)} nạp
+                      </div>
+                      <div className="text-[10px] text-slate-400 flex items-center gap-1">
+                        <Activity className="w-3 h-3 text-sky-400" />
+                        <span>
+                          {u.totalGachaPlays || 0} gacha · {u.totalDownloads || 0} tải · {u.totalSecurityLogs || 0} log
+                        </span>
+                      </div>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {u.isBanned ? (
@@ -165,12 +250,35 @@ export default function AdminUsersPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => handleOpenEdit(u)}
-                        className="px-2.5 py-1 bg-dark-bg hover:bg-dark-border text-dark-text border border-dark-border rounded-lg text-xs font-semibold transition-colors"
-                      >
-                        Quản lý
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenInspect(u, "overview")}
+                          className="px-2.5 py-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                          title="Inspect tài khoản, mật khẩu, lịch sử & hoạt động"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Inspect</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenInspect(u, "wallet")}
+                          className="px-2.5 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                          title="Cộng tiền hoặc set số dư trực tiếp"
+                        >
+                          <Wallet className="w-3.5 h-3.5" />
+                          <span>Cộng/Set Ví</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(u)}
+                          className="px-2.5 py-1.5 bg-dark-bg hover:bg-dark-border text-dark-text border border-dark-border rounded-lg text-[11px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                          title="Đổi Role & Khóa tài khoản"
+                        >
+                          <Shield className="w-3.5 h-3.5 text-purple-400" />
+                          <span>Quyền</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -179,6 +287,15 @@ export default function AdminUsersPage() {
           </div>
         )}
       </div>
+
+      {/* Inspect Modal Toàn Diện */}
+      <AdminUserInspectModal
+        userId={inspectUserId}
+        initialTab={inspectTab}
+        onClose={() => setInspectUserId(null)}
+        onUpdated={fetchUsers}
+        onOpenRoleModal={(u) => handleOpenEdit(u)}
+      />
 
       {/* Edit Role / Ban Modal */}
       {editModalOpen && selectedUser && (

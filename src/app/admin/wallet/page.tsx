@@ -7,7 +7,7 @@ import { formatVND } from "@/lib/utils";
 export default function AdminWalletPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [selectedUserId, setSelectedUserId] = useState("");
-  const [type, setType] = useState<"CREDIT" | "DEBIT">("CREDIT");
+  const [type, setType] = useState<"CREDIT" | "DEBIT" | "SET">("CREDIT");
   const [amountInput, setAmountInput] = useState<string>("50000");
   const [reason, setReason] = useState("");
   const [processing, setProcessing] = useState(false);
@@ -34,18 +34,23 @@ export default function AdminWalletPage() {
 
   const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
-    const numericAmount = Number(String(amountInput).replace(/[,.\s]/g, ""));
+    const cleanStr = String(amountInput).trim();
+    const numericAmount = cleanStr === "" ? NaN : Number(cleanStr.replace(/[,.\s]/g, ""));
     if (!selectedUserId) {
       alert("Vui lòng chọn tài khoản người dùng.");
       return;
     }
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      alert("Vui lòng nhập số tiền lớn hơn 0.");
+    if (!Number.isFinite(numericAmount) || (type === "SET" ? numericAmount < 0 : numericAmount <= 0)) {
+      alert(type === "SET" ? "Vui lòng nhập số dư muốn đặt (>= 0)." : "Vui lòng nhập số tiền lớn hơn 0.");
       return;
     }
 
     const finalReason = reason.trim() || "Admin điều chỉnh số dư thủ công";
-    if (!confirm(`Xác nhận ${type === "CREDIT" ? "CỘNG" : "TRỪ"} ${formatVND(numericAmount)} cho tài khoản ${selectedUser?.email}?`)) {
+    const actionLabel =
+      type === "SET"
+        ? `ĐẶT SỐ DƯ VÍ THÀNH ${formatVND(numericAmount)}`
+        : `${type === "CREDIT" ? "CỘNG" : "TRỪ"} ${formatVND(numericAmount)}`;
+    if (!confirm(`Xác nhận ${actionLabel} cho tài khoản ${selectedUser?.email}?`)) {
       return;
     }
 
@@ -119,46 +124,63 @@ export default function AdminWalletPage() {
 
         <div>
           <label className="block font-semibold text-dark-text mb-1.5">LOẠI ĐIỀU CHỈNH</label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
               onClick={() => setType("CREDIT")}
-              className={`py-2 px-3 rounded-xl font-bold text-center border transition-all flex items-center justify-center gap-2 ${
+              className={`py-2 px-3 rounded-xl font-bold text-center border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 type === "CREDIT"
                   ? "bg-green-600 text-white border-green-500"
                   : "bg-dark-bg text-dark-muted border-dark-border"
               }`}
             >
               <Plus className="w-4 h-4" />
-              <span>Cộng Tiền (Credit)</span>
+              <span>Cộng Tiền (+)</span>
             </button>
             <button
               type="button"
               onClick={() => setType("DEBIT")}
-              className={`py-2 px-3 rounded-xl font-bold text-center border transition-all flex items-center justify-center gap-2 ${
+              className={`py-2 px-3 rounded-xl font-bold text-center border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 type === "DEBIT"
                   ? "bg-red-600 text-white border-red-500"
                   : "bg-dark-bg text-dark-muted border-dark-border"
               }`}
             >
               <Minus className="w-4 h-4" />
-              <span>Khấu Trừ (Debit)</span>
+              <span>Khấu Trừ (-)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setType("SET")}
+              className={`py-2 px-3 rounded-xl font-bold text-center border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                type === "SET"
+                  ? "bg-sky-500 text-slate-950 border-sky-400"
+                  : "bg-dark-bg text-dark-muted border-dark-border"
+              }`}
+            >
+              <Wallet className="w-4 h-4" />
+              <span>Set Số Dư (=)</span>
             </button>
           </div>
         </div>
 
         <div>
-          <label className="block font-semibold text-dark-text mb-1.5">SỐ TIỀN ĐIỀU CHỈNH (VNĐ)</label>
+          <label className="block font-semibold text-dark-text mb-1.5">
+            {type === "SET" ? "ĐẶT SỐ DƯ VÍ MỚI THÀNH (VNĐ)" : "SỐ TIỀN ĐIỀU CHỈNH (VNĐ)"}
+          </label>
           <input
             type="text"
             inputMode="numeric"
             value={amountInput}
             onChange={(e) => setAmountInput(e.target.value.replace(/[^\d]/g, ""))}
-            placeholder="Nhập số tiền bất kỳ (VD: 500, 12345, 50000...)"
+            placeholder="Nhập số tiền bất kỳ (VD: 0, 500, 12345, 50000...)"
             className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono text-sm"
           />
           <div className="flex flex-wrap gap-1.5 mt-2">
-            {[1000, 5000, 10000, 50000, 100000, 500000].map((preset) => (
+            {(type === "SET"
+              ? [0, 10000, 50000, 100000, 500000, 1000000]
+              : [1000, 5000, 10000, 50000, 100000, 500000]
+            ).map((preset) => (
               <button
                 key={preset}
                 type="button"
