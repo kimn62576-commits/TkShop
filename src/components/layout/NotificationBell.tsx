@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Circle, X } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { isGachaRevealLocked } from "@/lib/gacha-reveal-lock";
 
 export function NotificationBell() {
   const router = useRouter();
@@ -22,10 +23,16 @@ export function NotificationBell() {
   const seenIdsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
 
-  const fetchNotifications = useCallback(async () => {
+  const fetchNotifications = useCallback(async (suppressGachaToast = false) => {
+    if (isGachaRevealLocked()) {
+      return;
+    }
     try {
       const res = await fetch(`/api/notifications?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) return;
+      if (isGachaRevealLocked()) {
+        return;
+      }
       const data = await res.json();
       const nextItems: any[] = data.notifications || [];
 
@@ -39,8 +46,11 @@ export function NotificationBell() {
         for (const it of nextItems) {
           seenIdsRef.current.add(it.id);
         }
-        if (freshUnread.length > 0) {
-          const newest = freshUnread[0];
+        const toastCandidates = freshUnread.filter(
+          (it) => !(suppressGachaToast && it.link === "/gacha")
+        );
+        if (toastCandidates.length > 0) {
+          const newest = toastCandidates[0];
           setLiveToast(newest);
           window.setTimeout(() => {
             setLiveToast((prev: any) => (prev?.id === newest.id ? null : prev));
@@ -58,9 +68,21 @@ export function NotificationBell() {
 
   useEffect(() => {
     fetchNotifications();
+    const onLocked = () => setLiveToast(null);
+    const onUnlocked = () => {
+      window.setTimeout(() => {
+        void fetchNotifications(true);
+      }, 250);
+    };
+    window.addEventListener("gachaRevealLocked", onLocked);
+    window.addEventListener("gachaRevealUnlocked", onUnlocked);
+    return () => {
+      window.removeEventListener("gachaRevealLocked", onLocked);
+      window.removeEventListener("gachaRevealUnlocked", onUnlocked);
+    };
   }, [fetchNotifications]);
 
-  useRealtimeSync(fetchNotifications, {
+  useRealtimeSync(() => fetchNotifications(false), {
     intervalMs: 4000,
     topics: ["notifications", "tickets", "wallet", "orders", "gacha"],
   });

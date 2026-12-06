@@ -10,6 +10,10 @@ import {
   startWheelTickSequence,
   unlockGachaAudio,
 } from "@/lib/pack-sfx";
+import {
+  acquireGachaRevealLock,
+  releaseGachaRevealLock,
+} from "@/lib/gacha-reveal-lock";
 
 export interface EnrichedWheelSlot {
   id: string;
@@ -81,6 +85,7 @@ export default function LuckyWheelView({
       if (spinDoneTimerRef.current) {
         window.clearTimeout(spinDoneTimerRef.current);
       }
+      releaseGachaRevealLock("wheel");
     };
   }, []);
 
@@ -98,6 +103,7 @@ export default function LuckyWheelView({
     if (spinning || !wheel.enabled) return;
     setError(null);
     setSpinning(true);
+    acquireGachaRevealLock("wheel");
     unlockGachaAudio(mutedRef.current);
 
     try {
@@ -139,11 +145,13 @@ export default function LuckyWheelView({
         stopTicksRef.current?.();
         stopTicksRef.current = null;
         setSpinning(false);
+        releaseGachaRevealLock("wheel");
         onSpinSuccess(data);
       }, 4900);
     } catch (err: any) {
       stopTicksRef.current?.();
       setSpinning(false);
+      releaseGachaRevealLock("wheel");
       setError(err.message || "Lỗi quay thưởng");
     }
   };

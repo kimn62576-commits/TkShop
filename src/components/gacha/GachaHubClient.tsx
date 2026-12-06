@@ -26,6 +26,7 @@ import GachaRewardModal from "./GachaRewardModal";
 import GiftcodeRedeemBox from "@/components/common/GiftcodeRedeemBox";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { unlockGachaAudio } from "@/lib/pack-sfx";
+import { isGachaRevealLocked } from "@/lib/gacha-reveal-lock";
 
 export default function GachaHubClient() {
   const [data, setData] = useState<any>(null);
@@ -56,9 +57,11 @@ export default function GachaHubClient() {
     });
   }, []);
 
-  const loadGacha = useCallback(async () => {
+  const loadGacha = useCallback(async (force = false) => {
+    if (!force && isGachaRevealLocked()) return;
     try {
       const res = await fetch(`/api/gacha?t=${Date.now()}`, { cache: "no-store" });
+      if (!force && isGachaRevealLocked()) return;
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -71,13 +74,22 @@ export default function GachaHubClient() {
   }, []);
 
   useEffect(() => {
-    loadGacha();
-    const onRefresh = () => loadGacha();
+    loadGacha(true);
+    const onRefresh = () => {
+      if (!isGachaRevealLocked()) void loadGacha();
+    };
+    const onUnlocked = () => {
+      void loadGacha(true);
+    };
     window.addEventListener("refreshUser", onRefresh);
-    return () => window.removeEventListener("refreshUser", onRefresh);
+    window.addEventListener("gachaRevealUnlocked", onUnlocked);
+    return () => {
+      window.removeEventListener("refreshUser", onRefresh);
+      window.removeEventListener("gachaRevealUnlocked", onUnlocked);
+    };
   }, [loadGacha]);
 
-  useRealtimeSync(loadGacha, {
+  useRealtimeSync(() => loadGacha(false), {
     intervalMs: 6000,
     topics: ["gacha", "wallet"],
   });
@@ -109,7 +121,7 @@ export default function GachaHubClient() {
 
   const handleOutcome = (res: any) => {
     setRewardModal(res);
-    loadGacha();
+    loadGacha(true);
     window.dispatchEvent(new Event("refreshUser"));
     emitRealtimeEvent("gacha");
     emitRealtimeEvent("wallet");
@@ -284,7 +296,7 @@ export default function GachaHubClient() {
             </h3>
             <button
               type="button"
-              onClick={loadGacha}
+              onClick={() => void loadGacha(true)}
               className="text-xs text-sky-500 hover:text-sky-400 font-bold flex items-center gap-1 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />

@@ -17,6 +17,7 @@ import RequireLoginModal from "../auth/RequireLoginModal";
 import { NotificationBell } from "./NotificationBell";
 import { useCart } from "../cart/CartContext";
 import DailyCheckInButton from "../common/DailyCheckInButton";
+import { isGachaRevealLocked } from "@/lib/gacha-reveal-lock";
 
 export default function Navbar() {
   const router = useRouter();
@@ -54,17 +55,26 @@ export default function Navbar() {
         fetchUser();
       }
     }, 6000);
-    const handleRefresh = () => fetchUser();
+    const handleRefresh = () => {
+      if (!isGachaRevealLocked()) void fetchUser();
+    };
     const onVisible = () => {
-      if (document.visibilityState === "visible") fetchUser();
+      if (document.visibilityState === "visible" && !isGachaRevealLocked()) {
+        void fetchUser();
+      }
+    };
+    const onUnlocked = () => {
+      void fetchUser(true);
     };
     window.addEventListener("refreshUser", handleRefresh);
     window.addEventListener("tkshop_realtime", handleRefresh);
+    window.addEventListener("gachaRevealUnlocked", onUnlocked);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("refreshUser", handleRefresh);
       window.removeEventListener("tkshop_realtime", handleRefresh);
+      window.removeEventListener("gachaRevealUnlocked", onUnlocked);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
@@ -78,9 +88,11 @@ export default function Navbar() {
     return () => window.removeEventListener("openDepositModal", handleOpenDepositEvent);
   }, [user]);
 
-  const fetchUser = async () => {
+  const fetchUser = async (force = false) => {
+    if (!force && isGachaRevealLocked()) return;
     try {
       const res = await fetch("/api/auth/me");
+      if (!force && isGachaRevealLocked()) return;
       const data = await res.json();
       setUser(data.user);
     } catch {

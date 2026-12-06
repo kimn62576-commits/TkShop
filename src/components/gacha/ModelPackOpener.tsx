@@ -24,6 +24,10 @@ import {
   playPackTearSfx,
   unlockGachaAudio,
 } from "@/lib/pack-sfx";
+import {
+  acquireGachaRevealLock,
+  releaseGachaRevealLock,
+} from "@/lib/gacha-reveal-lock";
 
 export interface EnrichedPackItem {
   id: string;
@@ -186,7 +190,10 @@ export default function ModelPackOpener({
 
   useEffect(() => {
     setMounted(true);
-    return () => clearSequenceTimers();
+    return () => {
+      clearSequenceTimers();
+      releaseGachaRevealLock("pack");
+    };
   }, []);
 
   const schedulePhase = (fn: () => void, ms: number) => {
@@ -200,6 +207,7 @@ export default function ModelPackOpener({
     setPendingOutcome(null);
     setWonCardItem(null);
     setIsOpeningBusy(false);
+    releaseGachaRevealLock("pack");
     onPackOpened(outcome);
   };
 
@@ -232,6 +240,7 @@ export default function ModelPackOpener({
     if (isOpeningBusy || pack.items.length === 0) return;
     setError(null);
     setIsOpeningBusy(true);
+    acquireGachaRevealLock("pack");
     unlockGachaAudio(muted);
 
     try {
@@ -271,6 +280,7 @@ export default function ModelPackOpener({
       setPhase("READY");
     } catch (err: any) {
       setIsOpeningBusy(false);
+      releaseGachaRevealLock("pack");
       setError(err.message || "Lỗi mở Pack");
     }
   };
