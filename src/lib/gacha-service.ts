@@ -195,7 +195,7 @@ export function buildDefaultPacksConfig(products: ProductLite[]): ModelPacksConf
       coverImageUrl: "/packs/pack-thuong.png",
       price: 39000,
       acceptTicketCost: 2,
-      duplicateCashbackPercent: 60,
+      duplicateCashbackPercent: 0,
       isActive: true,
       items: commonSlice.map((p, idx) => ({
         id: `thuong-item-${idx + 1}`,
@@ -214,7 +214,7 @@ export function buildDefaultPacksConfig(products: ProductLite[]): ModelPacksConf
       coverImageUrl: "/packs/pack-hiem.png",
       price: 79000,
       acceptTicketCost: 4,
-      duplicateCashbackPercent: 65,
+      duplicateCashbackPercent: 0,
       isActive: true,
       items: rareSlice.map((p, idx) => ({
         id: `hiem-item-${idx + 1}`,
@@ -233,7 +233,7 @@ export function buildDefaultPacksConfig(products: ProductLite[]): ModelPacksConf
       coverImageUrl: "/packs/pack-kim-cuong.png",
       price: 150000,
       acceptTicketCost: 7,
-      duplicateCashbackPercent: 70,
+      duplicateCashbackPercent: 0,
       isActive: true,
       items: diamondSlice.map((p, idx) => ({
         id: `diamond-item-${idx + 1}`,
@@ -419,51 +419,56 @@ async function grantOrCashbackProductInTx(
     product.images?.[0]?.imageUrl ||
     "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800";
 
-  const owned = await tx.orderItem.findFirst({
-    where: {
-      productId: product.id,
-      order: { userId: params.userId, status: "COMPLETED" },
-    },
-    select: { id: true },
-  });
+  const allowDuplicateCashback =
+    params.paymentMethod === "GACHA_WHEEL" && params.duplicateCashbackPercent > 0;
 
-  if (owned) {
-    const rawBasis = Math.max(params.duplicateBasisAmount, Math.round(product.price * 0.5));
-    const cashbackAmount = Math.max(
-      1000,
-      Math.round((rawBasis * params.duplicateCashbackPercent) / 100)
-    );
-    const wallet = await tx.wallet.findUnique({ where: { userId: params.userId } });
-    if (wallet) {
-      const before = wallet.balance;
-      const after = before + cashbackAmount;
-      await tx.wallet.update({
-        where: { id: wallet.id },
-        data: { balance: after },
-      });
-      await tx.walletTransaction.create({
-        data: {
-          walletId: wallet.id,
-          type: "REFUND",
-          amount: cashbackAmount,
-          balanceBefore: before,
-          balanceAfter: after,
-          referenceId: `DUP_${Date.now().toString().slice(-6)}`,
-          description: `Hoàn tiền trùng Model (${product.title}) từ ${params.sourceLabel}`,
-          status: "COMPLETED",
-        },
-      });
+  if (allowDuplicateCashback) {
+    const owned = await tx.orderItem.findFirst({
+      where: {
+        productId: product.id,
+        order: { userId: params.userId, status: "COMPLETED" },
+      },
+      select: { id: true },
+    });
+
+    if (owned) {
+      const rawBasis = Math.max(params.duplicateBasisAmount, Math.round(product.price * 0.5));
+      const cashbackAmount = Math.max(
+        1000,
+        Math.round((rawBasis * params.duplicateCashbackPercent) / 100)
+      );
+      const wallet = await tx.wallet.findUnique({ where: { userId: params.userId } });
+      if (wallet) {
+        const before = wallet.balance;
+        const after = before + cashbackAmount;
+        await tx.wallet.update({
+          where: { id: wallet.id },
+          data: { balance: after },
+        });
+        await tx.walletTransaction.create({
+          data: {
+            walletId: wallet.id,
+            type: "REFUND",
+            amount: cashbackAmount,
+            balanceBefore: before,
+            balanceAfter: after,
+            referenceId: `DUP_${Date.now().toString().slice(-6)}`,
+            description: `Hoàn tiền trùng Model (${product.title}) từ ${params.sourceLabel}`,
+            status: "COMPLETED",
+          },
+        });
+      }
+
+      return {
+        productTitle: product.title,
+        productSlug: product.slug,
+        productThumbnail: thumb,
+        productPrice: product.price,
+        licenseKey: null,
+        isDuplicate: true,
+        cashbackAmount,
+      };
     }
-
-    return {
-      productTitle: product.title,
-      productSlug: product.slug,
-      productThumbnail: thumb,
-      productPrice: product.price,
-      licenseKey: null,
-      isDuplicate: true,
-      cashbackAmount,
-    };
   }
 
   const orderNumber = `GCH-${Date.now().toString().slice(-6)}-${crypto.randomInt(1000, 9999)}`;

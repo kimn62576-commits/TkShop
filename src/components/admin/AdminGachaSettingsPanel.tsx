@@ -355,7 +355,7 @@ export function AdminGachaSettingsPanel() {
           coverImageUrl: DEFAULT_PACK_COVERS.THUONG,
           price: 49000,
           acceptTicketCost: 2,
-          duplicateCashbackPercent: 60,
+          duplicateCashbackPercent: 0,
           isActive: true,
           items: firstProd
             ? [

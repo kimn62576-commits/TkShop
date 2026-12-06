@@ -63,7 +63,7 @@ interface ModelPackOpenerProps {
   onOpenDeposit?: () => void;
 }
 
-type OpeningPhase = "CHARGING" | "TEARING" | "REVEALING";
+type OpeningPhase = "READY" | "CHARGING" | "TEARING" | "REVEALING";
 
 const THEME_STYLES: Record<
   PackTheme,
@@ -154,7 +154,7 @@ export default function ModelPackOpener({
 }: ModelPackOpenerProps) {
   const [inspectPack, setInspectPack] = useState<EnrichedModelPack | null>(null);
   const [openingPack, setOpeningPack] = useState<EnrichedModelPack | null>(null);
-  const [phase, setPhase] = useState<OpeningPhase>("CHARGING");
+  const [phase, setPhase] = useState<OpeningPhase>("READY");
   const [pendingOutcome, setPendingOutcome] = useState<any>(null);
   const [wonCardItem, setWonCardItem] = useState<EnrichedPackItem | null>(null);
   const [isOpeningBusy, setIsOpeningBusy] = useState(false);
@@ -189,19 +189,28 @@ export default function ModelPackOpener({
     onPackOpened(outcome);
   };
 
-  const startRipStage = (outcome: any, matchedItem: EnrichedPackItem) => {
+  const handleTapToOpenPack = () => {
+    if (phase !== "READY" || !pendingOutcome || !wonCardItem) return;
     clearSequenceTimers();
-    setPhase("TEARING");
-    playPackTearSfx(muted);
+    setPhase("CHARGING");
+    playPackChargeSfx(muted);
+
+    schedulePhase(() => {
+      setPhase("TEARING");
+      playPackTearSfx(muted);
+    }, 360);
 
     schedulePhase(() => {
       setPhase("REVEALING");
-      playPackRevealSfx(matchedItem.rarity || outcome?.play?.rarity || "RARE", muted);
-    }, 1050);
+      playPackRevealSfx(
+        wonCardItem.rarity || pendingOutcome?.play?.rarity || "RARE",
+        muted
+      );
+    }, 1350);
 
     schedulePhase(() => {
-      finishOpening(outcome);
-    }, 3450);
+      finishOpening(pendingOutcome);
+    }, 3750);
   };
 
   const handleOpenPack = async (pack: EnrichedModelPack, useTicket: boolean) => {
@@ -243,12 +252,7 @@ export default function ModelPackOpener({
       setOpeningPack(pack);
       setPendingOutcome(data);
       setWonCardItem(matchedItem);
-      setPhase("CHARGING");
-      playPackChargeSfx(muted);
-
-      schedulePhase(() => {
-        startRipStage(data, matchedItem);
-      }, 780);
+      setPhase("READY");
     } catch (err: any) {
       setIsOpeningBusy(false);
       setError(err.message || "Lỗi mở Pack");
@@ -289,7 +293,7 @@ export default function ModelPackOpener({
             Xé Túi Foil — Săn Siêu Phẩm Theo Cấp Độ Pack
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Mỗi Pack đảm bảo rơi 100% một vật phẩm trong túi (cấp License Key vĩnh viễn hoặc hoàn tiền nếu đã sở hữu).
+            Mỗi Pack đảm bảo rơi 100% một Model trong túi và cấp ngay License Key vĩnh viễn vào Kho Asset của bạn.
           </p>
         </div>
 
@@ -574,9 +578,9 @@ export default function ModelPackOpener({
 
             <div className="px-5 py-3.5 bg-[#090F1E] border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
               <span>
-                Trùng Model đã có: hoàn{" "}
+                Đảm bảo 100%{" "}
                 <strong className="text-emerald-400">
-                  {inspectPack.duplicateCashbackPercent}%
+                  nhận trực tiếp Model + License Key
                 </strong>
               </span>
               {loggedIn && (
@@ -603,7 +607,9 @@ export default function ModelPackOpener({
             {/* Radial Burst Glow Behind Pouch / Card */}
             <div
               className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
-                phase === "CHARGING" ? "opacity-55" : "opacity-100 animate-pack-burst"
+                phase === "READY" || phase === "CHARGING"
+                  ? "opacity-60"
+                  : "opacity-100 animate-pack-burst"
               }`}
               style={{
                 background:
@@ -648,17 +654,23 @@ export default function ModelPackOpener({
             <div className="relative z-10 h-[400px] sm:h-[430px] flex flex-col items-center justify-center">
               {/* Physical Split Foil Pouch */}
               <div
-                onClick={() => {
-                  if (phase === "CHARGING" && pendingOutcome && wonCardItem) {
-                    startRipStage(pendingOutcome, wonCardItem);
+                role={phase === "READY" ? "button" : undefined}
+                tabIndex={phase === "READY" ? 0 : undefined}
+                onClick={handleTapToOpenPack}
+                onKeyDown={(e) => {
+                  if (phase === "READY" && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    handleTapToOpenPack();
                   }
                 }}
-                className={`relative w-[220px] sm:w-[250px] h-[330px] sm:h-[370px] transition-all duration-700 ${
-                  phase === "CHARGING"
-                    ? "animate-pack-shake cursor-pointer"
-                    : phase === "TEARING"
-                      ? "scale-105"
-                      : "translate-y-24 scale-75 opacity-35"
+                className={`relative w-[220px] sm:w-[250px] h-[330px] sm:h-[370px] transition-all duration-500 ${
+                  phase === "READY"
+                    ? "animate-pack-float hover:scale-[1.04] active:scale-[0.97] cursor-pointer"
+                    : phase === "CHARGING"
+                      ? "animate-pack-shake"
+                      : phase === "TEARING"
+                        ? "scale-105"
+                        : "translate-y-24 scale-75 opacity-35"
                 }`}
               >
                 {/* Upper Perforated Strip (clips top ~14.5% matching TK pouch artwork tear strip) */}
@@ -681,25 +693,23 @@ export default function ModelPackOpener({
                   className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_24px_38px_rgba(0,0,0,0.8)] select-none"
                 />
 
-                {/* Holographic Diagonal Glint on Pouch */}
-                {phase !== "REVEALING" && (
-                  <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
-                    <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent animate-gacha-shine" />
-                  </div>
-                )}
-
-                {/* Laser Tear Cut Beam at 14.5% seam */}
-                {phase === "CHARGING" && (
-                  <div
-                    style={{ top: "14.5%" }}
-                    className="pointer-events-none absolute inset-x-3 -translate-y-1/2 flex items-center justify-between"
-                  >
-                    <div className="h-[2px] flex-1 border-t-2 border-dashed border-white/75" />
-                    <span className="ml-1.5 px-2 py-0.5 rounded-full bg-white text-slate-950 text-[9px] font-black uppercase inline-flex items-center gap-1 shadow">
-                      <Scissors className="w-2.5 h-2.5" />
-                      Chạm xé
-                    </span>
-                  </div>
+                {/* Perforated Zipper Prompt While Waiting for User Click */}
+                {phase === "READY" && (
+                  <>
+                    <div
+                      style={{ top: "14.5%" }}
+                      className="pointer-events-none absolute inset-x-3 -translate-y-1/2 flex items-center justify-between"
+                    >
+                      <div className="h-[2px] flex-1 border-t-2 border-dashed border-white/85" />
+                      <span className="ml-1.5 px-2.5 py-0.5 rounded-full bg-white text-slate-950 text-[10px] font-black uppercase inline-flex items-center gap-1 shadow-lg animate-pulse">
+                        <Scissors className="w-3 h-3" />
+                        Bấm để xé
+                      </span>
+                    </div>
+                    <div className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-slate-950 text-[11px] font-black uppercase tracking-wide shadow-[0_6px_20px_rgba(245,158,11,0.45)] animate-bounce">
+                      👆 Chạm vào Pack để mở
+                    </div>
+                  </>
                 )}
 
                 {phase === "TEARING" && (
@@ -772,11 +782,13 @@ export default function ModelPackOpener({
             {/* Live Phase Caption */}
             <div className="relative z-20 text-center pt-1">
               <p className="text-xs font-bold text-slate-200">
-                {phase === "CHARGING"
-                  ? "Đang rung túi foil... Chạm vào túi để xé mép ngay!"
-                  : phase === "TEARING"
-                    ? "Đang xé seal — tia sáng phần thưởng đang bung ra!"
-                    : `Tuyệt vời! Bạn vừa khui ra vật phẩm hạng ${wonCardItem?.rarityMeta.label || "HIẾM"}!`}
+                {phase === "READY"
+                  ? "Bấm trực tiếp vào túi Pack ở trên để tự tay xé seal mở quà!"
+                  : phase === "CHARGING"
+                    ? "Đang dồn lực chuẩn bị xé mép túi..."
+                    : phase === "TEARING"
+                      ? "Đang xé seal — tia sáng phần thưởng đang bung ra!"
+                      : `Tuyệt vời! Bạn vừa khui ra vật phẩm hạng ${wonCardItem?.rarityMeta.label || "HIẾM"}!`}
               </p>
             </div>
           </div>
