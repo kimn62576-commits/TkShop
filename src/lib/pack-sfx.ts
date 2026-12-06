@@ -59,44 +59,123 @@ export function playWheelSpinStartSfx(muted = false) {
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(720, now + 0.18);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(0.11, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.24);
+
+    // Punchy arcade kick launch
+    const kickOsc = ctx.createOscillator();
+    const kickGain = ctx.createGain();
+    kickOsc.type = "sine";
+    kickOsc.frequency.setValueAtTime(160, now);
+    kickOsc.frequency.exponentialRampToValueAtTime(46, now + 0.16);
+    kickGain.gain.setValueAtTime(0.16, now);
+    kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    kickOsc.connect(kickGain);
+    kickGain.connect(ctx.destination);
+    kickOsc.start(now);
+    kickOsc.stop(now + 0.2);
+
+    // Quick playful coin-up arpeggio (C5-E5-G5-C6)
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      const start = now + idx * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.09, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.16);
+    });
   } catch {}
 }
 
-export function playWheelPegTickSfx(pitchBoost = 0, muted = false) {
+const GAME_SHOW_MELODY = [
+  523.25, // C5
+  659.25, // E5
+  783.99, // G5
+  880.0,  // A5
+  1046.5, // C6
+  880.0,  // A5
+  783.99, // G5
+  659.25, // E5
+  587.33, // D5
+  783.99, // G5
+  987.77, // B5
+  1174.66,// D6
+];
+
+const SUSPENSE_NOTES = [783.99, 830.61, 880.0, 932.33, 987.77, 1046.5];
+
+export function playWheelPegTickSfx(
+  stepIndex = 0,
+  progress = 0,
+  isFinalPeg = false,
+  muted = false
+) {
   if (muted) return;
   const ctx = getAudioCtx();
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    const baseFreq = 680 + Math.min(480, Math.max(0, pitchBoost * 360));
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(260, now + 0.035);
-    gain.gain.setValueAtTime(0.085, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.045);
+
+    // 1. Tiếng cò nhựa gõ chốt vòng quay giòn tự nhiên (percussive woodblock snap)
+    const snapOsc = ctx.createOscillator();
+    const snapGain = ctx.createGain();
+    snapOsc.type = "sine";
+    snapOsc.frequency.setValueAtTime(1450 - progress * 350, now);
+    snapOsc.frequency.exponentialRampToValueAtTime(340, now + 0.022);
+    snapGain.gain.setValueAtTime(0.075, now);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+    snapOsc.connect(snapGain);
+    snapGain.connect(ctx.destination);
+    snapOsc.start(now);
+    snapOsc.stop(now + 0.032);
+
+    // 2. Nốt marimba game-show vui nhộn -> chuyển nhịp hồi hộp ở 20% cuối
+    const noteFreq = isFinalPeg
+      ? 1318.51
+      : progress >= 0.78
+        ? SUSPENSE_NOTES[
+            Math.min(
+              SUSPENSE_NOTES.length - 1,
+              Math.floor(((progress - 0.78) / 0.22) * SUSPENSE_NOTES.length)
+            )
+          ]
+        : GAME_SHOW_MELODY[stepIndex % GAME_SHOW_MELODY.length];
+
+    const melOsc = ctx.createOscillator();
+    const melGain = ctx.createGain();
+    melOsc.type = progress >= 0.78 ? "triangle" : "sine";
+    melOsc.frequency.setValueAtTime(noteFreq, now);
+    const dur = isFinalPeg ? 0.24 : progress >= 0.78 ? 0.14 : 0.075;
+    melGain.gain.setValueAtTime(0.001, now);
+    melGain.gain.exponentialRampToValueAtTime(isFinalPeg ? 0.11 : 0.07, now + 0.01);
+    melGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    melOsc.connect(melGain);
+    melGain.connect(ctx.destination);
+    melOsc.start(now);
+    melOsc.stop(now + dur + 0.015);
+
+    // 3. Bass nảy nhẹ mỗi 4 nhịp ở đầu vòng quay để nghe có groove giải trí
+    if (progress < 0.75 && stepIndex % 4 === 0) {
+      const bassOsc = ctx.createOscillator();
+      const bassGain = ctx.createGain();
+      bassOsc.type = "triangle";
+      bassOsc.frequency.setValueAtTime(stepIndex % 8 === 0 ? 130.81 : 196.0, now);
+      bassGain.gain.setValueAtTime(0.065, now);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      bassOsc.connect(bassGain);
+      bassGain.connect(ctx.destination);
+      bassOsc.start(now);
+      bassOsc.stop(now + 0.12);
+    }
   } catch {}
 }
 
 /**
- * Lên lịch chuỗi tiếng tạch từng ô khớp nhịp quay nhanh -> chậm dần (~4.8s).
+ * Lên lịch chuỗi tiếng chốt vòng quay kèm giai điệu Arcade Game-Show & hồi hộp lúc dừng (~4.8s).
  * Trả về hàm cleanup để hủy timer nếu unmount.
  */
 export function startWheelTickSequence(
@@ -105,16 +184,15 @@ export function startWheelTickSequence(
   getMuted: () => boolean = () => false
 ): () => void {
   const timers: number[] = [];
-  const totalSafe = Math.max(18, Math.min(72, totalPegs));
+  const totalSafe = Math.max(20, Math.min(64, totalPegs));
 
   for (let i = 1; i <= totalSafe; i++) {
-    // Nghịch đảo đường cong ease-out (tiến độ p -> thời điểm t = duration * (1 - (1 - p)^0.38))
     const p = i / totalSafe;
     const easedDelay = Math.round(durationMs * (1 - Math.pow(1 - p, 2.35)));
+    const isFinal = i === totalSafe;
     const id = window.setTimeout(() => {
       if (!getMuted()) {
-        // Khi mới quay (p nhỏ) pitch cao hơn, về cuối chậm lại tiếng trầm đanh hơn
-        playWheelPegTickSfx(1 - p, false);
+        playWheelPegTickSfx(i - 1, p, isFinal, false);
       }
     }, easedDelay);
     timers.push(id);

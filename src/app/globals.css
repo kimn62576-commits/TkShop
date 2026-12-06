@@ -280,3 +280,14 @@ button, input, select, textarea, optgroup {
 .animate-pack-card-emerge {
   animation: packCardEmergeFlip 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+@keyframes wheelPointerFlutter {
+  0%, 100% { transform: translateX(-50%) rotate(0deg); }
+  25% { transform: translateX(-50%) rotate(-12deg); }
+  75% { transform: translateX(-50%) rotate(6deg); }
+}
+
+.animate-wheel-flutter {
+  transform-origin: 50% 6px;
+  animation: wheelPointerFlutter 0.14s ease-in-out infinite;
+}

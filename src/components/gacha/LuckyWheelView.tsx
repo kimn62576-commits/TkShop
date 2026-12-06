@@ -175,7 +175,11 @@ export default function LuckyWheelView({
             <div className="absolute -inset-4 rounded-full bg-gradient-to-tr from-sky-500/20 via-amber-500/20 to-rose-500/20 blur-2xl pointer-events-none" />
 
             {/* Mũi tên chỉ mốc trên đỉnh (12 giờ) */}
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-30 drop-shadow-[0_4px_10px_rgba(245,158,11,0.75)]">
+            <div
+              className={`absolute -top-3 left-1/2 z-30 drop-shadow-[0_4px_10px_rgba(245,158,11,0.75)] ${
+                spinning ? "animate-wheel-flutter" : "-translate-x-1/2"
+              }`}
+            >
               <svg width="34" height="38" viewBox="0 0 34 38">
                 <polygon
                   points="17,36 2,4 32,4"
