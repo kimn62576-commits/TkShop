@@ -11,16 +11,24 @@ export async function POST(req: NextRequest) {
 
     const { userId, type, amount, reason } = await req.json(); // type: "CREDIT" | "DEBIT"
     const parsedAmount = Number(amount);
+    const cleanReason =
+      typeof reason === "string" && reason.trim()
+        ? reason.trim()
+        : "Admin điều chỉnh số dư thủ công";
 
-    if (!userId || !parsedAmount || parsedAmount <= 0 || !reason) {
+    if (!userId || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       return NextResponse.json({
-        error: "Vui lòng nhập đầy đủ User ID, số tiền hợp lệ (> 0) và lý do điều chỉnh.",
+        error: "Vui lòng chọn tài khoản và nhập số tiền > 0.",
       }, { status: 400 });
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const wallet = await tx.wallet.findUnique({ where: { userId } });
-      if (!wallet) throw new Error("User wallet not found");
+      let wallet = await tx.wallet.findUnique({ where: { userId } });
+      if (!wallet) {
+        wallet = await tx.wallet.create({
+          data: { userId, balance: 0, totalDeposited: 0, totalSpent: 0, spinTickets: 0 },
+        });
+      }
 
       const balanceBefore = wallet.balance;
       let balanceAfter = balanceBefore;
@@ -47,7 +55,7 @@ export async function POST(req: NextRequest) {
           balanceBefore,
           balanceAfter,
           referenceId: `ADJ-${Date.now()}`,
-          description: `Điều chỉnh bởi Admin: ${reason}`,
+          description: `Điều chỉnh bởi Admin: ${cleanReason}`,
           status: "COMPLETED",
         },
       });
@@ -56,7 +64,7 @@ export async function POST(req: NextRequest) {
         data: {
           userId,
           title: "Thông báo điều chỉnh số dư ví 🔔",
-          message: `Số dư ví của bạn đã được ${type === "CREDIT" ? "cộng" : "trừ"} ${parsedAmount.toLocaleString("vi-VN")}đ. Lý do: ${reason}. Số dư mới: ${balanceAfter.toLocaleString("vi-VN")}đ.`,
+          message: `Số dư ví của bạn đã được ${type === "CREDIT" ? "cộng" : "trừ"} ${parsedAmount.toLocaleString("vi-VN")}đ. Lý do: ${cleanReason}. Số dư mới: ${balanceAfter.toLocaleString("vi-VN")}đ.`,
           type: type === "CREDIT" ? "SUCCESS" : "WARNING",
           link: "/dashboard/wallet",
         },
@@ -70,7 +78,7 @@ export async function POST(req: NextRequest) {
       action: "WALLET_ADJUSTMENT",
       targetType: "WALLET",
       targetId: userId,
-      details: { type, amount: parsedAmount, reason, newBalance: result.balanceAfter },
+      details: { type, amount: parsedAmount, reason: cleanReason, newBalance: result.balanceAfter },
       ipAddress: req.headers.get("x-forwarded-for"),
     });
 

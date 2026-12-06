@@ -588,7 +588,7 @@ async function fulfillGachaRewardInTx(
   }
 
   if (rewardType === "WALLET") {
-    walletAmount = walletAmount || Math.max(1000, Math.round(Number(params.walletAmount || 5000)));
+    walletAmount = walletAmount || Math.max(1, Math.round(Number(params.walletAmount || 5000)));
     const latestWallet = await tx.wallet.findUnique({ where: { id: params.walletId } });
     if (latestWallet) {
       const before = latestWallet.balance;

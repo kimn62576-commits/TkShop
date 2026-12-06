@@ -277,7 +277,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                       </label>
                       <input
                         type="number"
-                        step={10000}
+                        step={1}
                         min={20000}
                         value={amount}
                         onChange={(e) => setAmount(Number(e.target.value))}

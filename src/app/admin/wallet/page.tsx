@@ -8,7 +8,7 @@ export default function AdminWalletPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [type, setType] = useState<"CREDIT" | "DEBIT">("CREDIT");
-  const [amount, setAmount] = useState<number>(50000);
+  const [amountInput, setAmountInput] = useState<string>("50000");
   const [reason, setReason] = useState("");
   const [processing, setProcessing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -34,9 +34,18 @@ export default function AdminWalletPage() {
 
   const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedUserId || !amount || !reason.trim()) return;
+    const numericAmount = Number(String(amountInput).replace(/[,.\s]/g, ""));
+    if (!selectedUserId) {
+      alert("Vui lòng chọn tài khoản người dùng.");
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      alert("Vui lòng nhập số tiền lớn hơn 0.");
+      return;
+    }
 
-    if (!confirm(`Xác nhận ${type === "CREDIT" ? "CỘNG" : "TRỪ"} ${formatVND(amount)} cho tài khoản ${selectedUser?.email}?`)) {
+    const finalReason = reason.trim() || "Admin điều chỉnh số dư thủ công";
+    if (!confirm(`Xác nhận ${type === "CREDIT" ? "CỘNG" : "TRỪ"} ${formatVND(numericAmount)} cho tài khoản ${selectedUser?.email}?`)) {
       return;
     }
 
@@ -49,8 +58,8 @@ export default function AdminWalletPage() {
         body: JSON.stringify({
           userId: selectedUserId,
           type,
-          amount,
-          reason,
+          amount: numericAmount,
+          reason: finalReason,
         }),
       });
 
@@ -73,7 +82,7 @@ export default function AdminWalletPage() {
       <div>
         <h1 className="text-xl sm:text-2xl font-bold text-white">Điều Chỉnh Số Dư Ví Thủ Công</h1>
         <p className="text-xs text-dark-muted mt-1">
-          Cộng tiền khuyến mãi hoặc khấu trừ số dư của người dùng. Mọi thao tác được lưu vết trong Nhật ký kiểm toán.
+          Cộng tiền khuyến mãi hoặc khấu trừ số dư của người dùng (nhập số tiền bất kỳ lớn hơn 0). Mọi thao tác được lưu vết trong Nhật ký kiểm toán.
         </p>
       </div>
 
@@ -84,7 +93,7 @@ export default function AdminWalletPage() {
         </div>
       )}
 
-      <form onSubmit={handleAdjust} className="bg-dark-card border border-dark-border rounded-2xl p-6 space-y-5 text-xs">
+      <form noValidate onSubmit={handleAdjust} className="bg-dark-card border border-dark-border rounded-2xl p-6 space-y-5 text-xs">
         
         <div>
           <label className="block font-semibold text-dark-text mb-1.5">CHỌN TÀI KHOẢN NGƯỜI DÙNG</label>
@@ -139,24 +148,34 @@ export default function AdminWalletPage() {
         </div>
 
         <div>
-          <label className="block font-semibold text-dark-text mb-1.5">SỐ TIỀN ĐIỀU CHỈNH (VND)</label>
+          <label className="block font-semibold text-dark-text mb-1.5">SỐ TIỀN ĐIỀU CHỈNH (VNĐ)</label>
           <input
-            type="number"
-            step="10000"
-            min="1000"
-            required
-            value={amount}
-            onChange={(e) => setAmount(Number(e.target.value))}
+            type="text"
+            inputMode="numeric"
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value.replace(/[^\d]/g, ""))}
+            placeholder="Nhập số tiền bất kỳ (VD: 500, 12345, 50000...)"
             className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono text-sm"
           />
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {[1000, 5000, 10000, 50000, 100000, 500000].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setAmountInput(String(preset))}
+                className="px-2.5 py-1 rounded-lg bg-dark-bg hover:bg-slate-800 border border-dark-border text-[11px] font-mono text-slate-300 cursor-pointer"
+              >
+                {formatVND(preset)}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div>
-          <label className="block font-semibold text-dark-text mb-1.5">LÝ DO ĐIỀU CHỈNH (BẮT BUỘC)</label>
+          <label className="block font-semibold text-dark-text mb-1.5">LÝ DO ĐIỀU CHỈNH (TÙY CHỌN)</label>
           <textarea
             rows={3}
-            required
-            placeholder="Ví dụ: Tặng quà tri ân sự kiện Developer 2026, bù trừ giao dịch lỗi ngân hàng..."
+            placeholder="Ví dụ: Tặng quà sự kiện, bù trừ giao dịch (để trống mặc định 'Admin điều chỉnh số dư thủ công')"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className="w-full p-3 bg-dark-bg border border-dark-border rounded-xl text-white focus:outline-none focus:border-brand-primary"

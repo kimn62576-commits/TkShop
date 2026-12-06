@@ -655,7 +655,7 @@ export function AdminGachaSettingsPanel() {
                   <input
                     type="number"
                     min={0}
-                    step={1000}
+                    step="any"
                     value={wheel.spinCost}
                     onChange={(e) =>
                       setWheel({ ...wheel, spinCost: Math.max(0, Number(e.target.value)) })
@@ -794,11 +794,14 @@ export function AdminGachaSettingsPanel() {
                         {slot.type === "WALLET" && (
                           <input
                             type="number"
-                            min={1000}
-                            step={1000}
-                            value={slot.walletAmount || 5000}
+                            min={1}
+                            step="any"
+                            value={slot.walletAmount ?? ""}
                             onChange={(e) =>
-                              updateSlot(idx, { walletAmount: Math.max(0, Number(e.target.value)) })
+                              updateSlot(idx, {
+                                walletAmount:
+                                  e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)),
+                              })
                             }
                             className="w-full px-2.5 py-1.5 bg-[#0F172A] border border-dark-border rounded-lg text-emerald-300 font-mono"
                             placeholder="Số tiền VNĐ"
@@ -1084,7 +1087,7 @@ export function AdminGachaSettingsPanel() {
                       <input
                         type="number"
                         min={0}
-                        step={1000}
+                        step="any"
                         value={pk.price}
                         onChange={(e) =>
                           updatePack(packIdx, { price: Math.max(0, Number(e.target.value)) })
@@ -1282,12 +1285,15 @@ export function AdminGachaSettingsPanel() {
                                     <div className="grid grid-cols-2 gap-1.5">
                                       <input
                                         type="number"
-                                        min={1000}
-                                        step={1000}
-                                        value={it.walletAmount || 15000}
+                                        min={1}
+                                        step="any"
+                                        value={it.walletAmount ?? ""}
                                         onChange={(e) =>
                                           updatePackItem(packIdx, itemIdx, {
-                                            walletAmount: Math.max(0, Number(e.target.value)),
+                                            walletAmount:
+                                              e.target.value === ""
+                                                ? 0
+                                                : Math.max(0, Number(e.target.value)),
                                           })
                                         }
                                         className="w-full px-2 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-emerald-300 font-mono"
