@@ -12,10 +12,10 @@ import { recordAdminLog } from "@/lib/admin-logger";
 export const dynamic = "force-dynamic";
 
 const ticketSchema = z.object({
-  subject: z.string().min(5, "Tiêu đề ít nhất 5 ký tự"),
-  category: z.enum(["BILLING", "TECHNICAL", "ASSET_ISSUE", "GENERAL"]),
+  subject: z.string().trim().min(2, "Tiêu đề ít nhất 2 ký tự").max(160),
+  category: z.enum(["BILLING", "TECHNICAL", "ASSET_ISSUE", "GENERAL"]).default("GENERAL"),
   priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
-  message: z.string().min(5, "Nội dung ít nhất 5 ký tự"),
+  message: z.string().trim().min(1, "Vui lòng nhập nội dung hỗ trợ").max(4000),
   attachments: z.array(z.string().max(800000)).max(4).optional(),
 });
 

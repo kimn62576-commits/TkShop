@@ -12,12 +12,22 @@ import {
   X,
   RefreshCw,
   Check,
+  Sparkles,
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
+import {
+  DEFAULT_AUTO_COMBO_CONFIG,
+  type AutoComboConfig,
+} from "@/lib/combo-shared";
 
 export default function AdminBundlesPage() {
   const [bundles, setBundles] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
+  const [autoComboConfig, setAutoComboConfig] = useState<AutoComboConfig>(
+    DEFAULT_AUTO_COMBO_CONFIG
+  );
+  const [savingAutoCombo, setSavingAutoCombo] = useState(false);
+  const [autoComboSavedMsg, setAutoComboSavedMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
@@ -43,6 +53,9 @@ export default function AdminBundlesPage() {
       const data = await res.json();
       setBundles(data.bundles || []);
       setProducts(data.products || []);
+      if (data.autoComboConfig) {
+        setAutoComboConfig(data.autoComboConfig);
+      }
     } finally {
       setLoading(false);
     }
@@ -133,6 +146,30 @@ export default function AdminBundlesPage() {
     await fetchBundles();
   };
 
+  const handleSaveAutoCombo = async () => {
+    setSavingAutoCombo(true);
+    setAutoComboSavedMsg(null);
+    try {
+      const res = await fetch("/api/admin/bundles", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "AUTO_COMBO",
+          autoComboConfig,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Lưu cấu hình thất bại");
+      if (data.autoComboConfig) setAutoComboConfig(data.autoComboConfig);
+      setAutoComboSavedMsg("Đã lưu cấu hình Combo tự chọn trong giỏ hàng!");
+      setTimeout(() => setAutoComboSavedMsg(null), 3500);
+    } catch (err: any) {
+      alert("Lỗi: " + err.message);
+    } finally {
+      setSavingAutoCombo(false);
+    }
+  };
+
   const selectedSum = products
     .filter((p) => selectedProductIds.includes(p.id))
     .reduce((sum, p) => sum + (p.isFree ? 0 : Number(p.price || 0)), 0);
@@ -157,6 +194,173 @@ export default function AdminBundlesPage() {
           <Plus className="w-4 h-4" />
           <span>Tạo Combo Mới</span>
         </button>
+      </div>
+
+      {/* Cấu hình Giảm Giá Tự Động Khi Mua Nhiều (Combo Tự Chọn Trong Giỏ) */}
+      <div className="rounded-2xl bg-dark-card border border-sky-500/30 p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dark-border pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-400" />
+              <span>Giảm Giá Tự Động Khi Mua Nhiều (Combo Tự Chọn Trong Giỏ)</span>
+            </h2>
+            <p className="text-[11px] text-dark-muted mt-0.5">
+              Khách chọn bất kỳ đủ số lượng sản phẩm có phí vào giỏ sẽ tự động giảm theo các mốc dưới đây.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoComboConfig.enabled}
+                onChange={(e) =>
+                  setAutoComboConfig((prev) => ({ ...prev, enabled: e.target.checked }))
+                }
+                className="rounded"
+              />
+              <span>{autoComboConfig.enabled ? "Đang bật" : "Đang tắt"}</span>
+            </label>
+            <button
+              type="button"
+              disabled={savingAutoCombo}
+              onClick={handleSaveAutoCombo}
+              className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {savingAutoCombo ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span>{savingAutoCombo ? "Đang lưu..." : "Lưu Mốc Giảm"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {autoComboConfig.tiers.map((tier, idx) => (
+            <div
+              key={idx}
+              className="p-3 rounded-xl bg-dark-bg border border-dark-border space-y-2 text-xs"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] text-sky-400 font-bold">
+                  MỐC #{idx + 1}
+                </span>
+                {autoComboConfig.tiers.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAutoComboConfig((prev) => ({
+                        ...prev,
+                        tiers: prev.tiers.filter((_, i) => i !== idx),
+                      }))
+                    }
+                    className="text-rose-400 hover:text-rose-300 text-[10px] font-bold cursor-pointer"
+                  >
+                    Xóa mốc
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] text-dark-muted font-mono mb-1">
+                    TỪ SỐ MÓN
+                  </label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={20}
+                    value={tier.minItems}
+                    onChange={(e) => {
+                      const val = Math.max(2, Number(e.target.value) || 2);
+                      setAutoComboConfig((prev) => ({
+                        ...prev,
+                        tiers: prev.tiers.map((t, i) =>
+                          i === idx ? { ...t, minItems: val } : t
+                        ),
+                      }));
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-dark-card border border-dark-border text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-dark-muted font-mono mb-1">
+                    GIẢM (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={80}
+                    value={tier.discountPercent}
+                    onChange={(e) => {
+                      const val = Math.min(80, Math.max(1, Number(e.target.value) || 1));
+                      setAutoComboConfig((prev) => ({
+                        ...prev,
+                        tiers: prev.tiers.map((t, i) =>
+                          i === idx ? { ...t, discountPercent: val } : t
+                        ),
+                      }));
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-dark-card border border-dark-border text-emerald-400 font-mono font-bold"
+                  />
+                </div>
+              </div>
+              <input
+                type="text"
+                value={tier.label || ""}
+                placeholder={`Combo ${tier.minItems}+ Món`}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setAutoComboConfig((prev) => ({
+                    ...prev,
+                    tiers: prev.tiers.map((t, i) =>
+                      i === idx ? { ...t, label: val } : t
+                    ),
+                  }));
+                }}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-dark-card border border-dark-border text-white text-[11px]"
+              />
+            </div>
+          ))}
+
+          {autoComboConfig.tiers.length < 5 && (
+            <button
+              type="button"
+              onClick={() => {
+                const maxCur = autoComboConfig.tiers.reduce(
+                  (m, t) => Math.max(m, t.minItems),
+                  1
+                );
+                const maxPct = autoComboConfig.tiers.reduce(
+                  (m, t) => Math.max(m, t.discountPercent),
+                  10
+                );
+                setAutoComboConfig((prev) => ({
+                  ...prev,
+                  tiers: [
+                    ...prev.tiers,
+                    {
+                      minItems: maxCur + 1,
+                      discountPercent: Math.min(80, maxPct + 5),
+                      label: `Combo ${maxCur + 1}+ Món`,
+                    },
+                  ],
+                }));
+              }}
+              className="p-4 rounded-xl border border-dashed border-slate-700 hover:border-sky-400 text-xs font-bold text-slate-400 hover:text-sky-300 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm Mốc Giảm Giá</span>
+            </button>
+          )}
+        </div>
+
+        {autoComboSavedMsg && (
+          <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+            <Check className="w-4 h-4" />
+            <span>{autoComboSavedMsg}</span>
+          </p>
+        )}
       </div>
 
       {loading ? (

@@ -15,22 +15,32 @@ import {
   RefreshCw,
   Wallet,
   KeyRound,
+  Plus,
 } from "lucide-react";
 import { useCart } from "./CartContext";
 import {
-  getComboDiscountRate,
   getEffectiveProductPrice,
   isFlashSaleActive,
 } from "@/lib/license";
+import {
+  computeAutoComboDiscount,
+  DEFAULT_AUTO_COMBO_CONFIG,
+  getNextAutoComboTier,
+  type AutoComboConfig,
+} from "@/lib/combo-shared";
 import { getVipStatus } from "@/lib/vip";
 import { formatVND } from "@/lib/utils";
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, removeItem, updateLicenseType, clearCart } = useCart();
+  const { items, isOpen, closeCart, addItem, removeItem, updateLicenseType, clearCart } = useCart();
 
   const [user, setUser] = useState<any>(null);
   const [totalDeposited, setTotalDeposited] = useState(0);
   const [activeBundles, setActiveBundles] = useState<any[]>([]);
+  const [autoComboConfig, setAutoComboConfig] = useState<AutoComboConfig>(
+    DEFAULT_AUTO_COMBO_CONFIG
+  );
+  const [suggestedProducts, setSuggestedProducts] = useState<any[]>([]);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
@@ -57,15 +67,21 @@ export default function CartDrawer() {
     setCheckoutError(null);
     const loadSession = async () => {
       try {
-        const [meRes, bundlesRes] = await Promise.all([
+        const [meRes, bundlesRes, prodRes] = await Promise.all([
           fetch("/api/auth/me"),
           fetch("/api/bundles", { cache: "no-store" }),
+          fetch("/api/products?limit=6&isFree=false&sort=popular", { cache: "no-store" }),
         ]);
         const data = await meRes.json();
         setUser(data.user || null);
         if (bundlesRes.ok) {
           const bData = await bundlesRes.json();
           if (Array.isArray(bData.bundles)) setActiveBundles(bData.bundles);
+          if (bData.autoComboConfig) setAutoComboConfig(bData.autoComboConfig);
+        }
+        if (prodRes.ok) {
+          const pData = await prodRes.json();
+          if (Array.isArray(pData.products)) setSuggestedProducts(pData.products);
         }
         if (data.user) {
           const rw = await fetch("/api/rewards");
@@ -93,9 +109,11 @@ export default function CartDrawer() {
 
   const subtotal = linePrices.reduce((sum, l) => sum + l.unitPrice, 0);
   const paidCount = linePrices.filter((l) => l.unitPrice > 0).length;
-  const comboRate = getComboDiscountRate(paidCount);
-  const tierComboDiscount =
-    comboRate > 0 && subtotal > 0 ? Math.round((subtotal * comboRate) / 100) : 0;
+  const tierCombo = computeAutoComboDiscount(paidCount, subtotal, autoComboConfig);
+  const nextComboTier = getNextAutoComboTier(paidCount, autoComboConfig);
+  const maxTierMinItems =
+    autoComboConfig.tiers.reduce((m, t) => Math.max(m, t.minItems), 2) || 3;
+  const comboProgressPct = Math.min(100, Math.round((paidCount / maxTierMinItems) * 100));
 
   // Kiểm tra khớp Combo niêm yết
   const priceMap = new Map(linePrices.map((l) => [l.item.productId, l.unitPrice]));
@@ -114,12 +132,23 @@ export default function CartDrawer() {
       }
     }
   }
-  const usingBundle = Boolean(matchedBundle && matchedBundle.discountAmount > tierComboDiscount);
-  const comboDiscount = usingBundle ? matchedBundle!.discountAmount : tierComboDiscount;
+  const usingBundle = Boolean(matchedBundle && matchedBundle.discountAmount > tierCombo.discountAmount);
+  const comboDiscount = usingBundle ? matchedBundle!.discountAmount : tierCombo.discountAmount;
+  const comboRate = usingBundle ? matchedBundle!.discountPercent : tierCombo.discountPercent;
   const effectiveComboLabel = usingBundle
     ? `${matchedBundle!.title} (-${matchedBundle!.discountPercent}%)`
-    : `Giảm giá Combo (${comboRate}%)`;
+    : `${tierCombo.tierLabel || "Giảm giá Combo"} (-${tierCombo.discountPercent}%)`;
   const afterCombo = Math.max(0, subtotal - comboDiscount);
+
+  const quickAddList = suggestedProducts
+    .filter(
+      (p) =>
+        p &&
+        !p.isFree &&
+        Number(p.price || 0) > 0 &&
+        !items.some((it) => it.productId === p.id)
+    )
+    .slice(0, 3);
 
   const couponDiscount = appliedCoupon ? Math.min(afterCombo, appliedCoupon.discountAmount) : 0;
   const afterCoupon = Math.max(0, afterCombo - couponDiscount);
@@ -227,7 +256,11 @@ export default function CartDrawer() {
                 </span>
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Mua 2 món giảm 10% · 3+ món giảm 15% tự động
+                {autoComboConfig.enabled && autoComboConfig.tiers.length > 0
+                  ? autoComboConfig.tiers
+                      .map((t) => `${t.minItems}+ món -${t.discountPercent}%`)
+                      .join(" · ")
+                  : "Thanh toán nhanh kèm License Key"}
               </p>
             </div>
           </div>
@@ -242,20 +275,30 @@ export default function CartDrawer() {
         </div>
 
         {/* Combo Progress Bar */}
-        {!checkoutSuccess && items.length > 0 && (
-          <div className="px-5 py-2.5 bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-amber-500/10 border-b border-slate-200 dark:border-[#1E2E4E] text-[11px]">
-            <div className="flex items-center justify-between font-bold">
-              <span className="text-sky-600 dark:text-sky-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                {paidCount >= 3
-                  ? "Đã mở khóa giảm giá tối đa -15% Combo!"
-                  : paidCount === 2
-                    ? "Đang giảm -10% Combo! Thêm 1 món để lên -15%"
-                    : "Thêm 1 sản phẩm có phí nữa để giảm ngay -10% Combo"}
+        {!checkoutSuccess && items.length > 0 && autoComboConfig.enabled && (
+          <div className="px-5 py-2.5 bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-amber-500/10 border-b border-slate-200 dark:border-[#1E2E4E] text-[11px] space-y-1.5">
+            <div className="flex items-center justify-between font-bold gap-2">
+              <span className="text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>
+                  {!nextComboTier && comboRate > 0
+                    ? `Đã mở khóa mức giảm tối đa -${comboRate}% Combo!`
+                    : nextComboTier && comboRate > 0
+                      ? `Đang giảm -${comboRate}%! Thêm ${nextComboTier.minItems - paidCount} món nữa để lên -${nextComboTier.discountPercent}%`
+                      : nextComboTier
+                        ? `Thêm ${Math.max(1, nextComboTier.minItems - paidCount)} sản phẩm có phí nữa để giảm ngay -${nextComboTier.discountPercent}%!`
+                        : "Đã sẵn sàng thanh toán"}
+                </span>
               </span>
-              <span className="font-mono text-amber-600 dark:text-amber-400">
-                {comboRate > 0 ? `-${comboRate}%` : `${paidCount}/3`}
+              <span className="font-mono text-amber-600 dark:text-amber-400 shrink-0">
+                {comboRate > 0 ? `-${comboRate}%` : `${paidCount}/${nextComboTier?.minItems || 2}`}
               </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-amber-400 transition-all duration-300"
+                style={{ width: `${comboProgressPct}%` }}
+              />
             </div>
           </div>
         )}
@@ -321,7 +364,9 @@ export default function CartDrawer() {
                 Giỏ hàng đang trống trơn nè!
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-                Thêm từ 2 model trở lên vào giỏ để tự động được giảm thêm tới 15% tổng đơn hàng.
+                {autoComboConfig.enabled && autoComboConfig.tiers.length > 0
+                  ? `Thêm từ ${autoComboConfig.tiers[0].minItems} model trở lên vào giỏ để tự động được giảm thêm tới ${Math.max(...autoComboConfig.tiers.map((t) => t.discountPercent))}% tổng đơn hàng.`
+                  : "Chọn ngay tài nguyên Roblox Studio chất lượng cao để thanh toán nhanh kèm License Key."}
               </p>
               <Link
                 href="/marketplace"
@@ -404,6 +449,65 @@ export default function CartDrawer() {
                   )}
                 </div>
               ))}
+
+              {autoComboConfig.enabled && nextComboTier && quickAddList.length > 0 && (
+                <div className="pt-2 border-t border-slate-200 dark:border-[#1E2E4E] space-y-2">
+                  <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Gợi ý thêm nhanh để đạt giảm -{nextComboTier.discountPercent}%:</span>
+                  </p>
+                  <div className="space-y-1.5">
+                    {quickAddList.map((qp) => {
+                      const qpThumb =
+                        qp.images?.[0]?.imageUrl ||
+                        qp.thumbnail ||
+                        "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=200";
+                      const qpPrice = getEffectiveProductPrice(qp, "STANDARD");
+                      return (
+                        <div
+                          key={qp.id}
+                          className="p-2 rounded-xl bg-slate-50 dark:bg-[#131C31] border border-slate-200 dark:border-[#263554] flex items-center gap-2.5"
+                        >
+                          <img
+                            src={qpThumb}
+                            alt={qp.title}
+                            className="w-10 h-8 rounded object-cover shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                              {qp.title}
+                            </p>
+                            <p className="text-[10px] font-mono text-sky-600 dark:text-sky-400">
+                              {formatVND(qpPrice)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addItem({
+                                productId: qp.id,
+                                slug: qp.slug,
+                                title: qp.title,
+                                price: qp.price,
+                                extendedPrice: qp.extendedPrice,
+                                flashSalePrice: qp.flashSalePrice,
+                                flashSaleEndsAt: qp.flashSaleEndsAt || null,
+                                isFree: qp.isFree,
+                                fileFormat: qp.fileFormat,
+                                thumbnail: qpThumb,
+                              })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500 hover:text-white text-sky-600 dark:text-sky-300 border border-sky-500/30 text-[10px] font-black inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Thêm</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

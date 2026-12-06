@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Tag, Plus, Trash2, X, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { Tag, Plus, Trash2, X, RefreshCw, Gift } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 
 export default function AdminCouponsPage() {
@@ -99,13 +100,22 @@ export default function AdminCouponsPage() {
             Thiết lập các mã coupon khuyến mãi theo phần trăm hoặc số tiền cố định.
           </p>
         </div>
-        <button
-          onClick={() => setModalOpen(true)}
-          className="px-4 py-2.5 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl shadow-glow transition-all flex items-center gap-2 self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tạo Mã Coupon Mới</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            href="/admin/giftcodes"
+            className="px-3.5 py-2.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 text-xs font-bold rounded-xl flex items-center gap-1.5"
+          >
+            <Gift className="w-4 h-4" />
+            <span>Giftcode Sự Kiện</span>
+          </Link>
+          <button
+            onClick={() => setModalOpen(true)}
+            className="px-4 py-2.5 bg-brand-primary hover:bg-brand-hover text-white text-xs font-bold rounded-xl shadow-glow transition-all flex items-center gap-2 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tạo Mã Coupon Mới</span>
+          </button>
+        </div>
       </div>
 
       {/* Table */}

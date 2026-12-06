@@ -23,6 +23,7 @@ import DepositModal from "@/components/wallet/DepositModal";
 import LuckyWheelView from "./LuckyWheelView";
 import ModelPackOpener from "./ModelPackOpener";
 import GachaRewardModal from "./GachaRewardModal";
+import GiftcodeRedeemBox from "@/components/common/GiftcodeRedeemBox";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { unlockGachaAudio } from "@/lib/pack-sfx";
 
@@ -221,6 +222,14 @@ export default function GachaHubClient() {
           <span>{checkinToast}</span>
         </div>
       )}
+
+      {/* KHU VỰC NHẬP GIFTCODE SỰ KIỆN */}
+      <GiftcodeRedeemBox
+        loggedIn={userState.loggedIn}
+        onRedeemed={() => {
+          loadGacha();
+        }}
+      />
 
       {/* Bảng Tin Trúng Thưởng Mới Nhất */}
       {Array.isArray(data.recentWins) && data.recentWins.length > 0 && (

@@ -41,6 +41,7 @@ import {
   Layers,
   Sparkles,
   Handshake,
+  Gift,
 } from "lucide-react";
 
 interface AdminAuthState {
@@ -77,6 +78,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/deposits": "Giao Dịch Nạp VietQR",
   "/admin/wallet": "Điều Chỉnh Số Dư Ví",
   "/admin/coupons": "Mã Giảm Giá",
+  "/admin/giftcodes": "Giftcode Sự Kiện",
   "/admin/tickets": "Hỗ Trợ Khách Hàng",
   "/admin/settings": "Cấu Hình Hệ Thống",
 };
@@ -575,6 +577,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin/deposits", label: "Nạp VietQR SePay", icon: QrCode },
         { href: "/admin/wallet", label: "Điều Chỉnh Số Dư Ví", icon: Wallet },
         { href: "/admin/coupons", label: "Mã Giảm Giá", icon: Tag },
+        { href: "/admin/giftcodes", label: "Giftcode Sự Kiện", icon: Gift },
       ],
     },
     {

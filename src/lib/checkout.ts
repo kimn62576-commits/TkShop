@@ -4,11 +4,11 @@ import { getVipStatus } from "@/lib/vip";
 import {
   generateLicenseKey,
   generateWatermarkCode,
-  getComboDiscountRate,
   getEffectiveProductPrice,
   LicenseTier,
 } from "@/lib/license";
 import { findBestBundleMatch, getActiveBundles } from "@/lib/bundle-service";
+import { computeAutoComboDiscount, getAutoComboConfig } from "@/lib/combo-service";
 import { SessionUser } from "@/types";
 
 export interface CheckoutItemInput {
@@ -90,15 +90,24 @@ export async function executeOrderCheckout({
   const subtotal = pricedLines.reduce((sum, l) => sum + l.unitPrice, 0);
   const paidLinesCount = pricedLines.filter((l) => l.unitPrice > 0).length;
 
-  // 1. Giảm giá Combo tự động (so sánh gói Combo niêm yết vs mức giảm tự động 2/3+ món, chọn ưu đãi cao hơn)
-  const comboRate = getComboDiscountRate(paidLinesCount);
-  const tierComboDiscount =
-    comboRate > 0 && subtotal > 0 ? Math.round((subtotal * comboRate) / 100) : 0;
+  // 1. Giảm giá Combo tự động (so sánh gói Combo niêm yết vs cấu hình giảm tự động theo số món, chọn ưu đãi cao hơn)
+  const [autoComboConfig, activeBundles] = await Promise.all([
+    getAutoComboConfig(),
+    getActiveBundles(),
+  ]);
+  const tierCombo = computeAutoComboDiscount(paidLinesCount, subtotal, autoComboConfig);
 
-  const activeBundles = await getActiveBundles();
   const priceMap = new Map(pricedLines.map((l) => [l.product.id, l.unitPrice]));
   const matchedBundle = findBestBundleMatch(activeBundles, priceMap);
-  const comboDiscount = Math.max(tierComboDiscount, matchedBundle?.discountAmount || 0);
+  const usingBundle = Boolean(
+    matchedBundle && matchedBundle.discountAmount > tierCombo.discountAmount
+  );
+  const comboDiscount = usingBundle
+    ? matchedBundle!.discountAmount
+    : tierCombo.discountAmount;
+  const comboRate = usingBundle
+    ? matchedBundle!.discountPercent
+    : tierCombo.discountPercent;
 
   // 2. Kiểm tra mã giảm giá (Coupon) từ DB
   let coupon: any = null;

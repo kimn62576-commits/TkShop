@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import DepositModal from "@/components/wallet/DepositModal";
+import GiftcodeRedeemBox from "@/components/common/GiftcodeRedeemBox";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 function TxStatusBadge({ status }: { status: string }) {
@@ -364,6 +365,15 @@ export default function WalletPage() {
           </span>
         </div>
       </div>
+
+      {/* Nhập Giftcode Sự Kiện */}
+      <GiftcodeRedeemBox
+        loggedIn={true}
+        compact={true}
+        onRedeemed={() => {
+          fetchUserData();
+        }}
+      />
 
       {/* Khối Hạng VIP Member & Quà Nạp Tích Lũy */}
       {rewardsData?.vip && (

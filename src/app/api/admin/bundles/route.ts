@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
+import { getAutoComboConfig, saveAutoComboConfig } from "@/lib/combo-service";
 import { slugify } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireAdminSession(req);
   if (!auth.ok) return auth.response;
 
-  const [bundles, products] = await Promise.all([
+  const [bundles, products, autoComboConfig] = await Promise.all([
     prisma.productBundle.findMany({
       orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
       include: {
@@ -37,9 +38,10 @@ export async function GET(req: NextRequest) {
       orderBy: { salesCount: "desc" },
       select: { id: true, title: true, price: true, isFree: true },
     }),
+    getAutoComboConfig(),
   ]);
 
-  return NextResponse.json({ bundles, products });
+  return NextResponse.json({ bundles, products, autoComboConfig });
 }
 
 export async function POST(req: NextRequest) {
@@ -105,6 +107,21 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json();
+
+    if (body?.type === "AUTO_COMBO") {
+      const saved = await saveAutoComboConfig(body.autoComboConfig);
+      await recordAdminLog({
+        adminId: auth.session.id,
+        action: "UPDATE_AUTO_COMBO_CONFIG",
+        targetType: "SETTING",
+        targetId: "AUTO_COMBO_TIERS_CONFIG",
+        details: saved as any,
+        ipAddress: req.headers.get("x-forwarded-for"),
+      });
+      revalidatePath("/");
+      return NextResponse.json({ success: true, autoComboConfig: saved });
+    }
+
     const id = String(body?.id || "");
     if (!id) {
       return NextResponse.json({ error: "Thiếu ID combo" }, { status: 400 });

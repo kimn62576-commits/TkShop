@@ -11,6 +11,7 @@ import { SessionUser } from "@/types";
 import { formatVND } from "@/lib/utils";
 import DepositModal from "@/components/wallet/DepositModal";
 import { useCart } from "@/components/cart/CartContext";
+import FloatingShopBadge from "@/components/common/FloatingShopBadge";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -314,6 +315,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           setDepositModalOpen(false);
         }}
       />
+      <FloatingShopBadge />
     </div>
   );
 }
