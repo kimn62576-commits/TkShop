@@ -13,7 +13,7 @@ import InstallVideoPlayer from "./InstallVideoPlayer";
 
 const CHUNK_BYTES = 1_200_000; // 1.2 MB mỗi mảnh (~1.6 MB base64, an toàn trong Vercel 4.5MB limit)
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024; // Tối đa 20 MB
-export const DEFAULT_INSTALL_VIDEO_URL = "https://youtu.be/FWY98p7rAbM";
+export const DEFAULT_INSTALL_VIDEO_URL = "https://youtu.be/31DcWyAjG2k";
 
 function readBlobAsBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
