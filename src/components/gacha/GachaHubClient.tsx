@@ -15,6 +15,8 @@ import {
   Download,
   RefreshCw,
   ExternalLink,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import DepositModal from "@/components/wallet/DepositModal";
@@ -22,6 +24,7 @@ import LuckyWheelView from "./LuckyWheelView";
 import ModelPackOpener from "./ModelPackOpener";
 import GachaRewardModal from "./GachaRewardModal";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { unlockGachaAudio } from "@/lib/pack-sfx";
 
 export default function GachaHubClient() {
   const [data, setData] = useState<any>(null);
@@ -31,6 +34,26 @@ export default function GachaHubClient() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkinToast, setCheckinToast] = useState<string | null>(null);
+  const [soundMuted, setSoundMuted] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("tkshop_gacha_muted") === "1") {
+        setSoundMuted(true);
+      }
+    } catch {}
+  }, []);
+
+  const toggleSoundMuted = useCallback(() => {
+    setSoundMuted((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("tkshop_gacha_muted", next ? "1" : "0");
+      } catch {}
+      if (!next) unlockGachaAudio(false);
+      return next;
+    });
+  }, []);
 
   const loadGacha = useCallback(async () => {
     try {
@@ -176,6 +199,19 @@ export default function GachaHubClient() {
               Đăng Nhập Tham Gia Ngay →
             </Link>
           )}
+          <button
+            type="button"
+            onClick={toggleSoundMuted}
+            title={soundMuted ? "Bật hiệu ứng âm thanh" : "Tắt hiệu ứng âm thanh"}
+            className="px-3.5 py-3 rounded-2xl bg-[#090F1E] border border-slate-700 hover:border-sky-400/60 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {soundMuted ? (
+              <VolumeX className="w-4 h-4 text-rose-400" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-emerald-400" />
+            )}
+            <span className="hidden sm:inline">{soundMuted ? "Tắt Tiếng" : "Âm Thanh"}</span>
+          </button>
         </div>
       </div>
 
@@ -210,6 +246,7 @@ export default function GachaHubClient() {
         loggedIn={userState.loggedIn}
         walletBalance={userState.walletBalance}
         spinTickets={userState.spinTickets}
+        soundMuted={soundMuted}
         onSpinSuccess={handleOutcome}
         onOpenDeposit={() => setDepositOpen(true)}
       />
@@ -222,6 +259,8 @@ export default function GachaHubClient() {
         walletBalance={userState.walletBalance}
         spinTickets={userState.spinTickets}
         ownedProductIds={userState.ownedProductIds}
+        soundMuted={soundMuted}
+        onToggleMute={toggleSoundMuted}
         onPackOpened={handleOutcome}
         onOpenDeposit={() => setDepositOpen(true)}
       />
@@ -333,6 +372,7 @@ export default function GachaHubClient() {
       <GachaRewardModal
         outcome={rewardModal}
         rarityMap={rarityMap}
+        soundMuted={soundMuted}
         onClose={() => setRewardModal(null)}
       />
 

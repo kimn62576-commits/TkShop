@@ -22,6 +22,7 @@ import {
   playPackChargeSfx,
   playPackRevealSfx,
   playPackTearSfx,
+  unlockGachaAudio,
 } from "@/lib/pack-sfx";
 
 export interface EnrichedPackItem {
@@ -59,6 +60,8 @@ interface ModelPackOpenerProps {
   walletBalance: number;
   spinTickets: number;
   ownedProductIds: string[];
+  soundMuted?: boolean;
+  onToggleMute?: () => void;
   onPackOpened: (result: any) => void;
   onOpenDeposit?: () => void;
 }
@@ -149,6 +152,8 @@ export default function ModelPackOpener({
   walletBalance,
   spinTickets,
   ownedProductIds,
+  soundMuted,
+  onToggleMute,
   onPackOpened,
   onOpenDeposit,
 }: ModelPackOpenerProps) {
@@ -158,9 +163,18 @@ export default function ModelPackOpener({
   const [pendingOutcome, setPendingOutcome] = useState<any>(null);
   const [wonCardItem, setWonCardItem] = useState<EnrichedPackItem | null>(null);
   const [isOpeningBusy, setIsOpeningBusy] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [localMuted, setLocalMuted] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const muted = soundMuted !== undefined ? soundMuted : localMuted;
+  const toggleMute = () => {
+    if (onToggleMute) {
+      onToggleMute();
+    } else {
+      setLocalMuted((m) => !m);
+    }
+  };
 
   const timersRef = useRef<number[]>([]);
   const ownedSet = useMemo(() => new Set(ownedProductIds), [ownedProductIds]);
@@ -191,6 +205,7 @@ export default function ModelPackOpener({
 
   const handleTapToOpenPack = () => {
     if (phase !== "READY" || !pendingOutcome || !wonCardItem) return;
+    unlockGachaAudio(muted);
     clearSequenceTimers();
     setPhase("CHARGING");
     playPackChargeSfx(muted);
@@ -217,6 +232,7 @@ export default function ModelPackOpener({
     if (isOpeningBusy || pack.items.length === 0) return;
     setError(null);
     setIsOpeningBusy(true);
+    unlockGachaAudio(muted);
 
     try {
       const res = await fetch("/api/gacha/pack", {
@@ -299,7 +315,7 @@ export default function ModelPackOpener({
 
         <button
           type="button"
-          onClick={() => setMuted((m) => !m)}
+          onClick={toggleMute}
           className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#0D1528] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           title={muted ? "Bật âm thanh xé pack" : "Tắt âm thanh xé pack"}
         >
@@ -631,7 +647,7 @@ export default function ModelPackOpener({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setMuted((m) => !m)}
+                  onClick={toggleMute}
                   className="p-2 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
                   title="Bật / tắt âm thanh"
                 >

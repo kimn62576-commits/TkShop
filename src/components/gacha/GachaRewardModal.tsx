@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import { DEFAULT_GACHA_THUMBNAILS } from "@/lib/gacha-shared";
+import { playCelebrationFanfareSfx } from "@/lib/pack-sfx";
 
 interface GachaRewardModalProps {
   outcome: any;
@@ -29,6 +30,7 @@ interface GachaRewardModalProps {
     string,
     { label?: string; color?: string; badgeClass?: string; borderClass?: string; glowClass?: string }
   >;
+  soundMuted?: boolean;
   onClose: () => void;
 }
 
@@ -59,14 +61,28 @@ const RARITY_CARD_ACCENT: Record<string, string> = {
 export default function GachaRewardModal({
   outcome,
   rarityMap,
+  soundMuted = false,
   onClose,
 }: GachaRewardModalProps) {
   const [copiedVal, setCopiedVal] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const playedIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    const play = outcome?.play;
+    if (!mounted || !play) {
+      playedIdRef.current = null;
+      return;
+    }
+    const key = String(play.id || `${play.rewardType}-${play.rewardLabel}`);
+    if (playedIdRef.current === key) return;
+    playedIdRef.current = key;
+    playCelebrationFanfareSfx(play.rarity, play.rewardType === "NONE", soundMuted);
+  }, [outcome, mounted, soundMuted]);
 
   if (!outcome?.play || !mounted) return null;
 

@@ -1,10 +1,15 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Sparkles, Ticket, Wallet, ShieldCheck, Info } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import type { WheelConfig } from "@/lib/gacha-shared";
+import {
+  playWheelSpinStartSfx,
+  startWheelTickSequence,
+  unlockGachaAudio,
+} from "@/lib/pack-sfx";
 
 export interface EnrichedWheelSlot {
   id: string;
@@ -29,6 +34,7 @@ interface LuckyWheelViewProps {
   loggedIn: boolean;
   walletBalance: number;
   spinTickets: number;
+  soundMuted?: boolean;
   onSpinSuccess: (result: any) => void;
   onOpenDeposit?: () => void;
 }
@@ -53,6 +59,7 @@ export default function LuckyWheelView({
   loggedIn,
   walletBalance,
   spinTickets,
+  soundMuted = false,
   onSpinSuccess,
   onOpenDeposit,
 }: LuckyWheelViewProps) {
@@ -60,6 +67,22 @@ export default function LuckyWheelView({
   const [spinning, setSpinning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rotationRef = useRef(0);
+  const mutedRef = useRef(soundMuted);
+  const stopTicksRef = useRef<(() => void) | null>(null);
+  const spinDoneTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    mutedRef.current = soundMuted;
+  }, [soundMuted]);
+
+  useEffect(() => {
+    return () => {
+      stopTicksRef.current?.();
+      if (spinDoneTimerRef.current) {
+        window.clearTimeout(spinDoneTimerRef.current);
+      }
+    };
+  }, []);
 
   const slots = wheel.slots || [];
   const sliceDeg = slots.length > 0 ? 360 / slots.length : 45;
@@ -75,6 +98,7 @@ export default function LuckyWheelView({
     if (spinning || !wheel.enabled) return;
     setError(null);
     setSpinning(true);
+    unlockGachaAudio(mutedRef.current);
 
     try {
       const res = await fetch("/api/gacha/spin", {
@@ -100,11 +124,25 @@ export default function LuckyWheelView({
       rotationRef.current = nextRot;
       setRotation(nextRot);
 
-      setTimeout(() => {
+      playWheelSpinStartSfx(mutedRef.current);
+      stopTicksRef.current?.();
+      stopTicksRef.current = startWheelTickSequence(
+        4720,
+        Math.max(24, slots.length * 6),
+        () => mutedRef.current
+      );
+
+      if (spinDoneTimerRef.current) {
+        window.clearTimeout(spinDoneTimerRef.current);
+      }
+      spinDoneTimerRef.current = window.setTimeout(() => {
+        stopTicksRef.current?.();
+        stopTicksRef.current = null;
         setSpinning(false);
         onSpinSuccess(data);
       }, 4900);
     } catch (err: any) {
+      stopTicksRef.current?.();
       setSpinning(false);
       setError(err.message || "Lỗi quay thưởng");
     }
