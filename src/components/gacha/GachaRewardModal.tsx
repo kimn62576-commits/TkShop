@@ -328,7 +328,7 @@ export default function GachaRewardModal({
             <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-1.5 text-xs text-slate-300">
               <p className="font-bold text-white">{play.rewardLabel}</p>
               <p className="text-slate-400">
-                Mỗi ngày vào Điểm Danh để nhận miễn phí +1 Vé Quay thử vận may lần nữa nhé!
+                Chúc bạn may mắn hơn ở lượt quay hoặc mở Pack tiếp theo nhé!
               </p>
             </div>
           )}

@@ -77,7 +77,7 @@ export function buildDefaultWheelConfig(products: ProductLite[]): WheelConfig {
     subtitle: "Thử vận may trúng ngay Model VIP, Tiền Ví & Mã Giảm Giá cực khủng!",
     spinCost: 19000,
     allowWalletPurchase: true,
-    freeTicketOnCheckin: true,
+    freeTicketOnCheckin: false,
     duplicateCashbackPercent: 50,
     slots: [
       {
@@ -276,7 +276,7 @@ export async function getGachaConfigs(): Promise<{
           subtitle: String(parsed.subtitle || wheel.subtitle),
           spinCost: Math.max(0, Number(parsed.spinCost ?? 19000)),
           allowWalletPurchase: Boolean(parsed.allowWalletPurchase ?? true),
-          freeTicketOnCheckin: Boolean(parsed.freeTicketOnCheckin ?? true),
+          freeTicketOnCheckin: Boolean(parsed.freeTicketOnCheckin ?? false),
           duplicateCashbackPercent: Math.min(100, Math.max(0, Number(parsed.duplicateCashbackPercent ?? 50))),
           slots: parsed.slots.map((s: any, i: number) => ({
             id: String(s.id || `slot-${i + 1}`),
@@ -783,7 +783,7 @@ export async function executeWheelSpin(params: {
       throw new Error("Bạn đã hết Vé Quay miễn phí. Hãy điểm danh hoặc chọn quay bằng Ví!");
     } else {
       if (!wheel.allowWalletPurchase && wheel.spinCost > 0) {
-        throw new Error("Hiện chỉ hỗ trợ quay bằng Vé Quay miễn phí (nhận qua Điểm Danh).");
+        throw new Error("Hiện chỉ hỗ trợ quay bằng Vé Quay (nhận qua Sự Kiện / Giftcode).");
       }
       costAmount = wheel.spinCost;
       if (costAmount > 0) {

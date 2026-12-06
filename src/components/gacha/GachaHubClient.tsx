@@ -193,7 +193,13 @@ export default function GachaHubClient() {
                 className="px-4 py-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-xs font-black flex items-center gap-1.5 cursor-pointer"
               >
                 <Gift className="w-4 h-4" />
-                <span>{checkingIn ? "Đang nhận..." : "Điểm Danh (+Vé)"}</span>
+                <span>
+                  {checkingIn
+                    ? "Đang nhận..."
+                    : data.wheel?.freeTicketOnCheckin
+                      ? "Điểm Danh (+Vé)"
+                      : "Điểm Danh (+Xu)"}
+                </span>
               </button>
 
               {userState.isDemoTester ? (
