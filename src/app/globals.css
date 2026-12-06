@@ -114,3 +114,54 @@ button, input, select, textarea, optgroup {
 .nav-pill:active {
   transform: scale(0.96);
 }
+
+/* Gacha reward modal celebration animations */
+@keyframes gachaPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(14px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes gachaConfettiFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) rotate(0deg) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(120px) rotate(260deg) scale(1);
+  }
+}
+
+@keyframes gachaShineSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+.animate-gacha-pop {
+  animation: gachaPopIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-gacha-confetti {
+  animation: gachaConfettiFloat 2.8s ease-in infinite;
+}
+
+.animate-gacha-shine {
+  animation: gachaShineSweep 2.6s ease-in-out infinite;
+}

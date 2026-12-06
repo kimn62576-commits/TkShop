@@ -20,6 +20,7 @@ import { formatVND } from "@/lib/utils";
 import DepositModal from "@/components/wallet/DepositModal";
 import LuckyWheelView from "./LuckyWheelView";
 import ModelPackOpener from "./ModelPackOpener";
+import GachaRewardModal from "./GachaRewardModal";
 
 export default function GachaHubClient() {
   const [data, setData] = useState<any>(null);
@@ -320,115 +321,11 @@ export default function GachaHubClient() {
       )}
 
       {/* Modal Thông Báo Kết Quả Trúng Thưởng */}
-      {rewardModal?.play && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150"
-          onClick={() => setRewardModal(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-3xl bg-[#0D1528] border-2 border-amber-400/60 p-6 space-y-5 shadow-[0_0_55px_rgba(245,158,11,0.35)] text-center relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setRewardModal(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <div className="space-y-2">
-              <span
-                className={`inline-block px-3 py-1 rounded-full text-[11px] font-black uppercase border ${
-                  (rarityMap[rewardModal.play.rarity]?.badgeClass) ||
-                  "bg-amber-500/20 text-amber-300 border-amber-400/50"
-                }`}
-              >
-                {rarityMap[rewardModal.play.rarity]?.label || rewardModal.play.rarity}
-              </span>
-              <h3 className="text-xl font-black text-white">
-                {rewardModal.play.rewardType === "NONE"
-                  ? "Chưa Trúng Lần Này!"
-                  : rewardModal.play.isDuplicate
-                    ? "Trùng Model — Đã Hoàn Tiền Ví!"
-                    : "Chúc Mừng Bạn Đã Trúng!"}
-              </h3>
-              <p className="text-sm font-bold text-amber-300">{rewardModal.play.rewardLabel}</p>
-            </div>
-
-            {(rewardModal.wonProduct?.thumbnail || rewardModal.productThumbnail) && (
-              <div className="rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 p-2">
-                <img
-                  src={rewardModal.wonProduct?.thumbnail || rewardModal.productThumbnail}
-                  alt={rewardModal.play.rewardLabel}
-                  className="w-full max-h-52 object-contain mx-auto rounded-xl"
-                />
-              </div>
-            )}
-
-            {(rewardModal.play.licenseKey || rewardModal.play.couponCode) && (
-              <div className="p-3 rounded-2xl bg-[#090F1E] border border-slate-800 flex items-center justify-between gap-2 text-xs font-mono">
-                <span className="text-slate-400 shrink-0">
-                  {rewardModal.play.licenseKey
-                    ? "License Key:"
-                    : rewardModal.play.rewardType === "CUSTOM"
-                      ? "Link / Mã Quà:"
-                      : "Mã Voucher:"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopy(rewardModal.play.licenseKey || rewardModal.play.couponCode)
-                  }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold cursor-pointer max-w-[230px]"
-                >
-                  <span className="truncate">
-                    {rewardModal.play.licenseKey || rewardModal.play.couponCode}
-                  </span>
-                  {copiedCode ===
-                  (rewardModal.play.licenseKey || rewardModal.play.couponCode) ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                </button>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-              {rewardModal.play.rewardType === "PRODUCT" && !rewardModal.play.isDuplicate && (
-                <Link
-                  href="/dashboard/library"
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Vào Thư Viện Tải Ngay</span>
-                </Link>
-              )}
-              {rewardModal.play.rewardType === "CUSTOM" &&
-                rewardModal.play.couponCode &&
-                /^https?:\/\//i.test(rewardModal.play.couponCode) && (
-                  <a
-                    href={rewardModal.play.couponCode}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Mở Link Quà Ngay</span>
-                  </a>
-                )}
-              <button
-                type="button"
-                onClick={() => setRewardModal(null)}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black cursor-pointer"
-              >
-                Tiếp Tục Chơi
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <GachaRewardModal
+        outcome={rewardModal}
+        rarityMap={rarityMap}
+        onClose={() => setRewardModal(null)}
+      />
 
       <DepositModal
         isOpen={depositOpen}
