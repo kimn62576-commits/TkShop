@@ -280,7 +280,7 @@ export default function CardDepositTab({
       {/* 01. BẢNG CHỌN NHÀ MẠNG CÓ ICON THƯƠNG HIỆU */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
             1. Chọn nhà mạng / Loại thẻ
           </label>
           <div className="flex items-center gap-2">
@@ -288,16 +288,16 @@ export default function CardDepositTab({
               type="button"
               onClick={fetchRates}
               disabled={refreshingRates}
-              className="text-[11px] font-semibold text-slate-600 hover:text-blue-600 flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 flex items-center gap-1 cursor-pointer transition-colors"
               title="Cập nhật bảng giá & thuế mới nhất"
             >
-              <RefreshCw className={`w-3 h-3 ${refreshingRates ? "animate-spin text-blue-600" : ""}`} />
+              <RefreshCw className={`w-3 h-3 ${refreshingRates ? "animate-spin text-blue-600 dark:text-sky-400" : ""}`} />
               <span>Cập nhật giá</span>
             </button>
             <button
               type="button"
               onClick={() => setShowRateTable((v) => !v)}
-              className="text-[11px] font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-full flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-[11px] font-bold text-blue-600 dark:text-sky-300 hover:text-blue-700 bg-blue-50 dark:bg-sky-500/15 hover:bg-blue-100 dark:hover:bg-sky-500/25 border border-blue-200 dark:border-sky-500/30 px-2 py-0.5 rounded-full flex items-center gap-1 cursor-pointer transition-colors"
             >
               <TableProperties className="w-3 h-3" />
               <span>Bảng giá & Thuế</span>
@@ -316,17 +316,17 @@ export default function CardDepositTab({
                 onClick={() => setSelectedTelco(telco.code)}
                 className={`p-2 rounded-xl border text-left transition-all relative flex items-center gap-2.5 cursor-pointer ${
                   isSelected
-                    ? "border-blue-600 bg-blue-50/90 shadow-xs ring-2 ring-blue-500/20"
-                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                    ? "border-blue-600 dark:border-sky-400 bg-blue-50/90 dark:bg-sky-500/15 shadow-xs ring-2 ring-blue-500/20"
+                    : "border-slate-200 dark:border-[#263554] bg-white dark:bg-[#090E1A] hover:border-slate-300 dark:hover:border-sky-500/40 hover:bg-slate-50 dark:hover:bg-[#162036]"
                 }`}
               >
                 <TelcoIcon code={telco.code} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-black text-slate-800 truncate">{telco.badge}</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />}
+                    <span className="text-xs font-black text-slate-800 dark:text-white truncate">{telco.badge}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 flex-shrink-0" />}
                   </div>
-                  <span className="text-[10px] text-slate-500 block truncate">{telco.name}</span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">{telco.name}</span>
                 </div>
               </button>
             );
@@ -336,15 +336,15 @@ export default function CardDepositTab({
 
       {/* BẢNG GIÁ & THUẾ CHI TIẾT (CÓ THỂ ĐÓNG/MỞ) */}
       {showRateTable && (
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 animate-in fade-in duration-150">
+        <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] space-y-2.5 animate-in fade-in duration-150">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <TelcoIcon code={selectedTelco} size="sm" />
               <div>
-                <div className="text-xs font-black text-slate-800">
+                <div className="text-xs font-black text-slate-800 dark:text-white">
                   Bảng Giá & Thuế Thẻ {telcos.find((t) => t.code === selectedTelco)?.badge || selectedTelco}
                 </div>
-                <div className="text-[10px] text-slate-500">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400">
                   Cập nhật lúc:{" "}
                   {ratesUpdatedAt
                     ? new Date(ratesUpdatedAt).toLocaleTimeString("vi-VN")
@@ -353,16 +353,16 @@ export default function CardDepositTab({
               </div>
             </div>
 
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
               {currentShopTax > 0
                 ? `Thuế DV: ${currentShopTax}%`
                 : "Miễn thuế dịch vụ (0%)"}
             </span>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-[#263554] bg-white dark:bg-[#0D1528]">
             <table className="w-full text-left text-[11px]">
-              <thead className="bg-slate-100 text-slate-600 font-bold uppercase text-[10px]">
+              <thead className="bg-slate-100 dark:bg-[#162036] text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px]">
                 <tr>
                   <th className="px-2.5 py-1.5">Mệnh giá</th>
                   <th className="px-2.5 py-1.5 text-center">Phí thẻ</th>
@@ -371,7 +371,7 @@ export default function CardDepositTab({
                   <th className="px-2.5 py-1.5 text-right">Thực nhận</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-mono">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#263554] font-mono">
                 {availableAmounts.map((amt) => {
                   const item = discountMap[`${selectedTelco}_${amt}`];
                   const disc = item?.discount ?? 19.5;
@@ -384,17 +384,17 @@ export default function CardDepositTab({
                     <tr
                       key={amt}
                       onClick={() => setSelectedAmount(amt)}
-                      className={`cursor-pointer hover:bg-blue-50/60 transition-colors ${
-                        selectedAmount === amt ? "bg-amber-50/70 font-bold" : ""
+                      className={`cursor-pointer hover:bg-blue-50/60 dark:hover:bg-[#162036] transition-colors ${
+                        selectedAmount === amt ? "bg-amber-50/70 dark:bg-amber-500/10 font-bold" : ""
                       }`}
                     >
-                      <td className="px-2.5 py-1.5 text-slate-800 font-bold">{formatVND(amt)}</td>
-                      <td className="px-2.5 py-1.5 text-center text-rose-600">-{gwFee}%</td>
-                      <td className="px-2.5 py-1.5 text-center text-slate-600">
+                      <td className="px-2.5 py-1.5 text-slate-800 dark:text-white font-bold">{formatVND(amt)}</td>
+                      <td className="px-2.5 py-1.5 text-center text-rose-600 dark:text-rose-400">-{gwFee}%</td>
+                      <td className="px-2.5 py-1.5 text-center text-slate-600 dark:text-slate-300">
                         {sTax > 0 ? `-${sTax}%` : "0%"}
                       </td>
-                      <td className="px-2.5 py-1.5 text-center text-amber-700">-{pen}%</td>
-                      <td className="px-2.5 py-1.5 text-right text-emerald-600 font-bold">
+                      <td className="px-2.5 py-1.5 text-center text-amber-700 dark:text-amber-400">-{pen}%</td>
+                      <td className="px-2.5 py-1.5 text-right text-emerald-600 dark:text-emerald-400 font-bold">
                         {formatVND(recv)}
                       </td>
                     </tr>
@@ -409,10 +409,10 @@ export default function CardDepositTab({
       {/* 02. BẢNG CHỌN MỆNH GIÁ */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-1 mb-2">
-          <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
             2. Chọn mệnh giá thẻ
           </label>
-          <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+          <span className="text-[11px] font-semibold text-blue-700 dark:text-sky-300 bg-blue-50 dark:bg-sky-500/15 px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-sky-500/30">
             Phí {currentGatewayFee}%{currentShopTax > 0 ? ` + Thuế ${currentShopTax}%` : ""} · Nhận:{" "}
             {formatVND(receivedAmount)}
           </span>
@@ -433,21 +433,21 @@ export default function CardDepositTab({
                 onClick={() => setSelectedAmount(amt)}
                 className={`p-2 rounded-xl border text-center transition-all relative cursor-pointer ${
                   isSelected
-                    ? "border-amber-500 bg-amber-50/90 shadow-xs ring-2 ring-amber-500/20"
-                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                    ? "border-amber-500 bg-amber-50/90 dark:bg-amber-500/15 shadow-xs ring-2 ring-amber-500/20"
+                    : "border-slate-200 dark:border-[#263554] bg-white dark:bg-[#090E1A] hover:border-slate-300 dark:hover:border-sky-500/40 hover:bg-slate-50 dark:hover:bg-[#162036]"
                 }`}
               >
                 <span
                   className={`inline-block text-[9px] font-bold px-1.5 py-0.2 rounded-full mb-0.5 ${
-                    isSelected ? "bg-amber-200/80 text-amber-900" : "bg-slate-100 text-slate-500"
+                    isSelected ? "bg-amber-200/80 dark:bg-amber-500/30 text-amber-900 dark:text-amber-200" : "bg-slate-100 dark:bg-[#162036] text-slate-500 dark:text-slate-400"
                   }`}
                 >
                   -{itemDiscount}%
                 </span>
-                <div className={`text-xs font-black ${isSelected ? "text-amber-900" : "text-slate-800"}`}>
+                <div className={`text-xs font-black ${isSelected ? "text-amber-900 dark:text-amber-300" : "text-slate-800 dark:text-white"}`}>
                   {formatVND(amt)}
                 </div>
-                <div className="text-[10px] text-emerald-600 font-mono font-bold mt-0.5">
+                <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold mt-0.5">
                   Nhận {formatVND(itemReceived)}
                 </div>
               </button>
@@ -460,60 +460,60 @@ export default function CardDepositTab({
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Số Seri Thẻ:</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Số Seri Thẻ:</label>
             <input
               type="text"
               placeholder="Nhập số seri trên thẻ cào"
               value={serial}
               onChange={(e) => setSerial(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 uppercase"
+              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] rounded-xl text-xs font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:bg-white dark:focus:bg-[#090E1A] focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 uppercase"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Mã Thẻ (Mã PIN):</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Mã Thẻ (Mã PIN):</label>
             <input
               type="text"
               placeholder="Nhập mã thẻ cào dưới lớp tráng bạc"
               value={pin}
               onChange={(e) => setPin(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 uppercase"
+              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] rounded-xl text-xs font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:bg-white dark:focus:bg-[#090E1A] focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 uppercase"
             />
           </div>
         </div>
 
         <div className="flex items-center justify-between text-xs pt-0.5">
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
             Hệ thống xử lý thẻ tự động trong <strong>5 - 30 giây</strong>.
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-0.5 rounded-full">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Trực tuyến
           </span>
         </div>
 
         {/* Cảnh Báo Quy Định Chống Sai Mệnh Giá */}
-        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] text-amber-900 space-y-1">
-          <div className="flex items-center gap-1.5 font-bold text-amber-800">
-            <ShieldAlert className="w-4 h-4 text-amber-600 flex-shrink-0" />
+        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
+          <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
+            <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
             <span>QUY ĐỊNH GẠCH THẺ CHỐNG NUỐT THẺ:</span>
           </div>
-          <p className="leading-relaxed pl-5 text-amber-700">
+          <p className="leading-relaxed pl-5 text-amber-700 dark:text-amber-200/90">
             Quý khách vui lòng chọn <strong>đúng mệnh giá thẻ</strong>. Trường hợp khai sai mệnh giá, nhà mạng sẽ áp dụng{" "}
             <strong>phạt {currentPenalty > 0 ? `${currentPenalty}%` : "50%"} thực nhận</strong> hoặc hủy thẻ theo quy định của nhà mạng!
           </p>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 font-medium flex items-center gap-2">
             <XCircle className="w-4 h-4 text-rose-500 flex-shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium flex items-center gap-2">
-            <Clock className="w-4 h-4 text-amber-600 animate-spin flex-shrink-0" />
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 font-medium flex items-center gap-2">
+            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 animate-spin flex-shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
@@ -543,17 +543,17 @@ export default function CardDepositTab({
       </form>
 
       {/* 04. LỊCH SỬ THẺ CÀO GẦN ĐÂY */}
-      <div className="pt-2 border-t border-slate-200/90">
+      <div className="pt-2 border-t border-slate-200/90 dark:border-[#263554]">
         <div className="flex items-center justify-between mb-2.5">
-          <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
+          <span className="text-xs font-bold text-slate-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             <span>Lịch sử gửi thẻ gần đây</span>
           </span>
           <button
             type="button"
             onClick={() => fetchHistory(true)}
             disabled={loadingHistory}
-            className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
+            className="text-[11px] font-semibold text-blue-600 dark:text-sky-400 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
           >
             <RefreshCw className={`w-3 h-3 ${loadingHistory || hasPending ? "animate-spin" : ""}`} />
             <span>{hasPending ? "Đang đồng bộ..." : "Làm mới"}</span>
@@ -561,7 +561,7 @@ export default function CardDepositTab({
         </div>
 
         {history.length === 0 ? (
-          <div className="text-center py-4 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-400">
+          <div className="text-center py-4 bg-slate-50 dark:bg-[#090E1A] rounded-xl border border-slate-100 dark:border-[#263554] text-xs text-slate-400">
             Bạn chưa gửi thẻ cào nào
           </div>
         ) : (
@@ -569,32 +569,32 @@ export default function CardDepositTab({
             {history.map((item) => (
               <div
                 key={item.id}
-                className="p-2.5 bg-slate-50/80 hover:bg-slate-50 rounded-xl border border-slate-200/80 text-xs flex flex-col gap-1.5 transition-colors"
+                className="p-2.5 bg-slate-50/80 dark:bg-[#090E1A] hover:bg-slate-50 dark:hover:bg-[#162036] rounded-xl border border-slate-200/80 dark:border-[#263554] text-xs flex flex-col gap-1.5 transition-colors"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <TelcoIcon code={item.telco} size="sm" />
-                    <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-black text-[10px]">
+                    <span className="px-2 py-0.5 rounded bg-blue-100 dark:bg-sky-500/20 text-blue-800 dark:text-sky-300 font-black text-[10px]">
                       {item.telco}
                     </span>
-                    <span className="font-bold text-slate-800">{formatVND(item.declaredAmount)}</span>
+                    <span className="font-bold text-slate-800 dark:text-white">{formatVND(item.declaredAmount)}</span>
                   </div>
 
                   <div>
                     {item.status === "SUCCESS" && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">
                         <CheckCircle2 className="w-3 h-3" />
                         <span>+{formatVND(item.receivedAmount)}</span>
                       </span>
                     )}
                     {item.status === "PENDING" && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-500/30">
                         <Clock className="w-3 h-3 animate-spin" />
                         <span>Đang duyệt</span>
                       </span>
                     )}
                     {item.status === "FAILED" && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-500/30">
                         <XCircle className="w-3 h-3" />
                         <span>Thất bại</span>
                       </span>
@@ -602,7 +602,7 @@ export default function CardDepositTab({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                   <span>Seri: {item.serial}</span>
                   <span className="text-[10px] text-slate-400">
                     {new Date(item.createdAt).toLocaleTimeString("vi-VN", {
@@ -613,7 +613,7 @@ export default function CardDepositTab({
                 </div>
 
                 {item.note && (
-                  <div className="text-[10px] text-slate-600 italic bg-white/80 p-1.5 rounded border border-slate-100">
+                  <div className="text-[10px] text-slate-600 dark:text-slate-300 italic bg-white/80 dark:bg-[#162036] p-1.5 rounded border border-slate-100 dark:border-[#263554]">
                     {item.note}
                   </div>
                 )}

@@ -155,37 +155,37 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-        <div className="relative w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-200">
+        <div className="relative w-full max-w-xl bg-white dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] rounded-2xl shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-200">
           
           {/* Header with Title & Close */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/80">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-[#263554] bg-slate-50/80 dark:bg-[#090E1A]">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 flex items-center justify-center shadow-sm p-1 flex-shrink-0">
                 <img src="/money-vnd-sm.png" alt="Tiền Việt Nam" className="w-8 h-auto object-contain drop-shadow" />
               </div>
               <div>
-                <h3 className="text-sm font-black text-slate-900">Nạp Tiền Vào Ví TKSHOP</h3>
-                <p className="text-[11px] text-slate-500">Hệ thống gạch thẻ & VietQR tự động 24/7 tức thì</p>
+                <h3 className="text-sm font-black text-slate-900 dark:text-white">Nạp Tiền Vào Ví TKSHOP</h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Hệ thống gạch thẻ & VietQR tự động 24/7 tức thì</p>
               </div>
             </div>
 
             <button
               onClick={handleClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-[#162036] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* 2 Tabs Chuyển Phương Thức Nạp */}
-          <div className="grid grid-cols-2 border-b border-slate-100 bg-slate-50/50 p-2 gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold">
+          <div className="grid grid-cols-2 border-b border-slate-100 dark:border-[#263554] bg-slate-50/50 dark:bg-[#090E1A]/70 p-2 gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold">
             <button
               type="button"
               onClick={() => setActiveTab("CARD")}
               className={`py-2 px-2 sm:px-3 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
                 activeTab === "CARD"
                   ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-[#162036]"
               }`}
             >
               <Zap className="w-3.5 h-3.5 fill-current flex-shrink-0" />
@@ -198,7 +198,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
               className={`py-2 px-2 sm:px-3 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer ${
                 activeTab === "VIETQR"
                   ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-[#162036]"
               }`}
             >
               <QrCode className="w-3.5 h-3.5 flex-shrink-0" />
@@ -241,7 +241,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
             {activeTab === "VIETQR" && (
               <div>
                 {error && (
-                  <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                  <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     <span>{error}</span>
                   </div>
@@ -250,7 +250,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                 {step === "INPUT" ? (
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wider">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-2 uppercase tracking-wider">
                         Chọn nhanh số tiền nạp
                       </label>
                       <div className="grid grid-cols-3 gap-2">
@@ -261,8 +261,8 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                             onClick={() => setAmount(qAmount)}
                             className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                               amount === qAmount
-                                ? "border-blue-600 bg-blue-50 text-blue-700 shadow-xs ring-2 ring-blue-500/20"
-                                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                                ? "border-blue-600 dark:border-sky-400 bg-blue-50 dark:bg-sky-500/15 text-blue-700 dark:text-sky-300 shadow-xs ring-2 ring-blue-500/20"
+                                : "border-slate-200 dark:border-[#263554] bg-white dark:bg-[#090E1A] text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-sky-500/40 hover:bg-slate-50 dark:hover:bg-[#162036]"
                             }`}
                           >
                             {formatVND(qAmount)}
@@ -272,7 +272,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
                         Hoặc nhập số tiền tùy ý (VNĐ)
                       </label>
                       <input
@@ -281,9 +281,9 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                         min={20000}
                         value={amount}
                         onChange={(e) => setAmount(Number(e.target.value))}
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] rounded-xl text-sm font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-[#090E1A] focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
                       />
-                      <p className="text-[11px] text-slate-500 mt-1">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                         Tối thiểu: 20.000đ · Nạp qua VietQR/MoMo nhận thêm <strong>+20% khuyến mại</strong> vào tài khoản.
                       </p>
                     </div>
@@ -319,44 +319,44 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                       </div>
                     )}
 
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2 text-xs">
+                    <div className="p-3 bg-slate-50 dark:bg-[#090E1A] rounded-xl border border-slate-200/80 dark:border-[#263554] space-y-2 text-xs">
                       <div className="flex justify-between items-center">
-                        <span className="text-slate-500">Ngân hàng:</span>
-                        <span className="font-bold text-slate-800">{depositData?.bankName}</span>
+                        <span className="text-slate-500 dark:text-slate-400">Ngân hàng:</span>
+                        <span className="font-bold text-slate-800 dark:text-white">{depositData?.bankName}</span>
                       </div>
                       {depositData?.bankAccountName && (
                         <div className="flex justify-between items-center">
-                          <span className="text-slate-500">Chủ tài khoản:</span>
-                          <span className="font-bold text-slate-800 uppercase">{depositData?.bankAccountName}</span>
+                          <span className="text-slate-500 dark:text-slate-400">Chủ tài khoản:</span>
+                          <span className="font-bold text-slate-800 dark:text-white uppercase">{depositData?.bankAccountName}</span>
                         </div>
                       )}
                       <div className="flex justify-between items-center">
-                        <span className="text-slate-500">Số tài khoản:</span>
+                        <span className="text-slate-500 dark:text-slate-400">Số tài khoản:</span>
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-bold text-blue-600">{depositData?.bankAccountNumber}</span>
+                          <span className="font-mono font-bold text-blue-600 dark:text-sky-400">{depositData?.bankAccountNumber}</span>
                           <button
                             onClick={() => copyToClipboard(depositData?.bankAccountNumber, "acc")}
-                            className="p-1 hover:bg-slate-200 rounded cursor-pointer"
+                            className="p-1 hover:bg-slate-200 dark:hover:bg-[#162036] rounded cursor-pointer"
                           >
-                            {copiedField === "acc" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
+                            {copiedField === "acc" ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
                           </button>
                         </div>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-slate-500">Số tiền:</span>
-                        <span className="font-bold text-slate-900">{formatVND(depositData?.amount)}</span>
+                        <span className="text-slate-500 dark:text-slate-400">Số tiền:</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{formatVND(depositData?.amount)}</span>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-slate-500">Nội dung chuyển khoản:</span>
+                        <span className="text-slate-500 dark:text-slate-400">Nội dung chuyển khoản:</span>
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                          <span className="font-mono font-bold text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-500/30">
                             {depositData?.transferContent}
                           </span>
                           <button
                             onClick={() => copyToClipboard(depositData?.transferContent, "content")}
-                            className="p-1 hover:bg-slate-200 rounded cursor-pointer"
+                            className="p-1 hover:bg-slate-200 dark:hover:bg-[#162036] rounded cursor-pointer"
                           >
-                            {copiedField === "content" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
+                            {copiedField === "content" ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
                           </button>
                         </div>
                       </div>
@@ -372,7 +372,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                         <span>Hệ thống đang tự động lắng nghe SePay mỗi 2.5 giây...</span>
                       </div>
                       {lastSyncText && (
-                        <p className="text-[10px] font-mono text-slate-600">{lastSyncText}</p>
+                        <p className="text-[10px] font-mono text-slate-600 dark:text-slate-300">{lastSyncText}</p>
                       )}
                     </div>
 
@@ -384,7 +384,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                           setStep("INPUT");
                           setLastSyncText(null);
                         }}
-                        className="text-xs text-slate-600 hover:text-slate-900 font-semibold transition-colors cursor-pointer"
+                        className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-semibold transition-colors cursor-pointer"
                       >
                         ← Đổi số tiền khác
                       </button>
@@ -392,7 +392,7 @@ export default function DepositModal({ isOpen, onClose, onSuccess }: DepositModa
                         type="button"
                         onClick={handleCheckDepositNow}
                         disabled={checkingNow}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${checkingNow ? "animate-spin" : ""}`} />
                         <span>{checkingNow ? "Đang đối soát..." : "Đã chuyển khoản? Kiểm tra ngay"}</span>

@@ -219,7 +219,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                 GIẢM -{product.discountPercent}%
               </span>
             )}
-            <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-slate-50/95 text-[10px] sm:text-[11px] font-mono text-slate-900 border border-slate-200 shadow-sm">
+            <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded bg-slate-50/95 dark:bg-[#0D1528]/95 text-[10px] sm:text-[11px] font-mono text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-[#263554] shadow-sm">
               <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-500" />
               <span>KIỂM ĐỊNH STUDIO</span>
             </div>
@@ -275,44 +275,44 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
         <div className="lg:col-span-5 space-y-5">
           
           {/* Huy Hiệu Phân Phối Chính Thức TKSHOP.VN Có Animation */}
-          <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-white/95 border border-slate-200">
+          <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-white/95 dark:bg-[#0D1528]/95 border border-slate-200 dark:border-[#263554]">
             <img
               src="/tkshop-logo-animated-sm.webp"
               alt="TKSHOP.VN"
               className="h-5 w-auto object-contain drop-shadow-[0_2px_8px_rgba(139,158,255,0.35)]"
             />
-            <span className="text-[10px] font-mono font-medium text-blue-600 tracking-wider uppercase">
+            <span className="text-[10px] font-mono font-medium text-blue-600 dark:text-sky-400 tracking-wider uppercase">
               CHỨNG NHẬN TKSHOP.VN · SẠCH MÃ ĐỘC 100%
             </span>
           </div>
 
           {/* Breadcrumb / Danh Mục */}
-          <div className="flex items-center gap-2 text-xs font-mono text-slate-600">
-            <Link href="/marketplace" className="hover:text-white transition-colors">Cửa Hàng</Link>
+          <div className="flex items-center gap-2 text-xs font-mono text-slate-600 dark:text-slate-400">
+            <Link href="/marketplace" className="hover:text-slate-900 dark:hover:text-white transition-colors">Cửa Hàng</Link>
             <span>/</span>
-            <Link href={`/marketplace?category=${product.category.slug}`} className="hover:text-white transition-colors">
+            <Link href={`/marketplace?category=${product.category.slug}`} className="hover:text-slate-900 dark:hover:text-white transition-colors">
               {product.category.name}
             </Link>
           </div>
 
           {/* Tiêu Đề & Phụ Đề */}
           <div>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
               {product.title}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
               {product.subtitle || "Kiến trúc mã nguồn Luau tối ưu, sẵn sàng cho các tựa game nhiều người chơi đồng thời cao."}
             </p>
           </div>
 
           {/* Đánh Giá Sao */}
-          <div className="flex items-center gap-2 text-xs text-slate-600">
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
             <div className="flex items-center text-amber-400">
               {[...Array(5)].map((_, i) => (
                 <Star key={i} className="w-3.5 h-3.5 fill-current" />
               ))}
             </div>
-            <span className="font-semibold text-slate-900">{product.ratingAverage?.toFixed(1) || "5.0"}</span>
+            <span className="font-semibold text-slate-900 dark:text-white">{product.ratingAverage?.toFixed(1) || "5.0"}</span>
             <span className="text-slate-400">({reviewsList.length || 127} đánh giá)</span>
           </div>
 
@@ -327,13 +327,13 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               }
             />
           )}
-          <div className="space-y-1 pt-2 border-t border-slate-200">
+          <div className="space-y-1 pt-2 border-t border-slate-200 dark:border-[#263554]">
             <div className="flex items-baseline gap-3 flex-wrap">
-              <span className={`text-3xl font-semibold ${flashActive ? "text-rose-500" : "text-slate-900"}`}>
+              <span className={`text-3xl font-semibold ${flashActive ? "text-rose-500" : "text-slate-900 dark:text-white"}`}>
                 {selectedPrice === 0 ? "Miễn Phí" : formatVND(selectedPrice)}
               </span>
               {flashActive && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[11px] font-mono font-bold text-rose-500">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[11px] font-mono font-bold text-rose-500 dark:text-rose-400">
                   <img src="/gifs/flash-fire.gif" alt="Flash" className="w-3.5 h-3.5 object-contain" />
                   FLASH SALE
                 </span>
@@ -344,7 +344,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                 </span>
               )}
               {selectedPrice > 0 && currentUser?.vip?.discountPercent > 0 && (
-                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[11px] font-mono font-semibold text-amber-700">
+                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[11px] font-mono font-semibold text-amber-700 dark:text-amber-300">
                   {currentUser.vip.label}: -{currentUser.vip.discountPercent}% →{" "}
                   {formatVND(
                     Math.round(selectedPrice * (1 - currentUser.vip.discountPercent / 100))
@@ -352,26 +352,26 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Cấp License Key + Watermark DRM tức thì · 100% mã nguồn sạch
             </p>
           </div>
 
           {/* Bộ Chọn Gói Bản Quyền (License Type Selector) */}
           <div className="space-y-2 pt-2">
-            <span className="text-xs font-mono text-slate-600 block uppercase">Gói Bản Quyền:</span>
+            <span className="text-xs font-mono text-slate-600 dark:text-slate-400 block uppercase">Gói Bản Quyền:</span>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setLicenseType("STANDARD")}
                 className={`p-3 rounded border text-left transition-all ${
                   licenseType === "STANDARD"
-                    ? "border-[#38BDF8] bg-white/95 text-slate-900 ring-2 ring-[#38BDF8]/30"
-                    : "border-slate-200 bg-slate-100/90 text-slate-600 hover:border-blue-400"
+                    ? "border-[#38BDF8] bg-white/95 dark:bg-[#0D1528] text-slate-900 dark:text-white ring-2 ring-[#38BDF8]/30"
+                    : "border-slate-200 dark:border-[#263554] bg-slate-100/90 dark:bg-[#090E1A] text-slate-600 dark:text-slate-400 hover:border-blue-400"
                 }`}
               >
                 <div className="text-xs font-medium">Bản Quyền Tiêu Chuẩn</div>
-                <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
                   1 Roblox Place · {standardPrice === 0 ? "Miễn phí" : formatVND(standardPrice)}
                 </div>
               </button>
@@ -381,12 +381,12 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                 onClick={() => setLicenseType("EXTENDED")}
                 className={`p-3 rounded border text-left transition-all ${
                   licenseType === "EXTENDED"
-                    ? "border-amber-500 bg-white/95 text-slate-900 ring-2 ring-amber-400/30"
-                    : "border-slate-200 bg-slate-100/90 text-slate-600 hover:border-amber-400"
+                    ? "border-amber-500 bg-white/95 dark:bg-[#0D1528] text-slate-900 dark:text-white ring-2 ring-amber-400/30"
+                    : "border-slate-200 dark:border-[#263554] bg-slate-100/90 dark:bg-[#090E1A] text-slate-600 dark:text-slate-400 hover:border-amber-400"
                 }`}
               >
                 <div className="text-xs font-medium">Bản Quyền Studio</div>
-                <div className="text-[10px] text-amber-600 mt-0.5 font-mono">
+                <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 font-mono">
                   Tối đa 5 Places · {extendedPrice === 0 ? "Miễn phí" : formatVND(extendedPrice)}
                 </div>
               </button>
@@ -394,10 +394,10 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           </div>
 
           {/* Cam Kết Bản Quyền & Cảnh Báo Chống Leak */}
-          <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-100/90 border border-emerald-500/30 text-[11px] text-slate-700">
+          <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-100/90 dark:bg-[#0D1528] border border-emerald-500/30 text-[11px] text-slate-700 dark:text-slate-300">
             <img src="/gifs/shield-lock.gif" alt="Anti-Leak" className="w-6 h-6 object-contain flex-shrink-0" />
             <span>
-              <strong className="text-emerald-600">Chống leak & DRM thật:</strong> Cấp License Key riêng + gắn watermark số vào mã nguồn `.lua`/`.rbxmx`.
+              <strong className="text-emerald-600 dark:text-emerald-400">Chống leak & DRM thật:</strong> Cấp License Key riêng + gắn watermark số vào mã nguồn `.lua`/`.rbxmx`.
             </span>
           </div>
 
@@ -480,7 +480,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                     href={product.demoGameUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                   >
                     <Gamepad2 className="w-4 h-4" />
                     <span>Vào Game Roblox Test Thử</span>
@@ -491,7 +491,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                     href={product.previewVideoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Xem Video Demo Showcase</span>
@@ -506,7 +506,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                         .getElementById("tech-tabs-install")
                         ?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
-                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Xem Video Hướng Dẫn Cài Đặt</span>
@@ -522,7 +522,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               className={`w-full py-2.5 rounded border text-xs font-medium flex items-center justify-center gap-2 transition-colors ${
                 isWishlisted
                   ? "border-rose-500/40 text-rose-400 bg-rose-500/10"
-                  : "border-slate-200 hover:border-blue-400 bg-white/95 text-slate-900"
+                  : "border-slate-200 dark:border-[#263554] hover:border-blue-400 bg-white/95 dark:bg-[#0D1528] text-slate-900 dark:text-slate-100"
               }`}
             >
               <Heart className={`w-3.5 h-3.5 ${isWishlisted ? "fill-current" : ""}`} />
@@ -531,23 +531,23 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           </div>
 
           {/* Tóm Tắt Thông Số Kỹ Thuật Nhanh */}
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs font-mono text-slate-600 flex-wrap gap-2">
+          <div className="pt-4 border-t border-slate-200 dark:border-[#263554] flex items-center justify-between text-xs font-mono text-slate-600 dark:text-slate-400 flex-wrap gap-2">
             <span>
               Tác giả:{" "}
               {product.sellerId ? (
                 <Link
                   href={`/seller/${product.sellerId}`}
-                  className="text-blue-600 hover:underline font-bold inline-flex items-center gap-1"
+                  className="text-blue-600 dark:text-sky-400 hover:underline font-bold inline-flex items-center gap-1"
                 >
                   <Store className="w-3 h-3" />
                   <span>{product.creatorName || "Creator Shop"}</span>
                 </Link>
               ) : (
-                <strong className="text-slate-900 font-normal">{product.creatorName || "Studio Đã Xác Thực"}</strong>
+                <strong className="text-slate-900 dark:text-white font-normal">{product.creatorName || "Studio Đã Xác Thực"}</strong>
               )}
             </span>
-            <span>Định dạng: <strong className="text-slate-900 font-normal">{product.fileFormat}</strong></span>
-            <span>Phiên bản: <strong className="text-slate-900 font-normal">{product.robloxVersion || "Studio 2026+"}</strong></span>
+            <span>Định dạng: <strong className="text-slate-900 dark:text-white font-normal">{product.fileFormat}</strong></span>
+            <span>Phiên bản: <strong className="text-slate-900 dark:text-white font-normal">{product.robloxVersion || "Studio 2026+"}</strong></span>
           </div>
 
         </div>
@@ -555,18 +555,18 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       </div>
 
       {/* 02. "VỀ SẢN PHẨM NÀY" (ABOUT THIS PRODUCT - KHỚP MẪU OXARYN) */}
-      <section className="pt-8 border-t border-slate-200 space-y-6">
+      <section className="pt-8 border-t border-slate-200 dark:border-[#263554] space-y-6">
         <div>
-          <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
             Về Sản Phẩm Này
           </h2>
-          <div className="mt-4 text-xs sm:text-sm text-slate-600 max-w-4xl leading-relaxed space-y-3">
+          <div className="mt-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-4xl leading-relaxed space-y-3">
             <div dangerouslySetInnerHTML={{ __html: product.description.replace(/\n/g, "<br/>") }} />
           </div>
         </div>
 
         {/* 3 Thông Số Gạch Đầu Dòng Đặc Trưng */}
-        <div className="flex flex-wrap items-center gap-6 pt-2 text-xs font-mono text-slate-900">
+        <div className="flex flex-wrap items-center gap-6 pt-2 text-xs font-mono text-slate-900 dark:text-slate-200">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
             <span>Bộ nhớ tiêu thụ — &lt;14 MB trung bình</span>
@@ -583,35 +583,35 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       </section>
 
       {/* 03. 3 TRỤ CỘT CAM KẾT (3 GUARANTEE PILLARS - KHỚP MẪU OXARYN) */}
-      <section className="py-8 border-y border-slate-200">
+      <section className="py-8 border-y border-slate-200 dark:border-[#263554]">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           
           <div className="flex flex-col items-center text-center p-6 space-y-3">
-            <div className="w-11 h-11 rounded-full bg-white/95 border border-slate-200 flex items-center justify-center text-blue-600">
+            <div className="w-11 h-11 rounded-full bg-white/95 dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] flex items-center justify-center text-blue-600 dark:text-sky-400">
               <Download className="w-5 h-5" />
             </div>
-            <h3 className="text-sm font-semibold text-slate-900">Tải Về Trực Tiếp Tức Thì</h3>
-            <p className="text-xs text-slate-600 leading-relaxed max-w-xs">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Tải Về Trực Tiếp Tức Thì</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-xs">
               Nhận liên kết tải file .rbxm, .rbxl và .luau ngay sau khi thanh toán, lưu trữ vĩnh viễn trong thư viện tài khoản của bạn.
             </p>
           </div>
 
           <div className="flex flex-col items-center text-center p-6 space-y-3">
-            <div className="w-11 h-11 rounded-full bg-white/95 border border-slate-200 flex items-center justify-center text-blue-600">
+            <div className="w-11 h-11 rounded-full bg-white/95 dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] flex items-center justify-center text-blue-600 dark:text-sky-400">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <h3 className="text-sm font-semibold text-slate-900">Cam Kết Mã Nguồn Sạch</h3>
-            <p className="text-xs text-slate-600 leading-relaxed max-w-xs">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Cam Kết Mã Nguồn Sạch</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-xs">
               Zero backdoor, 100% mã nguồn Luau minh bạch không mã hóa che giấu, tương thích an toàn chuẩn FilteringEnabled.
             </p>
           </div>
 
           <div className="flex flex-col items-center text-center p-6 space-y-3">
-            <div className="w-11 h-11 rounded-full bg-white/95 border border-slate-200 flex items-center justify-center text-blue-600">
+            <div className="w-11 h-11 rounded-full bg-white/95 dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] flex items-center justify-center text-blue-600 dark:text-sky-400">
               <RefreshCw className="w-5 h-5" />
             </div>
-            <h3 className="text-sm font-semibold text-slate-900">Cập Nhật Miễn Phí Trọn Đời</h3>
-            <p className="text-xs text-slate-600 leading-relaxed max-w-xs">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Cập Nhật Miễn Phí Trọn Đời</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-xs">
               Tải lại miễn phí các bản vá lỗi, nâng cấp tính năng và cập nhật tương thích mỗi khi Roblox Studio ra phiên bản mới.
             </p>
           </div>
@@ -622,10 +622,10 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       {/* 04. THÔNG SỐ KỸ THUẬT CHI TIẾT (BẢNG 2 CỘT CHUẨN MẪU OXARYN) */}
       <section className="space-y-6">
         <div>
-          <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
             Thông Số Kỹ Thuật Chi Tiết
           </h2>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
             Điểm chuẩn hiệu năng engine và yêu cầu tương thích khi khởi chạy trong Roblox Studio.
           </p>
         </div>
@@ -634,50 +634,50 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           
           {/* Cột 1: Hiệu Năng & Kiến Trúc Engine */}
           <div className="space-y-4">
-            <h4 className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-blue-600 dark:text-sky-400 uppercase tracking-wider">
               Hiệu Năng & Kiến Trúc Engine
             </h4>
-            <div className="divide-y divide-[#263554] border-y border-slate-200 text-xs">
-              <div className="py-3 flex justify-between">
-                <span className="text-slate-600">Kiến trúc thực thi</span>
-                <span className="text-slate-900 font-mono">Khung hướng đối tượng Luau OOP</span>
+            <div className="divide-y divide-slate-200 dark:divide-[#263554] border-y border-slate-200 dark:border-[#263554] text-xs">
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">Kiến trúc thực thi</span>
+                <span className="text-slate-900 dark:text-slate-100 font-mono text-right">Khung hướng đối tượng Luau OOP</span>
               </div>
-              <div className="py-3 flex justify-between">
-                <span className="text-slate-600">Đồng bộ mạng</span>
-                <span className="text-slate-900 font-mono">Dự đoán Client + UnreliableRemoteEvents</span>
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">Đồng bộ mạng</span>
+                <span className="text-slate-900 dark:text-slate-100 font-mono text-right">Dự đoán Client + UnreliableRemoteEvents</span>
               </div>
-              <div className="py-3 flex justify-between">
-                <span className="text-slate-600">Cấp phát bộ nhớ</span>
-                <span className="text-slate-900 font-mono">&lt; 14.2 MB trung bình</span>
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">Cấp phát bộ nhớ</span>
+                <span className="text-slate-900 dark:text-slate-100 font-mono text-right">&lt; 14.2 MB trung bình</span>
               </div>
-              <div className="py-3 flex justify-between">
-                <span className="text-slate-600">Tiết kiệm khung hình</span>
-                <span className="text-slate-900 font-mono">&lt; 0.35 ms / tick (Khóa cứng 60 FPS)</span>
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">Tiết kiệm khung hình</span>
+                <span className="text-slate-900 dark:text-slate-100 font-mono text-right">&lt; 0.35 ms / tick (Khóa cứng 60 FPS)</span>
               </div>
             </div>
           </div>
 
           {/* Cột 2: Khả Năng Tương Thích Studio */}
           <div className="space-y-4">
-            <h4 className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
+            <h4 className="text-xs font-semibold text-blue-600 dark:text-sky-400 uppercase tracking-wider">
               Khả Năng Tương Thích Studio
             </h4>
-            <div className="divide-y divide-[#263554] border-y border-slate-200 text-xs">
-              <div className="py-3 flex justify-between">
-                <span className="text-slate-600">Phiên bản Studio mục tiêu</span>
-                <span className="text-slate-900 font-mono">{product.robloxVersion || "Studio v0.640+ (2026)"}</span>
+            <div className="divide-y divide-slate-200 dark:divide-[#263554] border-y border-slate-200 dark:border-[#263554] text-xs">
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">Phiên bản Studio mục tiêu</span>
+                <span className="text-slate-900 dark:text-slate-100 font-mono text-right">{product.robloxVersion || "Studio v0.640+ (2026)"}</span>
               </div>
-              <div className="py-3 flex justify-between">
-                <span className="text-slate-600">Định dạng file đóng gói</span>
-                <span className="text-slate-900 font-mono">{product.fileFormat || ".rbxm / .lua"}</span>
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">Định dạng file đóng gói</span>
+                <span className="text-slate-900 dark:text-slate-100 font-mono text-right">{product.fileFormat || ".rbxm / .lua"}</span>
               </div>
-              <div className="py-3 flex justify-between">
-                <span className="text-slate-600">Dung lượng package</span>
-                <span className="text-slate-900 font-mono">{product.files?.[0]?.fileSize || "18.5 MB"}</span>
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">Dung lượng package</span>
+                <span className="text-slate-900 dark:text-slate-100 font-mono text-right">{product.files?.[0]?.fileSize || "18.5 MB"}</span>
               </div>
-              <div className="py-3 flex justify-between">
-                <span className="text-slate-600">Thư viện phụ thuộc ngoài</span>
-                <span className="text-slate-900 font-mono">Không có (Chạy độc lập 100%)</span>
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-slate-600 dark:text-slate-400">Thư viện phụ thuộc ngoài</span>
+                <span className="text-slate-900 dark:text-slate-100 font-mono text-right">Không có (Chạy độc lập 100%)</span>
               </div>
             </div>
           </div>
@@ -688,16 +688,16 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       {/* 05. TABS XEM MÃ NGUỒN VÀ HƯỚNG DẪN CÀI ĐẶT */}
       <section
         id="tech-tabs-install"
-        className="bg-white/95 border border-slate-200 rounded-lg p-4 sm:p-6 space-y-5 scroll-mt-24"
+        className="bg-white/95 dark:bg-[#0D1528]/95 border border-slate-200 dark:border-[#263554] rounded-lg p-4 sm:p-6 space-y-5 scroll-mt-24"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-[#263554] pb-3">
           <div className="flex gap-3 sm:gap-4 text-xs font-medium overflow-x-auto no-scrollbar whitespace-nowrap max-w-full">
             <button
               onClick={() => setActiveTechTab("code")}
               className={`pb-1 transition-colors ${
                 activeTechTab === "code"
-                  ? "text-slate-900 border-b-2 border-[#38BDF8]"
-                  : "text-slate-600 hover:text-white"
+                  ? "text-slate-900 dark:text-white border-b-2 border-[#38BDF8]"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               Kiểm Tra Mã Nguồn Luau
@@ -706,13 +706,13 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               onClick={() => setActiveTechTab("install")}
               className={`pb-1 transition-colors flex items-center gap-1.5 ${
                 activeTechTab === "install"
-                  ? "text-slate-900 border-b-2 border-[#38BDF8]"
-                  : "text-slate-600 hover:text-white"
+                  ? "text-slate-900 dark:text-white border-b-2 border-[#38BDF8]"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <span>Hướng Dẫn Cài Đặt Vào Studio</span>
               {product.installVideoUrl && (
-                <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 border border-indigo-400/30 text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-400/30 text-[10px] font-bold">
                   Video
                 </span>
               )}
@@ -721,8 +721,8 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               onClick={() => setActiveTechTab("changelog")}
               className={`pb-1 transition-colors ${
                 activeTechTab === "changelog"
-                  ? "text-slate-900 border-b-2 border-[#38BDF8]"
-                  : "text-slate-600 hover:text-white"
+                  ? "text-slate-900 dark:text-white border-b-2 border-[#38BDF8]"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               Lịch Sử Cập Nhật ({product.versions?.length || 1})
@@ -732,7 +732,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           {activeTechTab === "code" && (
             <button
               onClick={handleCopyCode}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200 hover:border-blue-400 rounded text-[11px] font-mono text-slate-900 transition-colors"
+              className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] hover:border-blue-400 rounded text-[11px] font-mono text-slate-900 dark:text-slate-100 transition-colors"
             >
               {codeCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
               <span>{codeCopied ? "Đã Sao Chép" : "Sao Chép Code"}</span>
@@ -741,20 +741,20 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
         </div>
 
         {activeTechTab === "code" && (
-          <div className="p-4 rounded bg-slate-50 border border-slate-200 font-mono text-xs overflow-x-auto text-slate-900">
+          <div className="p-4 rounded bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] font-mono text-xs overflow-x-auto text-slate-900 dark:text-sky-200">
             <pre><code>{sampleLuauCode}</code></pre>
           </div>
         )}
 
         {activeTechTab === "install" && (
-          <div className="space-y-4 text-xs text-slate-600 max-w-3xl leading-relaxed">
+          <div className="space-y-4 text-xs text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
             {product.installVideoUrl && (
               <InstallVideoPlayer
                 url={product.installVideoUrl}
                 title={`Video Hướng Dẫn Cài Đặt: ${product.title}`}
               />
             )}
-            <h4 className="text-sm font-semibold text-slate-900">Quy Trình Cài Đặt Từng Bước:</h4>
+            <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Quy Trình Cài Đặt Từng Bước:</h4>
             {product.installationGuide ? (
               <div
                 className="whitespace-pre-line leading-relaxed"
@@ -778,27 +778,27 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           <div className="space-y-4 text-xs">
             {Array.isArray(product.versions) && product.versions.length > 0 ? (
               product.versions.map((ver: any) => (
-                <div key={ver.id} className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <div key={ver.id} className="p-3 rounded-lg bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] space-y-1">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="font-mono font-bold text-blue-600 px-2 py-0.5 rounded bg-white border border-slate-200">
+                    <span className="font-mono font-bold text-blue-600 dark:text-sky-400 px-2 py-0.5 rounded bg-white dark:bg-[#162036] border border-slate-200 dark:border-[#263554]">
                       {ver.versionNumber}
                     </span>
                     <span className="text-slate-400 font-mono text-[11px]">
                       {formatDate(ver.releaseDate)}
                     </span>
                   </div>
-                  <p className="text-slate-700 whitespace-pre-line">{ver.changelog}</p>
+                  <p className="text-slate-700 dark:text-slate-300 whitespace-pre-line">{ver.changelog}</p>
                 </div>
               ))
             ) : (
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
-                  <span className="font-mono font-semibold text-slate-900 px-2 py-0.5 rounded bg-slate-50 border border-slate-200">
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white px-2 py-0.5 rounded bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554]">
                     {product.files?.[0]?.version || "v1.0.0"}
                   </span>
                   <span className="text-slate-400 font-mono">Bản phát hành tương thích Roblox Studio mới nhất</span>
                 </div>
-                <p className="text-slate-600">
+                <p className="text-slate-600 dark:text-slate-300">
                   Chuẩn hóa Luau OOP và hỗ trợ xác thực License Key + Watermark DRM.
                 </p>
               </div>
@@ -809,16 +809,16 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
       {/* 06. ĐÁNH GIÁ TỪ CỘNG ĐỒNG DEV (LƯỚI 3 CARD CHUẨN MẪU OXARYN) */}
       <section className="space-y-6">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-[#263554]">
           <div>
-            <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
               Đánh Giá Từ Cộng Đồng Dev
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
               Phản hồi thực tế từ các studio và nhà phát triển Roblox đã mua tài nguyên.
             </p>
           </div>
-          <span className="text-xs font-mono text-blue-600">
+          <span className="text-xs font-mono text-blue-600 dark:text-sky-400">
             {reviewsList.length} Đánh Giá Đã Xác Thực
           </span>
         </div>
@@ -827,7 +827,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {reviewsList.length > 0 ? (
             reviewsList.slice(0, 6).map((rev: any) => (
-              <div key={rev.id} className="p-5 rounded-lg bg-white/95 border border-slate-200 space-y-3 flex flex-col justify-between">
+              <div key={rev.id} className="p-5 rounded-lg bg-white/95 dark:bg-[#0D1528]/95 border border-slate-200 dark:border-[#263554] space-y-3 flex flex-col justify-between">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center text-amber-400">
@@ -835,24 +835,24 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                         <Star key={i} className="w-3 h-3 fill-current" />
                       ))}
                     </div>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-700">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
                       <CheckCircle2 className="w-3 h-3" />
                       Đã Mua Hàng
                     </span>
                   </div>
-                  <p className="text-xs text-slate-900 leading-relaxed italic">
+                  <p className="text-xs text-slate-900 dark:text-slate-100 leading-relaxed italic">
                     &quot;{rev.comment}&quot;
                   </p>
                   {rev.sellerReply && (
-                    <div className="p-2.5 rounded bg-sky-50 border border-sky-200 text-[11px] text-slate-800 space-y-0.5">
-                      <span className="font-bold text-sky-700 block">Phản hồi từ Người bán:</span>
+                    <div className="p-2.5 rounded bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30 text-[11px] text-slate-800 dark:text-slate-200 space-y-0.5">
+                      <span className="font-bold text-sky-700 dark:text-sky-400 block">Phản hồi từ Người bán:</span>
                       <p>{rev.sellerReply}</p>
                     </div>
                   )}
                 </div>
-                <div className="pt-2 border-t border-slate-200 space-y-2">
+                <div className="pt-2 border-t border-slate-200 dark:border-[#263554] space-y-2">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-medium text-slate-900">
+                    <p className="text-xs font-medium text-slate-900 dark:text-white">
                       {rev.user?.profile?.displayName || rev.user?.displayName || "Lập Trình Viên Đã Mua"}
                     </p>
                     {canReplyReviews && !rev.sellerReply && (
@@ -862,7 +862,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                           setReplyingId(rev.id);
                           setReplyText("");
                         }}
-                        className="text-[10px] font-semibold text-blue-600 hover:underline"
+                        className="text-[10px] font-semibold text-blue-600 dark:text-sky-400 hover:underline"
                       >
                         Trả lời
                       </button>
@@ -875,7 +875,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                         placeholder="Nhập phản hồi..."
-                        className="flex-1 px-2 py-1 rounded bg-slate-50 border border-slate-300 text-xs text-slate-900"
+                        className="flex-1 px-2 py-1 rounded bg-slate-50 dark:bg-[#090E1A] border border-slate-300 dark:border-[#263554] text-xs text-slate-900 dark:text-white"
                       />
                       <button
                         type="button"
@@ -890,27 +890,27 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               </div>
             ))
           ) : (
-            <div className="md:col-span-3 p-6 rounded-lg bg-white/95 border border-slate-200 text-center text-xs text-slate-600">
-              Chưa có đánh giá nào cho sản phẩm này. Hãy mua sản phẩm để gửi đánh giá <strong className="text-emerald-700">Đã Mua Hàng</strong> đầu tiên!
+            <div className="md:col-span-3 p-6 rounded-lg bg-white/95 dark:bg-[#0D1528]/95 border border-slate-200 dark:border-[#263554] text-center text-xs text-slate-600 dark:text-slate-300">
+              Chưa có đánh giá nào cho sản phẩm này. Hãy mua sản phẩm để gửi đánh giá <strong className="text-emerald-700 dark:text-emerald-400">Đã Mua Hàng</strong> đầu tiên!
             </div>
           )}
         </div>
 
         {/* Khung Gửi Đánh Giá Chỉ Dành Cho Người Đã Mua Sản Phẩm */}
         {currentUser && isPurchased ? (
-          <form onSubmit={handleReviewSubmit} className="p-5 rounded-lg bg-white/95 border border-slate-200 space-y-3 max-w-xl">
-            <h4 className="text-xs font-semibold text-slate-900 flex items-center gap-2">
+          <form onSubmit={handleReviewSubmit} className="p-5 rounded-lg bg-white/95 dark:bg-[#0D1528]/95 border border-slate-200 dark:border-[#263554] space-y-3 max-w-xl">
+            <h4 className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <span>Gửi Đánh Giá Của Bạn</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                 ✓ Đã Xác Thực Sở Hữu
               </span>
             </h4>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-600">Số sao đánh giá:</span>
+              <span className="text-xs text-slate-600 dark:text-slate-300">Số sao đánh giá:</span>
               <select
                 value={reviewRating}
                 onChange={(e) => setReviewRating(parseInt(e.target.value))}
-                className="bg-slate-50 border border-slate-200 text-xs text-slate-900 rounded px-2 py-1"
+                className="bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] text-xs text-slate-900 dark:text-white rounded px-2 py-1"
               >
                 <option value={5}>5 Sao - Xuất sắc</option>
                 <option value={4}>4 Sao - Tốt</option>
@@ -924,7 +924,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               onChange={(e) => setReviewComment(e.target.value)}
               placeholder="Chia sẻ trải nghiệm tích hợp tài nguyên này vào dự án Roblox Studio của bạn..."
               rows={3}
-              className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded text-xs text-slate-900 placeholder-[#626D7D] focus:outline-none focus:border-[#38BDF8]"
+              className="w-full p-2.5 bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] rounded text-xs text-slate-900 dark:text-white placeholder-[#626D7D] dark:placeholder-slate-400 focus:outline-none focus:border-[#38BDF8]"
             />
             <button
               type="submit"
@@ -935,7 +935,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
             </button>
           </form>
         ) : currentUser ? (
-          <p className="text-xs text-slate-500 font-mono">
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
             * Chỉ khách hàng đã mua (hoặc nhận) sản phẩm này mới có thể gửi đánh giá Đã Mua Hàng.
           </p>
         ) : null}
@@ -983,11 +983,11 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       {/* 08. SẢN PHẨM TƯƠNG TỰ CÓ THỂ BẠN THÍCH (3 CỘT KHỚP MẪU OXARYN) */}
       {relatedProducts && relatedProducts.length > 0 && (
         <section className="space-y-6">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-            <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-[#263554]">
+            <h2 className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white tracking-tight">
               Sản Phẩm Tương Tự Có Thể Bạn Thích
             </h2>
-            <Link href="/marketplace" className="text-xs font-medium text-blue-600 hover:text-white transition-colors">
+            <Link href="/marketplace" className="text-xs font-medium text-blue-600 dark:text-sky-400 hover:text-slate-900 dark:hover:text-white transition-colors">
               Xem Toàn Bộ Cửa Hàng →
             </Link>
           </div>

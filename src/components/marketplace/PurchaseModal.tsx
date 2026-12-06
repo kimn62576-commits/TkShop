@@ -283,21 +283,21 @@ export default function PurchaseModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-dropdown overflow-hidden my-auto max-h-[92dvh] flex flex-col">
+      <div className="relative w-full max-w-md bg-white dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] rounded-xl shadow-dropdown overflow-hidden my-auto max-h-[92dvh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-100 flex-shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#263554] bg-slate-100 dark:bg-[#090E1A] flex-shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded bg-blue-50 border border-slate-200 flex items-center justify-center text-blue-600">
+            <div className="w-8 h-8 rounded bg-blue-50 dark:bg-sky-500/15 border border-slate-200 dark:border-sky-500/30 flex items-center justify-center text-blue-600 dark:text-sky-400">
               <ShoppingBag className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Thanh Toán Đơn Hàng</h3>
-              <p className="text-[11px] text-slate-600">Chọn Số Dư Ví hoặc Quét Mã QR Đúng Giá</p>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Thanh Toán Đơn Hàng</h3>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">Chọn Số Dư Ví hoặc Quét Mã QR Đúng Giá</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+            className="p-1 rounded text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -311,21 +311,21 @@ export default function PurchaseModal({
                 <img src="/gifs/shield-lock.gif" alt="Verified" className="w-10 h-10 object-contain" />
               </div>
               <div>
-                <h4 className="text-base font-semibold text-slate-900">Thanh Toán Thành Công!</h4>
-                <p className="text-xs text-slate-600 mt-1 font-mono">
-                  Mã đơn hàng: <strong className="text-blue-600">{successOrder}</strong>
+                <h4 className="text-base font-semibold text-slate-900 dark:text-white">Thanh Toán Thành Công!</h4>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 font-mono">
+                  Mã đơn hàng: <strong className="text-blue-600 dark:text-sky-400">{successOrder}</strong>
                 </p>
                 {issuedLicense && (
-                  <div className="mt-2 p-2.5 rounded-lg bg-slate-50 border border-emerald-500/30 text-left font-mono text-[11px] space-y-1">
-                    <div className="text-emerald-600 font-bold flex items-center gap-1">
+                  <div className="mt-2 p-2.5 rounded-lg bg-slate-50 dark:bg-[#090E1A] border border-emerald-500/30 text-left font-mono text-[11px] space-y-1">
+                    <div className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>License Key ({licenseType}):</span>
                     </div>
-                    <div className="text-slate-900 font-bold break-all">{issuedLicense.licenseKey}</div>
-                    <div className="text-[10px] text-slate-500">Watermark ID: {issuedLicense.watermarkCode}</div>
+                    <div className="text-slate-900 dark:text-white font-bold break-all">{issuedLicense.licenseKey}</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Watermark ID: {issuedLicense.watermarkCode}</div>
                   </div>
                 )}
-                <p className="text-xs text-slate-600 mt-2">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-2">
                   Giấy phép bản quyền đã được kích hoạt và lưu vào thư viện của bạn.
                 </p>
               </div>
@@ -342,7 +342,7 @@ export default function PurchaseModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full py-1.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                  className="w-full py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                 >
                   Đóng
                 </button>
@@ -351,28 +351,28 @@ export default function PurchaseModal({
           ) : (
             <div className="space-y-4">
               {error && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 flex-shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
 
               {/* Thông Tin Sản Phẩm */}
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554]">
                 <img
                   src={product.thumbnail || "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100"}
                   alt={product.title}
-                  className="w-11 h-11 rounded object-cover border border-slate-200 flex-shrink-0"
+                  className="w-11 h-11 rounded object-cover border border-slate-200 dark:border-[#263554] flex-shrink-0"
                 />
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xs font-medium text-slate-900 truncate">{product.title}</h4>
-                  <p className="text-[11px] text-slate-600 font-mono">
+                  <h4 className="text-xs font-medium text-slate-900 dark:text-white truncate">{product.title}</h4>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
                     Gói: {licenseType === "EXTENDED" ? "Studio (5 Places)" : "Tiêu Chuẩn (1 Place)"} ·{" "}
                     {product.fileFormat || ".rbxm"}
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs font-bold text-slate-900 font-mono">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white font-mono">
                     {finalPrice === 0 ? "Miễn phí" : formatVND(finalPrice)}
                   </span>
                 </div>
@@ -381,7 +381,7 @@ export default function PurchaseModal({
               {/* Ô Nhập Mã Giảm Giá */}
               {!qrData && (
                 <div>
-                  <label className="block text-[11px] font-mono text-slate-600 mb-1.5 uppercase">
+                  <label className="block text-[11px] font-mono text-slate-600 dark:text-slate-400 mb-1.5 uppercase">
                     Mã Giảm Giá (Nếu Có)
                   </label>
                   <div className="flex gap-2">
@@ -393,21 +393,21 @@ export default function PurchaseModal({
                         value={couponCode}
                         onChange={(e) => setCouponCode(e.target.value)}
                         disabled={couponApplied}
-                        className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs font-mono uppercase text-slate-900 focus:outline-none focus:border-[#38BDF8]"
+                        className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] rounded text-xs font-mono uppercase text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#38BDF8]"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={handleApplyCoupon}
                       disabled={couponApplied || checkingCoupon || !couponCode.trim()}
-                      className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-slate-900 text-xs font-medium rounded border border-slate-200 transition-colors disabled:opacity-40 cursor-pointer"
+                      className="px-3 py-1.5 bg-blue-50 dark:bg-[#162036] hover:bg-blue-100 dark:hover:bg-[#1E2B48] text-slate-900 dark:text-white text-xs font-medium rounded border border-slate-200 dark:border-[#263554] transition-colors disabled:opacity-40 cursor-pointer"
                     >
                       {couponApplied ? "Đã Áp Dụng" : checkingCoupon ? "..." : "Áp Dụng"}
                     </button>
                   </div>
                   {couponError && <p className="text-[11px] text-rose-500 mt-1">{couponError}</p>}
                   {couponApplied && (
-                    <p className="text-[11px] text-emerald-600 mt-1">
+                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
                       ✓ Đã giảm trừ: -{formatVND(couponDiscount)}
                     </p>
                   )}
@@ -415,26 +415,26 @@ export default function PurchaseModal({
               )}
 
               {/* Tóm Tắt Chi Phí */}
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-600">
+              <div className="bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] rounded-lg p-3 space-y-1.5 text-xs">
+                <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>Giá gói {licenseType === "EXTENDED" ? "Studio" : "Tiêu Chuẩn"}:</span>
                   <span className="font-mono">{formatVND(effectivePrice)}</span>
                 </div>
                 {couponDiscount > 0 && (
-                  <div className="flex justify-between text-emerald-600">
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                     <span>Mã giảm giá:</span>
                     <span className="font-mono">-{formatVND(couponDiscount)}</span>
                   </div>
                 )}
                 {vipDiscount > 0 && vip && (
-                  <div className="flex justify-between text-amber-600 font-semibold">
+                  <div className="flex justify-between text-amber-600 dark:text-amber-400 font-semibold">
                     <span>Ưu đãi {vip.label} (-{vip.discountPercent}%):</span>
                     <span className="font-mono">-{formatVND(vipDiscount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-xs font-bold text-slate-900 border-t border-slate-200 pt-2">
+                <div className="flex justify-between text-xs font-bold text-slate-900 dark:text-white border-t border-slate-200 dark:border-[#263554] pt-2">
                   <span>Số tiền cần thanh toán:</span>
-                  <span className="font-mono text-blue-600 text-sm">
+                  <span className="font-mono text-blue-600 dark:text-sky-400 text-sm">
                     {finalPrice === 0 ? "0đ" : formatVND(finalPrice)}
                   </span>
                 </div>
@@ -442,7 +442,7 @@ export default function PurchaseModal({
 
               {/* Chọn Phương Thức Thanh Toán: Số Dư Ví | Mã QR Đúng Giá */}
               {finalPrice > 0 && (
-                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] text-xs font-bold">
                   <button
                     type="button"
                     onClick={() => {
@@ -451,11 +451,11 @@ export default function PurchaseModal({
                     }}
                     className={`py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       paymentTab === "WALLET"
-                        ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-                        : "text-slate-500 hover:text-slate-900"
+                        ? "bg-white dark:bg-[#162036] text-slate-900 dark:text-white shadow-sm border border-slate-200 dark:border-[#263554]"
+                        : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
-                    <Wallet className="w-3.5 h-3.5 text-blue-600" />
+                    <Wallet className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
                     <span>Số Dư Ví</span>
                   </button>
                   <button
@@ -467,7 +467,7 @@ export default function PurchaseModal({
                     className={`py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       paymentTab === "DIRECT_QR"
                         ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
-                        : "text-slate-500 hover:text-slate-900"
+                        : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
                     <QrCode className="w-3.5 h-3.5" />
@@ -482,15 +482,15 @@ export default function PurchaseModal({
                   <div
                     className={`p-3 rounded-lg border flex items-center justify-between gap-2 text-xs ${
                       isBalanceEnough
-                        ? "bg-slate-50 border-slate-200 text-slate-600"
-                        : "bg-rose-50 border-rose-200 text-rose-700"
+                        ? "bg-slate-50 dark:bg-[#090E1A] border-slate-200 dark:border-[#263554] text-slate-600 dark:text-slate-300"
+                        : "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <Wallet className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                      <Wallet className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 flex-shrink-0" />
                       <span>
                         Số dư hiện tại:{" "}
-                        <strong className="text-slate-900 font-mono">{formatVND(effectiveBalance)}</strong>
+                        <strong className="text-slate-900 dark:text-white font-mono">{formatVND(effectiveBalance)}</strong>
                       </span>
                     </div>
                     {!isBalanceEnough && (
@@ -519,24 +519,24 @@ export default function PurchaseModal({
                   </div>
 
                   {/* Cam Kết Chống Leak */}
-                  <div className="rounded-lg bg-slate-100 border border-amber-500/30 p-3.5 space-y-2">
-                    <div className="flex items-center gap-2 text-amber-600">
+                  <div className="rounded-lg bg-slate-100 dark:bg-[#090E1A] border border-amber-500/30 p-3.5 space-y-2">
+                    <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
                       <ShieldAlert className="w-4 h-4 flex-shrink-0" />
                       <span className="text-xs font-semibold tracking-wide uppercase">
                         Cam Kết Bản Quyền &amp; Chống Leak
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Tài nguyên được mã hóa <strong className="text-slate-900">Watermark + License Key</strong> theo User ID. Mọi hành vi leak hoặc bán lại trái phép sẽ bị khóa tài khoản vĩnh viễn.
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Tài nguyên được mã hóa <strong className="text-slate-900 dark:text-white">Watermark + License Key</strong> theo User ID. Mọi hành vi leak hoặc bán lại trái phép sẽ bị khóa tài khoản vĩnh viễn.
                     </p>
-                    <label className="flex items-start gap-2 pt-2 border-t border-slate-200 cursor-pointer">
+                    <label className="flex items-start gap-2 pt-2 border-t border-slate-200 dark:border-[#263554] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={agreedToAntiLeak}
                         onChange={(e) => setAgreedToAntiLeak(e.target.checked)}
                         className="mt-0.5 w-4 h-4 rounded cursor-pointer"
                       />
-                      <span className="text-xs text-slate-900 font-medium">
+                      <span className="text-xs text-slate-900 dark:text-slate-100 font-medium">
                         Tôi cam kết KHÔNG LEAK, KHÔNG BÁN LẠI tài nguyên này.
                       </span>
                     </label>
@@ -564,24 +564,24 @@ export default function PurchaseModal({
                 </>
               ) : !qrData ? (
                 <>
-                  <div className="rounded-lg bg-slate-100 border border-amber-500/30 p-3.5 space-y-2">
-                    <div className="flex items-center gap-2 text-amber-600">
+                  <div className="rounded-lg bg-slate-100 dark:bg-[#090E1A] border border-amber-500/30 p-3.5 space-y-2">
+                    <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
                       <ShieldAlert className="w-4 h-4 flex-shrink-0" />
                       <span className="text-xs font-semibold tracking-wide uppercase">
                         Thanh Toán QR Đúng Giá Sản Phẩm
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                       Hệ thống tạo mã VietQR điền sẵn đúng <strong>{formatVND(finalPrice)}</strong>. Ngay khi ngân hàng nhận tiền (3–10 giây), đơn hàng tự động mở khóa và cấp License Key cho bạn.
                     </p>
-                    <label className="flex items-start gap-2 pt-2 border-t border-slate-200 cursor-pointer">
+                    <label className="flex items-start gap-2 pt-2 border-t border-slate-200 dark:border-[#263554] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={agreedToAntiLeak}
                         onChange={(e) => setAgreedToAntiLeak(e.target.checked)}
                         className="mt-0.5 w-4 h-4 rounded cursor-pointer"
                       />
-                      <span className="text-xs text-slate-900 font-medium">
+                      <span className="text-xs text-slate-900 dark:text-slate-100 font-medium">
                         Tôi cam kết KHÔNG LEAK, KHÔNG BÁN LẠI tài nguyên này.
                       </span>
                     </label>
@@ -614,65 +614,65 @@ export default function PurchaseModal({
                     </span>
                   </div>
 
-                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] space-y-1.5 text-xs">
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">Ngân hàng:</span>
-                      <span className="font-bold text-slate-900">{qrData.bankName}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Ngân hàng:</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{qrData.bankName}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">Chủ TK:</span>
-                      <span className="font-bold text-slate-900 uppercase">{qrData.bankAccountName}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Chủ TK:</span>
+                      <span className="font-bold text-slate-900 dark:text-white uppercase">{qrData.bankAccountName}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">Số TK:</span>
+                      <span className="text-slate-500 dark:text-slate-400">Số TK:</span>
                       <div className="flex items-center gap-1">
-                        <span className="font-mono font-bold text-blue-600">{qrData.bankAccountNumber}</span>
+                        <span className="font-mono font-bold text-blue-600 dark:text-sky-400">{qrData.bankAccountNumber}</span>
                         <button
                           type="button"
                           onClick={() => copyVal(qrData.bankAccountNumber, "acc")}
-                          className="p-1 hover:bg-slate-200 rounded cursor-pointer"
+                          className="p-1 hover:bg-slate-200 dark:hover:bg-[#162036] rounded cursor-pointer"
                         >
-                          {copiedKey === "acc" ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-slate-500" />}
+                          {copiedKey === "acc" ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3 text-slate-500 dark:text-slate-400" />}
                         </button>
                       </div>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">Số tiền đúng:</span>
-                      <span className="font-mono font-black text-rose-600">{formatVND(qrData.amount)}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Số tiền đúng:</span>
+                      <span className="font-mono font-black text-rose-600 dark:text-rose-400">{formatVND(qrData.amount)}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-500">Nội dung CK:</span>
+                      <span className="text-slate-500 dark:text-slate-400">Nội dung CK:</span>
                       <div className="flex items-center gap-1">
-                        <span className="font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                        <span className="font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-500/30">
                           {qrData.transferContent}
                         </span>
                         <button
                           type="button"
                           onClick={() => copyVal(qrData.transferContent, "code")}
-                          className="p-1 hover:bg-slate-200 rounded cursor-pointer"
+                          className="p-1 hover:bg-slate-200 dark:hover:bg-[#162036] rounded cursor-pointer"
                         >
-                          {copiedKey === "code" ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-slate-500" />}
+                          {copiedKey === "code" ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3 text-slate-500 dark:text-slate-400" />}
                         </button>
                       </div>
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-center space-y-1">
-                    <div className="flex items-center justify-center gap-2 text-amber-800 text-[11px] font-medium">
+                  <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-center space-y-1">
+                    <div className="flex items-center justify-center gap-2 text-amber-800 dark:text-amber-300 text-[11px] font-medium">
                       <span className="relative flex h-2 w-2">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                         <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                       </span>
                       <span>Đang tự động chờ tiền vào (tự mở khóa ngay khi nhận)...</span>
                     </div>
-                    {qrNotice && <p className="text-[10px] font-mono text-slate-600">{qrNotice}</p>}
+                    {qrNotice && <p className="text-[10px] font-mono text-slate-600 dark:text-slate-300">{qrNotice}</p>}
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setQrData(null)}
-                      className="text-xs text-slate-600 hover:text-slate-900 font-semibold cursor-pointer"
+                      className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-semibold cursor-pointer"
                     >
                       ← Tạo lại / Đổi cách
                     </button>

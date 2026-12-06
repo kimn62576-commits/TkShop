@@ -201,18 +201,18 @@ export default function FloatingShopBadge() {
       {/* Modal Video Trailer */}
       {isVideoOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-3xl rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200">
+          <div className="relative w-full max-w-3xl rounded-xl bg-slate-100 dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-[#090E1A] border-b border-slate-200 dark:border-[#263554]">
               <div className="flex items-center gap-2.5">
                 <img src="/tkshop-logo.png" alt="TKSHOP.VN" className="h-6 w-auto object-contain" />
-                <span className="text-xs font-mono font-medium text-slate-900">
+                <span className="text-xs font-mono font-medium text-slate-900 dark:text-white">
                   TKSHOP.VN — OFFICIAL VIDEO SHOWCASE
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsVideoOpen(false)}
-                className="text-slate-600 hover:text-slate-900 p-1 rounded hover:bg-blue-50 transition-colors cursor-pointer"
+                className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white p-1 rounded hover:bg-blue-50 dark:hover:bg-[#162036] transition-colors cursor-pointer"
                 aria-label="Đóng video"
               >
                 <X className="w-5 h-5" />
@@ -226,7 +226,7 @@ export default function FloatingShopBadge() {
                 className="w-full h-full object-contain"
               />
             </div>
-            <div className="p-4 bg-slate-100 flex items-center justify-between text-xs text-slate-600">
+            <div className="p-4 bg-slate-100 dark:bg-[#0D1528] flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
               <span>Cung cấp tài nguyên Roblox Studio chất lượng cao giá sinh viên</span>
               <Link
                 href="/marketplace"

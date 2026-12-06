@@ -125,18 +125,18 @@ function MarketplaceContent() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       
       {/* Tiêu Đề Đầu Trang */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200 dark:border-[#263554]">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
             <img src="/gifs/roblox-cube.gif" alt="Studio" className="w-5 h-5 object-contain" />
-            <span className="text-[11px] font-mono text-slate-600 uppercase tracking-wider">
+            <span className="text-[11px] font-mono text-slate-600 dark:text-sky-400 uppercase tracking-wider">
               HỆ SINH THÁI ROBLOX STUDIO
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
             Kho Tài Nguyên Studio
           </h1>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
             Hệ thống vũ khí, bản đồ môi trường và framework Luau chuẩn hóa cho nhà phát triển.
           </p>
         </div>
@@ -149,7 +149,7 @@ function MarketplaceContent() {
             placeholder="Tìm kiếm tài nguyên..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 bg-white/95 border border-slate-200 rounded text-xs text-slate-900 placeholder-[#626D7D] focus:outline-none focus:border-[#38BDF8]"
+            className="w-full pl-8 pr-3 py-1.5 bg-white/95 dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] rounded text-xs text-slate-900 dark:text-white placeholder-[#626D7D] dark:placeholder-slate-400 focus:outline-none focus:border-[#38BDF8]"
           />
         </form>
       </div>
@@ -159,16 +159,16 @@ function MarketplaceContent() {
         
         {/* Bộ Lọc Bên Trái */}
         <aside className="hidden lg:block lg:col-span-1 space-y-6">
-          <div className="bg-white/95 border border-slate-200 rounded-lg p-5 space-y-6 sticky top-20">
+          <div className="bg-white/95 dark:bg-[#0D1528]/95 border border-slate-200 dark:border-[#263554] rounded-lg p-5 space-y-6 sticky top-20">
             
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <span className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#263554] pb-3">
+              <span className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
                 Bộ Lọc
               </span>
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="text-xs text-blue-600 hover:text-white transition-colors"
+                className="text-xs text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-white transition-colors"
               >
                 Đặt Lại
               </button>
@@ -176,7 +176,7 @@ function MarketplaceContent() {
 
             {/* Lọc Theo Danh Mục */}
             <div>
-              <label className="block text-xs font-mono text-slate-600 mb-2 uppercase">
+              <label className="block text-xs font-mono text-slate-600 dark:text-slate-400 mb-2 uppercase">
                 Danh Mục
               </label>
               <div className="space-y-1">
@@ -186,7 +186,7 @@ function MarketplaceContent() {
                   className={`w-full text-left px-3 py-2 rounded-xl text-xs transition-all flex items-center justify-between font-bold ${
                     selectedCategory === "all"
                       ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/20"
-                      : "text-slate-700 hover:bg-slate-100 hover:text-sky-600"
+                      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#162036] hover:text-sky-600 dark:hover:text-sky-400"
                   }`}
                 >
                   <span>Tất Cả Danh Mục</span>
@@ -199,12 +199,12 @@ function MarketplaceContent() {
                     className={`w-full text-left px-3 py-2 rounded-xl text-xs transition-all flex items-center justify-between font-bold ${
                       selectedCategory === c.slug
                         ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/20"
-                        : "text-slate-700 hover:bg-slate-100 hover:text-sky-600"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#162036] hover:text-sky-600 dark:hover:text-sky-400"
                     }`}
                   >
                     <span>{c.name}</span>
                     <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                      selectedCategory === c.slug ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                      selectedCategory === c.slug ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-[#162036] text-slate-500 dark:text-slate-400"
                     }`}>
                       {c._count?.products || 0}
                     </span>
@@ -214,14 +214,14 @@ function MarketplaceContent() {
             </div>
 
             {/* Lọc Theo Mức Giá */}
-            <div className="border-t border-slate-200 pt-4 space-y-3">
+            <div className="border-t border-slate-200 dark:border-[#263554] pt-4 space-y-3">
               <button
                 type="button"
                 onClick={() => { setFlashSaleOnly(!flashSaleOnly); setPage(1); }}
                 className={`w-full px-3 py-2 rounded-xl border text-xs font-black flex items-center justify-between transition-all cursor-pointer ${
                   flashSaleOnly
                     ? "bg-gradient-to-r from-rose-500 to-orange-500 text-white border-rose-400 shadow"
-                    : "bg-rose-500/10 border-rose-500/30 text-rose-600 hover:bg-rose-500/20"
+                    : "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20"
                 }`}
               >
                 <span className="flex items-center gap-1.5">
@@ -231,15 +231,15 @@ function MarketplaceContent() {
                 <span className="text-[10px] font-mono">{flashSaleOnly ? "BẬT" : "TẤT CẢ"}</span>
               </button>
 
-              <label className="block text-xs font-mono text-slate-600 uppercase">
+              <label className="block text-xs font-mono text-slate-600 dark:text-slate-400 uppercase">
                 Mức Giá
               </label>
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 rounded border border-slate-200 text-xs">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 dark:bg-[#090E1A] rounded border border-slate-200 dark:border-[#263554] text-xs">
                 <button
                   type="button"
                   onClick={() => { setIsFree("all"); setPage(1); }}
                   className={`py-1 rounded text-center transition-colors ${
-                    isFree === "all" ? "bg-white/95 text-slate-900 font-medium" : "text-slate-600"
+                    isFree === "all" ? "bg-white/95 dark:bg-[#162036] text-slate-900 dark:text-white font-medium shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   Tất Cả
@@ -248,7 +248,7 @@ function MarketplaceContent() {
                   type="button"
                   onClick={() => { setIsFree("free"); setPage(1); }}
                   className={`py-1 rounded text-center transition-colors ${
-                    isFree === "free" ? "bg-white/95 text-slate-900 font-medium" : "text-slate-600"
+                    isFree === "free" ? "bg-white/95 dark:bg-[#162036] text-slate-900 dark:text-white font-medium shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   Miễn Phí
@@ -257,7 +257,7 @@ function MarketplaceContent() {
                   type="button"
                   onClick={() => { setIsFree("paid"); setPage(1); }}
                   className={`py-1 rounded text-center transition-colors ${
-                    isFree === "paid" ? "bg-white/95 text-slate-900 font-medium" : "text-slate-600"
+                    isFree === "paid" ? "bg-white/95 dark:bg-[#162036] text-slate-900 dark:text-white font-medium shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   Có Phí
@@ -272,7 +272,7 @@ function MarketplaceContent() {
                     placeholder="Giá từ ₫"
                     value={minPrice}
                     onChange={(e) => setMinPrice(e.target.value)}
-                    className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs text-slate-900 placeholder-[#626D7D]"
+                    className="w-full px-2 py-1 bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] rounded text-xs text-slate-900 dark:text-white placeholder-[#626D7D] dark:placeholder-slate-400"
                   />
                   <span className="text-slate-400 text-xs">-</span>
                   <input
@@ -280,13 +280,13 @@ function MarketplaceContent() {
                     placeholder="Đến ₫"
                     value={maxPrice}
                     onChange={(e) => setMaxPrice(e.target.value)}
-                    className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs text-slate-900 placeholder-[#626D7D]"
+                    className="w-full px-2 py-1 bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] rounded text-xs text-slate-900 dark:text-white placeholder-[#626D7D] dark:placeholder-slate-400"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => { setPage(1); fetchProducts(); }}
-                  className="w-full py-1 rounded bg-blue-50 hover:bg-[#263554] border border-slate-200 text-xs text-slate-900 transition-colors"
+                  className="w-full py-1 rounded bg-blue-50 dark:bg-[#162036] hover:bg-blue-100 dark:hover:bg-[#263554] border border-slate-200 dark:border-[#263554] text-xs text-slate-900 dark:text-white transition-colors"
                 >
                   Áp Dụng Khoảng Giá
                 </button>
@@ -294,8 +294,8 @@ function MarketplaceContent() {
             </div>
 
             {/* Lọc Theo Định Dạng File */}
-            <div className="border-t border-slate-200 pt-4">
-              <label className="block text-xs font-mono text-slate-600 mb-2 uppercase">
+            <div className="border-t border-slate-200 dark:border-[#263554] pt-4">
+              <label className="block text-xs font-mono text-slate-600 dark:text-slate-400 mb-2 uppercase">
                 Định Dạng File
               </label>
               <div className="space-y-1 text-xs">
@@ -312,8 +312,8 @@ function MarketplaceContent() {
                     onClick={() => { setSelectedFormat(fmt.value); setPage(1); }}
                     className={`w-full text-left px-2.5 py-1 rounded transition-colors flex items-center justify-between ${
                       selectedFormat === fmt.value
-                        ? "bg-blue-50 text-slate-900 font-medium"
-                        : "text-slate-600 hover:text-white"
+                        ? "bg-blue-50 dark:bg-sky-500/20 text-slate-900 dark:text-sky-300 font-medium"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
                     <span>{fmt.label}</span>
@@ -329,9 +329,9 @@ function MarketplaceContent() {
         <div className="lg:col-span-3 space-y-6">
           
           {/* Thanh Đếm Kết Quả, Nút Bộ Lọc Mobile & Chọn Sắp Xếp */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 bg-white/95 border border-slate-200 rounded-lg text-xs">
-            <span className="text-slate-600 font-mono">
-              Hiển thị <strong className="text-slate-900">{products.length}</strong> / <strong className="text-slate-900">{totalCount}</strong>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 bg-white/95 dark:bg-[#0D1528]/95 border border-slate-200 dark:border-[#263554] rounded-lg text-xs">
+            <span className="text-slate-600 dark:text-slate-300 font-mono">
+              Hiển thị <strong className="text-slate-900 dark:text-white">{products.length}</strong> / <strong className="text-slate-900 dark:text-white">{totalCount}</strong>
             </span>
 
             <div className="flex items-center gap-2">
@@ -347,7 +347,7 @@ function MarketplaceContent() {
               <select
                 value={sort}
                 onChange={(e) => { setSort(e.target.value); setPage(1); }}
-                className="bg-slate-50 border border-slate-200 text-xs text-slate-900 rounded px-2.5 py-1.5 focus:outline-none focus:border-[#38BDF8]"
+                className="bg-slate-50 dark:bg-[#090E1A] border border-slate-200 dark:border-[#263554] text-xs text-slate-900 dark:text-white rounded px-2.5 py-1.5 focus:outline-none focus:border-[#38BDF8]"
               >
                 <option value="newest">Mới Nhất</option>
                 <option value="popular">Phổ Biến Nhất</option>
@@ -362,13 +362,13 @@ function MarketplaceContent() {
           {mobileFilterOpen && (
             <div className="fixed inset-0 z-50 lg:hidden flex justify-end bg-black/75 backdrop-blur-sm">
               <div className="absolute inset-0" onClick={() => setMobileFilterOpen(false)} />
-              <div className="relative w-full max-w-xs bg-white h-[100dvh] overflow-y-auto p-5 space-y-5 z-10 pb-8">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                  <span className="text-sm font-bold text-slate-900">Bộ Lọc Tài Nguyên</span>
+              <div className="relative w-full max-w-xs bg-white dark:bg-[#0D1528] h-[100dvh] overflow-y-auto p-5 space-y-5 z-10 pb-8">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#263554] pb-3">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white">Bộ Lọc Tài Nguyên</span>
                   <button
                     type="button"
                     onClick={() => setMobileFilterOpen(false)}
-                    className="p-1 text-slate-500 hover:text-slate-900"
+                    className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -380,7 +380,7 @@ function MarketplaceContent() {
                   className={`w-full px-3 py-2.5 rounded-xl border text-xs font-black flex items-center justify-between ${
                     flashSaleOnly
                       ? "bg-gradient-to-r from-rose-500 to-orange-500 text-white border-rose-400"
-                      : "bg-rose-500/10 border-rose-500/30 text-rose-600"
+                      : "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400"
                   }`}
                 >
                   <span className="flex items-center gap-1.5">
@@ -391,12 +391,12 @@ function MarketplaceContent() {
                 </button>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-mono text-slate-600 uppercase">Danh Mục</label>
+                  <label className="block text-xs font-mono text-slate-600 dark:text-slate-400 uppercase">Danh Mục</label>
                   <button
                     type="button"
                     onClick={() => { setSelectedCategory("all"); setPage(1); setMobileFilterOpen(false); }}
                     className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold ${
-                      selectedCategory === "all" ? "bg-sky-500 text-white" : "bg-slate-100 text-slate-700"
+                      selectedCategory === "all" ? "bg-sky-500 text-white" : "bg-slate-100 dark:bg-[#162036] text-slate-700 dark:text-slate-200"
                     }`}
                   >
                     Tất Cả Danh Mục
@@ -407,7 +407,7 @@ function MarketplaceContent() {
                       type="button"
                       onClick={() => { setSelectedCategory(c.slug); setPage(1); setMobileFilterOpen(false); }}
                       className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex justify-between ${
-                        selectedCategory === c.slug ? "bg-sky-500 text-white" : "bg-slate-100 text-slate-700"
+                        selectedCategory === c.slug ? "bg-sky-500 text-white" : "bg-slate-100 dark:bg-[#162036] text-slate-700 dark:text-slate-200"
                       }`}
                     >
                       <span>{c.name}</span>
@@ -416,8 +416,8 @@ function MarketplaceContent() {
                   ))}
                 </div>
 
-                <div className="space-y-2 border-t border-slate-200 pt-3">
-                  <label className="block text-xs font-mono text-slate-600 uppercase">Mức Giá</label>
+                <div className="space-y-2 border-t border-slate-200 dark:border-[#263554] pt-3">
+                  <label className="block text-xs font-mono text-slate-600 dark:text-slate-400 uppercase">Mức Giá</label>
                   <div className="grid grid-cols-3 gap-1.5 text-xs">
                     {[
                       { k: "all", l: "Tất Cả" },
@@ -429,7 +429,7 @@ function MarketplaceContent() {
                         type="button"
                         onClick={() => { setIsFree(opt.k); setPage(1); }}
                         className={`py-2 rounded-lg font-bold border ${
-                          isFree === opt.k ? "bg-sky-500 text-white border-sky-500" : "bg-slate-50 text-slate-700 border-slate-200"
+                          isFree === opt.k ? "bg-sky-500 text-white border-sky-500" : "bg-slate-50 dark:bg-[#090E1A] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#263554]"
                         }`}
                       >
                         {opt.l}
@@ -438,11 +438,11 @@ function MarketplaceContent() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-200">
+                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-200 dark:border-[#263554]">
                   <button
                     type="button"
                     onClick={() => { handleResetFilters(); setMobileFilterOpen(false); }}
-                    className="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs"
+                    className="py-2.5 rounded-xl bg-slate-100 dark:bg-[#162036] text-slate-700 dark:text-slate-200 font-bold text-xs"
                   >
                     Đặt Lại
                   </button>
@@ -462,13 +462,13 @@ function MarketplaceContent() {
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {[...Array(6)].map((_, i) => (
-                <div key={i} className="aspect-[4/3] rounded-lg bg-white/95 border border-slate-200 animate-pulse" />
+                <div key={i} className="aspect-[4/3] rounded-lg bg-white/95 dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] animate-pulse" />
               ))}
             </div>
           ) : products.length === 0 ? (
-            <div className="py-20 text-center rounded-lg bg-white/95 border border-slate-200 space-y-3">
-              <p className="text-sm font-semibold text-slate-900">Không tìm thấy tài nguyên phù hợp</p>
-              <p className="text-xs text-slate-600">Thử điều chỉnh lại bộ lọc hoặc từ khóa tìm kiếm của bạn.</p>
+            <div className="py-20 text-center rounded-lg bg-white/95 dark:bg-[#0D1528] border border-slate-200 dark:border-[#263554] space-y-3">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Không tìm thấy tài nguyên phù hợp</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300">Thử điều chỉnh lại bộ lọc hoặc từ khóa tìm kiếm của bạn.</p>
               <button
                 onClick={handleResetFilters}
                 className="px-4 py-1.5 rounded bg-[#38BDF8] text-[#0B111E] text-xs font-semibold hover:bg-[#0EA5E9]"
@@ -492,21 +492,21 @@ function MarketplaceContent() {
 
           {/* Điều Hướng Phân Trang */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-3 pt-6 border-t border-slate-200 text-xs font-mono">
+            <div className="flex items-center justify-center gap-3 pt-6 border-t border-slate-200 dark:border-[#263554] text-xs font-mono">
               <button
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
-                className="px-3 py-1.5 rounded border border-slate-200 bg-white/95 text-slate-900 disabled:opacity-30 hover:border-blue-400"
+                className="px-3 py-1.5 rounded border border-slate-200 dark:border-[#263554] bg-white/95 dark:bg-[#0D1528] text-slate-900 dark:text-white disabled:opacity-30 hover:border-blue-400"
               >
                 Trang Trước
               </button>
-              <span className="text-slate-600">
+              <span className="text-slate-600 dark:text-slate-300">
                 Trang {page} trên {totalPages}
               </span>
               <button
                 disabled={page >= totalPages}
                 onClick={() => setPage(page + 1)}
-                className="px-3 py-1.5 rounded border border-slate-200 bg-white/95 text-slate-900 disabled:opacity-30 hover:border-blue-400"
+                className="px-3 py-1.5 rounded border border-slate-200 dark:border-[#263554] bg-white/95 dark:bg-[#0D1528] text-slate-900 dark:text-white disabled:opacity-30 hover:border-blue-400"
               >
                 Trang Sau
               </button>
@@ -523,7 +523,7 @@ function MarketplaceContent() {
 
 export default function MarketplacePage() {
   return (
-    <Suspense fallback={<div className="max-w-7xl mx-auto px-4 py-12 text-xs text-slate-600">Đang tải danh mục tài nguyên...</div>}>
+    <Suspense fallback={<div className="max-w-7xl mx-auto px-4 py-12 text-xs text-slate-600 dark:text-slate-300">Đang tải danh mục tài nguyên...</div>}>
       <MarketplaceContent />
     </Suspense>
   );

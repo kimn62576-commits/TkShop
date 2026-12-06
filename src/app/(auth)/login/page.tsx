@@ -219,7 +219,7 @@ export default function LoginPage() {
         </div>
 
         {/* Chân Trang Nhỏ */}
-        <p className="mt-8 text-center text-xs text-slate-600">
+        <p className="mt-8 text-center text-xs text-slate-400">
           © {new Date().getFullYear()} TKSHOP.VN. BẢO MẬT SSL 256-BIT CHUẨN QUỐC TẾ.
         </p>
 
