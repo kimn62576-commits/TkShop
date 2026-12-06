@@ -1,13 +1,54 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { 
   PhoneCall, Clock, MessageCircle, ShieldCheck, Download, 
-  RefreshCw, QrCode, Mail, Send, ExternalLink 
+  RefreshCw, QrCode, Mail, Send, ExternalLink, Handshake, BadgeCheck
 } from "lucide-react";
+import { DEFAULT_PARTNERS_CONFIG, PartnersConfig } from "@/lib/partner-shared";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 export default function Footer() {
+  const [partnersConfig, setPartnersConfig] = useState<PartnersConfig>(
+    DEFAULT_PARTNERS_CONFIG
+  );
+
+  const loadPartners = useCallback(async () => {
+    try {
+      const res = await fetch("/api/partners", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && Array.isArray(data.partners)) {
+        setPartnersConfig({
+          enabled: Boolean(data.enabled),
+          eyebrow: data.eyebrow || DEFAULT_PARTNERS_CONFIG.eyebrow,
+          heading: data.heading || DEFAULT_PARTNERS_CONFIG.heading,
+          subheading: data.subheading || "",
+          showInFooter:
+            data.showInFooter === undefined ? true : Boolean(data.showInFooter),
+          partners: data.partners,
+          updatedAt: data.updatedAt,
+        });
+      }
+    } catch {
+      // Keep default/previous partner state on network error
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPartners();
+  }, [loadPartners]);
+
+  useRealtimeSync(loadPartners, {
+    intervalMs: 45000,
+    topics: ["partners"],
+  });
+
+  const activeFooterPartners =
+    partnersConfig.enabled && partnersConfig.showInFooter
+      ? partnersConfig.partners.filter((partner) => partner.isActive)
+      : [];
   return (
     <footer className="bg-white/95 dark:bg-[#070C16] border-t border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs mt-16 shadow-sm transition-colors duration-300">
       
@@ -271,6 +312,79 @@ export default function Footer() {
           </div>
 
         </div>
+
+        {/* Với Sự Hợp Tác Của (Đồng bộ từ Admin) */}
+        {activeFooterPartners.length > 0 && (
+          <div className="mt-10 pt-6 border-t border-slate-200 dark:border-slate-800/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-sky-100 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400">
+                <Handshake className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                  {partnersConfig.eyebrow || "ĐỐI TÁC ĐỒNG HÀNH"}
+                </div>
+                <div className="text-xs font-black text-slate-900 dark:text-white">
+                  {partnersConfig.heading || "Với Sự Hợp Tác Của"}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {activeFooterPartners.map((partner) => {
+                const pillContent = (
+                  <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0D1528] border border-slate-200 dark:border-slate-800 hover:border-sky-400 dark:hover:border-sky-500/50 transition-colors">
+                    {partner.avatarUrl && (
+                      <img
+                        src={partner.avatarUrl}
+                        alt={partner.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-7 h-7 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                      />
+                    )}
+                    <div className="leading-tight">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
+                          {partner.name}
+                        </span>
+                        <BadgeCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                      </div>
+                      {partner.roleBadge && (
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {partner.roleBadge}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+
+                if (!partner.linkUrl) {
+                  return <div key={partner.id}>{pillContent}</div>;
+                }
+
+                const isExternal =
+                  partner.linkUrl.startsWith("http://") ||
+                  partner.linkUrl.startsWith("https://");
+
+                return isExternal ? (
+                  <a
+                    key={partner.id}
+                    href={partner.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {pillContent}
+                  </a>
+                ) : (
+                  <Link key={partner.id} href={partner.linkUrl}>
+                    {pillContent}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Địa chỉ & Bản quyền */}
         <div className="pt-8 mt-8 border-t border-slate-200 dark:border-slate-800 text-center text-slate-500 dark:text-slate-400 text-[11px] space-y-1">

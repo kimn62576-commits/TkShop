@@ -40,6 +40,7 @@ import {
   Image as ImageIcon,
   Layers,
   Sparkles,
+  Handshake,
 } from "lucide-react";
 
 interface AdminAuthState {
@@ -68,6 +69,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/bundles": "Combo Mua Gói (Bundle)",
   "/admin/gacha": "Custom Vòng Quay & Pack Model",
   "/admin/banners": "Quản Lý Banner Quảng Cáo",
+  "/admin/partners": "Đối Tác & Hợp Tác",
   "/admin/news": "Tin Tức & Changelog CMS",
   "/admin/orders": "Đơn Hàng & Hoàn Tiền",
   "/admin/users": "Người Dùng & Phân Quyền RBAC",
@@ -561,6 +563,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin/sellers", label: "Seller & Chi Trả 80/20", icon: Store },
         { href: "/admin/categories", label: "Danh Mục Tài Nguyên", icon: FolderTree },
         { href: "/admin/banners", label: "Quản Lý Banner", icon: ImageIcon },
+        { href: "/admin/partners", label: "Đối Tác & Hợp Tác", icon: Handshake },
         { href: "/admin/news", label: "Tin Tức & Changelog", icon: Newspaper },
         { href: "/admin/orders", label: "Đơn Hàng & Hoàn Tiền", icon: ShoppingBag },
       ],

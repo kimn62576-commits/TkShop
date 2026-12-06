@@ -13,13 +13,23 @@ import FlashSaleSection from "@/components/home/FlashSaleSection";
 import PromoBannerStrip from "@/components/home/PromoBannerStrip";
 import BundleShowcase from "@/components/home/BundleShowcase";
 import GachaTeaserSection from "@/components/home/GachaTeaserSection";
+import PartnersShowcaseSection from "@/components/home/PartnersShowcaseSection";
+import { getPartnersConfig } from "@/lib/partner-service";
 
 export const revalidate = 30;
 
 export default async function HomePage() {
   const now = new Date();
-  const [categories, featuredProducts, flashSaleProducts, banners, bundles, articles, gacha] =
-    await Promise.all([
+  const [
+    categories,
+    featuredProducts,
+    flashSaleProducts,
+    banners,
+    bundles,
+    articles,
+    gacha,
+    partnersState,
+  ] = await Promise.all([
       prisma.productCategory.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: "asc" },
@@ -55,6 +65,7 @@ export default async function HomePage() {
       getActiveBundles(),
       getPublishedNewsArticles(),
       getGachaConfigs(),
+      getPartnersConfig(),
     ]);
 
   return (
@@ -101,6 +112,9 @@ export default async function HomePage() {
 
       {/* 05. TIN TỨC & CẨM NANG ROBLOX STUDIO */}
       <HomeNewsSection articles={articles} />
+
+      {/* 05B. VỚI SỰ HỢP TÁC CỦA (ĐỐI TÁC ĐỒNG HÀNH) */}
+      <PartnersShowcaseSection initialConfig={partnersState.config} />
 
       {/* 06. CÂU HỎI THƯỜNG GẶP */}
       <HomeFAQ />
