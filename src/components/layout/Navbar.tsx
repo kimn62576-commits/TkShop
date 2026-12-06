@@ -163,17 +163,21 @@ export default function Navbar() {
       </div>
 
       {/* 03. THANH HEADER ĐIỀU HƯỚNG CHÍNH */}
-      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0B111E]/95 backdrop-blur-xl border-b border-slate-200/90 dark:border-[#1E2B48] shadow-sm dark:shadow-2xl shadow-black/50 transition-colors duration-300">
+      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0B111E]/95 md:backdrop-blur-md border-b border-slate-200/90 dark:border-[#1E2B48] shadow-sm dark:shadow-2xl shadow-black/50 transition-colors duration-300">
         <div className="max-w-6xl xl:max-w-7xl mx-auto px-2 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1 sm:gap-3">
           
-          {/* Logo TKSHOP.VN Hoạt Họa */}
+          {/* Logo TKSHOP.VN (Static PNG trên mobile để chống OOM WebKit, animated WebP trên desktop) */}
           <Link href="/" className="flex items-center gap-2 flex-shrink-0 group min-w-0">
             <div className="relative h-7 sm:h-10 flex items-center transition-transform duration-200 group-hover:scale-105">
-              <img
-                src="/tkshop-logo-animated-sm.webp"
-                alt="TKSHOP.VN"
-                className="h-6 sm:h-9 w-auto object-contain drop-shadow-[0_0_12px_rgba(56,189,248,0.4)]"
-              />
+              <picture>
+                <source media="(min-width: 768px)" srcSet="/tkshop-logo-animated-sm.webp" />
+                <img
+                  src="/tkshop-logo.png"
+                  alt="TKSHOP.VN"
+                  decoding="async"
+                  className="h-6 sm:h-9 w-auto object-contain drop-shadow-[0_0_12px_rgba(56,189,248,0.4)]"
+                />
+              </picture>
             </div>
             <div className="hidden sm:flex flex-col border-l border-slate-300 dark:border-slate-700/80 pl-2.5">
               <span className="font-black text-xs tracking-wider uppercase text-sky-600 dark:text-sky-400">

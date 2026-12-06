@@ -77,11 +77,13 @@ export default function HomeNewsSection({
                 <img
                   src={article.imageUrl}
                   alt={article.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                 />
                 
                 <div className="absolute top-3 left-3">
-                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider backdrop-blur-md ${getCategoryBadgeClass(article.category)}`}>
+                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border uppercase tracking-wider md:backdrop-blur-md ${getCategoryBadgeClass(article.category)}`}>
                     {article.category}
                   </span>
                 </div>

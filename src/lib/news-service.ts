@@ -122,7 +122,10 @@ function mapDbArticle(row: any): PublicNewsArticle {
     author: {
       name: row.authorName || "TKSHOP Team",
       role: row.authorRole || "Ban Quản Trị @ TKSHOP.VN",
-      avatar: row.authorAvatar || "/tkshop-logo-animated-sm.webp",
+      avatar:
+        row.authorAvatar && !row.authorAvatar.includes("tkshop-logo-animated")
+          ? row.authorAvatar
+          : "/tkshop-logo.png",
     },
     imageUrl: row.imageUrl || "/news/studio-beginner.jpg",
     tags: Array.isArray(parsedTags) ? parsedTags : [],

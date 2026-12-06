@@ -64,6 +64,7 @@ export default function PromoBannerStrip({ banners }: { banners: PublicBanner[] 
               <img
                 src={b.imageUrl}
                 alt={b.title}
+                decoding="async"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-transparent" />

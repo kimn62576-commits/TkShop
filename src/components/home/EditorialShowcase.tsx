@@ -140,7 +140,7 @@ export default function EditorialShowcase({ products, categories }: EditorialSho
                   <span className="px-3 py-1 rounded-full bg-sky-500 text-slate-950 text-[10px] font-mono font-black uppercase tracking-wider shadow-md">
                     ★ TIÊU ĐIỂM TUẦN
                   </span>
-                  <span className="px-3 py-1 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/20 text-white text-[10px] font-mono font-bold">
+                  <span className="px-3 py-1 rounded-full bg-slate-950/80 md:backdrop-blur-md border border-white/20 text-white text-[10px] font-mono font-bold">
                     {heroAsset.category?.name || "Roblox Asset"}
                   </span>
                 </div>
@@ -198,7 +198,7 @@ export default function EditorialShowcase({ products, categories }: EditorialSho
                       maxRatio={2.0}
                       imgClassName="group-hover:scale-105 transition-transform duration-500"
                     >
-                      <span className="absolute bottom-1.5 left-1.5 z-10 px-2 py-0.5 rounded-md bg-slate-950/80 backdrop-blur-md text-[9px] font-mono font-bold text-sky-400">
+                      <span className="absolute bottom-1.5 left-1.5 z-10 px-2 py-0.5 rounded-md bg-slate-950/80 md:backdrop-blur-md text-[9px] font-mono font-bold text-sky-400">
                         {asset.fileFormat || ".rbxm"}
                       </span>
                     </AdaptiveAspectImage>
@@ -256,7 +256,7 @@ export default function EditorialShowcase({ products, categories }: EditorialSho
                   maxRatio={2.05}
                   imgClassName="group-hover:scale-[1.03] transition-transform duration-500"
                 >
-                  <span className="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md text-sky-400 text-[10px] font-mono font-bold border border-white/10">
+                  <span className="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-slate-950/80 md:backdrop-blur-md text-sky-400 text-[10px] font-mono font-bold border border-white/10">
                     {asset.fileFormat || ".rbxm"}
                   </span>
                 </AdaptiveAspectImage>

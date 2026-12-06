@@ -7,18 +7,23 @@ import { formatVND } from "@/lib/utils";
 import type { ModelPack, WheelConfig } from "@/lib/gacha-service";
 
 interface GachaTeaserSectionProps {
-  wheel: WheelConfig;
-  packs: ModelPack[];
+  wheel: Pick<WheelConfig, "enabled" | "freeTicketOnCheckin">;
+  packs: Array<
+    Pick<ModelPack, "id" | "name" | "price" | "isActive"> & {
+      items?: Array<{ id: string }>;
+      itemCount?: number;
+    }
+  >;
 }
 
 export default function GachaTeaserSection({ wheel, packs }: GachaTeaserSectionProps) {
-  const activePacks = packs.filter((p) => p.isActive && p.items.length > 0);
+  const activePacks = packs.filter((p) => p.isActive && (p.itemCount ?? p.items?.length ?? 0) > 0);
   if (!wheel.enabled && activePacks.length === 0) return null;
 
   return (
     <section className="rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#17213D] to-[#0B1224] border border-amber-400/35 p-5 sm:p-7 shadow-xl relative overflow-hidden">
-      <div className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-amber-500/15 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-16 -left-16 w-64 h-64 rounded-full bg-sky-500/15 blur-3xl" />
+      <div className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.16)_0%,transparent_70%)]" />
+      <div className="pointer-events-none absolute -bottom-16 -left-16 w-64 h-64 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.16)_0%,transparent_70%)]" />
 
       <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2.5 max-w-2xl">

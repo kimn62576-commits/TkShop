@@ -129,11 +129,16 @@ export default function Footer() {
           {/* Cột 1: Thông tin thương hiệu & Chủ Shop */}
           <div className="space-y-3">
             <Link href="/" className="inline-block">
-              <img
-                src="/tkshop-logo-animated-sm.webp"
-                alt="TKSHOP.VN Logo"
-                className="h-10 w-auto object-contain"
-              />
+              <picture>
+                <source media="(min-width: 768px)" srcSet="/tkshop-logo-animated-sm.webp" />
+                <img
+                  src="/tkshop-logo.png"
+                  alt="TKSHOP.VN Logo"
+                  loading="lazy"
+                  decoding="async"
+                  className="h-10 w-auto object-contain"
+                />
+              </picture>
             </Link>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               TKSHOP.VN — Shop Model Roblox Uy Tín Giá Rẻ Số 1 Việt Nam. Cung Cấp Model ACS, Script Luau, Bản Đồ RPG Chất Lượng Cao.

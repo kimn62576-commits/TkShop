@@ -104,7 +104,7 @@ export default function RootLayout({
             <AtmosphericBackground />
 
             {/* Nội Dung Trang Web Nằm Nổi Phía Trên */}
-            <div className="relative z-10 flex flex-col min-h-[100dvh] w-full overflow-x-clip">
+            <div className="relative z-10 flex flex-col min-h-screen w-full overflow-x-clip">
               {children}
             </div>
           </SmoothScroll>

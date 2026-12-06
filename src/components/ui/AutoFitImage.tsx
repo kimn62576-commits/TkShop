@@ -150,21 +150,16 @@ export function AutoFitGalleryImage({
       <div
         style={box ? { width: box.frameW, height: box.frameH } : undefined}
         className={`relative max-w-full inline-flex items-center justify-center overflow-hidden transition-[width,height] duration-200 ${
-          needsSideFill ? "bg-slate-950" : "bg-transparent"
+          needsSideFill
+            ? "bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900"
+            : "bg-transparent"
         } ${frameClassName}`}
       >
-        {needsSideFill && (
-          <img
-            src={src}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-40 pointer-events-none select-none"
-          />
-        )}
         <img
           ref={imgRef}
           src={src}
           alt={alt}
+          decoding="async"
           onLoad={handleLoad}
           style={box ? { width: box.boxW, height: box.boxH } : undefined}
           className={`relative z-10 block select-none ${
@@ -214,21 +209,17 @@ export function AdaptiveAspectImage({
     <div
       style={{ aspectRatio: `${frameRatio.toFixed(4)}` }}
       className={`relative w-full overflow-hidden ${
-        isOutlier ? "bg-slate-950" : "bg-transparent"
+        isOutlier
+          ? "bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900"
+          : "bg-transparent"
       } ${containerClassName}`}
     >
-      {isOutlier && (
-        <img
-          src={src}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-35 pointer-events-none select-none"
-        />
-      )}
       <img
         ref={imgRef}
         src={src}
         alt={alt}
+        loading="lazy"
+        decoding="async"
         onLoad={handleLoad}
         className={`relative z-[1] w-full h-full object-contain block ${imgClassName}`}
       />

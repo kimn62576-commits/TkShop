@@ -14,15 +14,19 @@ export default function FloatingShopBadge() {
       <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end">
         {/* Panel Hộp Thoại Nhanh */}
         {isOpen && (
-          <div className="mb-3 w-[calc(100vw-1.5rem)] max-w-xs sm:w-80 rounded-xl bg-slate-100/95 border border-slate-200 shadow-2xl p-4 backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200">
-            {/* Header với Animated Logo */}
+          <div className="mb-3 w-[calc(100vw-1.5rem)] max-w-xs sm:w-80 rounded-xl bg-slate-100/95 border border-slate-200 shadow-2xl p-4 md:backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200">
+            {/* Header với Logo */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2">
-                <img
-                  src="/tkshop-logo-animated.webp"
-                  alt="TKSHOP.VN Animation"
-                  className="h-8 w-auto object-contain drop-shadow-[0_2px_10px_rgba(139,158,255,0.35)]"
-                />
+                <picture>
+                  <source media="(min-width: 768px)" srcSet="/tkshop-logo-animated.webp" />
+                  <img
+                    src="/tkshop-logo.png"
+                    alt="TKSHOP.VN"
+                    decoding="async"
+                    className="h-8 w-auto object-contain drop-shadow-[0_2px_10px_rgba(139,158,255,0.35)]"
+                  />
+                </picture>
               </div>
               <button
                 onClick={() => setIsOpen(false)}

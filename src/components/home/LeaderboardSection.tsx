@@ -53,7 +53,7 @@ export default function LeaderboardSection() {
   const rest = topUsers.slice(3, 7);
 
   return (
-    <section className="bg-white/95 dark:bg-[#0D1528]/95 rounded-2xl border border-slate-200/80 dark:border-sky-500/20 shadow-sm dark:shadow-xl backdrop-blur-md text-slate-900 dark:text-white overflow-hidden">
+    <section className="bg-white/95 dark:bg-[#0D1528]/95 rounded-2xl border border-slate-200/80 dark:border-sky-500/20 shadow-sm dark:shadow-xl md:backdrop-blur-md text-slate-900 dark:text-white overflow-hidden">
 
       {/* ── HEADER ── */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800/80 bg-gradient-to-r from-amber-500/5 via-transparent to-transparent">

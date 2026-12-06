@@ -35,8 +35,14 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [topUsers, setTopUsers] = useState<TopDepositor[]>(FALLBACK_TOP_5);
+  const [isDesktopPointer, setIsDesktopPointer] = useState(false);
 
-  // Hiệu ứng chuột 3D Tilt mượt mà cho Banner
+  useEffect(() => {
+    const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    setIsDesktopPointer(fine);
+  }, []);
+
+  // Hiệu ứng chuột 3D Tilt mượt mà cho Banner (chỉ bật trên desktop có chuột)
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
 
@@ -50,6 +56,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
   });
 
   const handleBannerMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDesktopPointer) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const xPct = (e.clientX - rect.left) / rect.width - 0.5;
     const yPct = (e.clientY - rect.top) / rect.height - 0.5;
@@ -58,6 +65,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
   };
 
   const handleBannerMouseLeave = () => {
+    if (!isDesktopPointer) return;
     mouseX.set(0);
     mouseY.set(0);
   };
@@ -115,8 +123,8 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
       ref={containerRef}
       className="relative pt-2 sm:pt-4 pb-8 overflow-hidden select-none"
     >
-      {/* 01. AMBIENT GLOW TẠO CHIỀU SÂU */}
-      <div className="absolute top-12 left-1/2 -translate-x-1/2 w-[720px] h-[340px] bg-gradient-to-r from-sky-500/15 via-blue-600/15 to-amber-500/12 rounded-full blur-[140px] pointer-events-none -z-10" />
+      {/* 01. AMBIENT GLOW TẠO CHIỀU SÂU (Dùng radial-gradient thay vì blur-[140px] để không tràn GPU iOS) */}
+      <div className="hidden md:block absolute top-8 left-1/2 -translate-x-1/2 w-[720px] h-[340px] bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.16),rgba(37,99,235,0.12)_48%,transparent_72%)] pointer-events-none -z-10" />
 
       <div className="space-y-5 sm:space-y-6">
 
@@ -127,7 +135,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] as const }}
           className="flex items-center justify-between flex-wrap gap-2 px-1"
         >
-          <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full bg-slate-900/5 dark:bg-white/5 border border-slate-300/80 dark:border-white/10 backdrop-blur-md shadow-xs text-[11px] font-bold tracking-wide uppercase text-slate-700 dark:text-slate-300">
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full bg-slate-900/5 dark:bg-white/5 border border-slate-300/80 dark:border-white/10 md:backdrop-blur-md shadow-xs text-[11px] font-bold tracking-wide uppercase text-slate-700 dark:text-slate-300">
             <img src="/gifs/roblox-cube.gif" alt="Roblox Cube" className="w-5 h-5 object-contain" />
             <span>HỆ THỐNG MODEL ROBLOX STUDIO CHÍNH HÃNG • TỰ ĐỘNG 24/7</span>
           </div>
@@ -209,16 +217,20 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
             </button>
           </div>
 
-          {/* CỘT PHẢI (~70-72% WIDTH): BANNER TKSHOP VỚI HIỆU ỨNG 3D TILT, CHIP HOLOGRAPHIC & NÚT TRUY CẬP */}
+          {/* CỘT PHẢI (~70-72% WIDTH): BANNER TKSHOP VỚI HIỆU ỨNG 3D TILT (DESKTOP), CHIP HOLOGRAPHIC & NÚT TRUY CẬP */}
           <motion.div
-            style={{
-              rotateX,
-              rotateY,
-              transformPerspective: 1200,
-            }}
+            style={
+              isDesktopPointer
+                ? {
+                    rotateX,
+                    rotateY,
+                    transformPerspective: 1200,
+                  }
+                : undefined
+            }
             onMouseMove={handleBannerMouseMove}
             onMouseLeave={handleBannerMouseLeave}
-            className="lg:col-span-8 xl:col-span-9 relative rounded-2xl overflow-hidden border-2 border-slate-200/90 dark:border-sky-500/30 shadow-md group bg-slate-950 flex flex-col justify-center aspect-[16/9] sm:aspect-auto sm:min-h-[330px] transition-all duration-300 hover:border-sky-400/60 hover:shadow-[0_0_35px_rgba(56,189,248,0.25)] will-change-transform"
+            className="lg:col-span-8 xl:col-span-9 relative rounded-2xl overflow-hidden border-2 border-slate-200/90 dark:border-sky-500/30 shadow-md group bg-slate-950 flex flex-col justify-center aspect-[16/9] sm:aspect-auto sm:min-h-[330px] transition-all duration-300 hover:border-sky-400/60 hover:shadow-[0_0_35px_rgba(56,189,248,0.25)]"
           >
             <Link
               href="/marketplace"
@@ -229,6 +241,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
               <img
                 src="/tkshop-hero-banner.png"
                 alt="TKSHOP.VN - Shop Model Roblox Giá Rẻ Uy Tín"
+                decoding="async"
                 className="w-full h-full object-contain sm:object-cover object-center group-hover:scale-[1.025] transition-transform duration-700 ease-out"
               />
               
@@ -237,53 +250,57 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
               <div className="absolute inset-0 ring-1 ring-inset ring-white/15 rounded-2xl pointer-events-none" />
 
               {/* Tia sáng quét nhẹ qua banner khi hover (Shimmer Beam Animation) */}
-              <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />
+              <div className="hidden md:block absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />
 
-              {/* 3 CHIP HOLOGRAPHIC NỔI 3D TRÊN BANNER */}
-              {/* Chip 1: ACS 2.5 Engine (Góc trên bên trái) */}
-              <motion.div
-                animate={{ y: [-3, 3, -3] }}
-                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="hidden sm:flex absolute top-3 left-3 sm:top-4 sm:left-4 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-xl border border-sky-400/50 text-white text-[10px] sm:text-[11px] font-bold items-center gap-2 shadow-xl shadow-black/60 pointer-events-none"
-              >
-                <div className="w-5 h-5 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center flex-shrink-0">
-                  <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />
-                </div>
-                <div>
-                  <span className="block text-white leading-tight font-black text-[11px]">ACS Combat v2.5</span>
-                  <span className="text-[8px] sm:text-[9px] text-emerald-400 leading-none">Lock 60 FPS • Sẵn Sàng</span>
-                </div>
-              </motion.div>
+              {/* 3 CHIP HOLOGRAPHIC NỔI 3D TRÊN BANNER (Chỉ render trên desktop có chuột để tiết kiệm GPU WebKit iOS) */}
+              {isDesktopPointer && (
+                <>
+                  {/* Chip 1: ACS 2.5 Engine (Góc trên bên trái) */}
+                  <motion.div
+                    animate={{ y: [-3, 3, -3] }}
+                    transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                    className="hidden sm:flex absolute top-3 left-3 sm:top-4 sm:left-4 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-sky-400/50 text-white text-[10px] sm:text-[11px] font-bold items-center gap-2 shadow-xl shadow-black/60 pointer-events-none"
+                  >
+                    <div className="w-5 h-5 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center flex-shrink-0">
+                      <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />
+                    </div>
+                    <div>
+                      <span className="block text-white leading-tight font-black text-[11px]">ACS Combat v2.5</span>
+                      <span className="text-[8px] sm:text-[9px] text-emerald-400 leading-none">Lock 60 FPS • Sẵn Sàng</span>
+                    </div>
+                  </motion.div>
 
-              {/* Chip 2: Token Chống Leak File (Góc dưới bên trái, trên thanh slider) */}
-              <motion.div
-                animate={{ y: [3, -3, 3] }}
-                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
-                className="hidden sm:flex absolute bottom-9 left-4 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-xl border border-emerald-400/50 text-white text-[11px] font-bold items-center gap-2 shadow-xl shadow-black/60 pointer-events-none"
-              >
-                <div className="w-5 h-5 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <span className="block text-white leading-tight font-black text-[11px]">Chống Leak File</span>
-                  <span className="text-[9px] text-slate-300 leading-none">Mã hóa ID người mua</span>
-                </div>
-              </motion.div>
+                  {/* Chip 2: Token Chống Leak File */}
+                  <motion.div
+                    animate={{ y: [3, -3, 3] }}
+                    transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+                    className="hidden sm:flex absolute bottom-9 left-4 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-emerald-400/50 text-white text-[11px] font-bold items-center gap-2 shadow-xl shadow-black/60 pointer-events-none"
+                  >
+                    <div className="w-5 h-5 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <span className="block text-white leading-tight font-black text-[11px]">Chống Leak File</span>
+                      <span className="text-[9px] text-slate-300 leading-none">Mã hóa ID người mua</span>
+                    </div>
+                  </motion.div>
 
-              {/* Chip 3: VietQR Auto 3s (Góc trên bên phải) */}
-              <motion.div
-                animate={{ y: [-3, 3, -3] }}
-                transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-                className="hidden sm:flex absolute top-3 right-3 sm:top-4 sm:right-4 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-xl border border-amber-400/50 text-white text-[11px] font-bold items-center gap-2 shadow-xl shadow-black/60 pointer-events-none"
-              >
-                <div className="w-5 h-5 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center flex-shrink-0">
-                  <Cpu className="w-3.5 h-3.5" />
-                </div>
-                <div>
-                  <span className="block text-amber-300 leading-tight font-black text-[11px]">VietQR Auto 3s</span>
-                  <span className="text-[9px] text-emerald-300 leading-none">Khuyến mãi nạp +20%</span>
-                </div>
-              </motion.div>
+                  {/* Chip 3: VietQR Auto 3s */}
+                  <motion.div
+                    animate={{ y: [-3, 3, -3] }}
+                    transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+                    className="hidden sm:flex absolute top-3 right-3 sm:top-4 sm:right-4 px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-amber-400/50 text-white text-[11px] font-bold items-center gap-2 shadow-xl shadow-black/60 pointer-events-none"
+                  >
+                    <div className="w-5 h-5 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center flex-shrink-0">
+                      <Cpu className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <span className="block text-amber-300 leading-tight font-black text-[11px]">VietQR Auto 3s</span>
+                      <span className="text-[9px] text-emerald-300 leading-none">Khuyến mãi nạp +20%</span>
+                    </div>
+                  </motion.div>
+                </>
+              )}
 
               {/* NÚT "TRUY CẬP NGAY →" NỔI BẬT GÓC DƯỚI PHẢI */}
               <div className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 pointer-events-none">
@@ -294,7 +311,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
               </div>
 
               {/* Slider Dots Indicator ở đáy chính giữa (chỉ sm+ để tránh đè chữ trên iPhone) */}
-              <div className="hidden sm:flex absolute bottom-3.5 left-1/2 -translate-x-1/2 items-center gap-1.5 bg-black/55 backdrop-blur-md px-3 py-1 rounded-full border border-white/20 pointer-events-none shadow-md">
+              <div className="hidden sm:flex absolute bottom-3.5 left-1/2 -translate-x-1/2 items-center gap-1.5 bg-black/55 md:backdrop-blur-md px-3 py-1 rounded-full border border-white/20 pointer-events-none shadow-md">
                 <span className="w-6 h-1.5 rounded-full bg-white shadow-sm" />
                 <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
                 <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
@@ -308,7 +325,7 @@ export default function EditorialHero({ onOpenDeposit }: EditorialHeroProps) {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] as const }}
-          className="bg-white/90 dark:bg-[#0E172A]/90 backdrop-blur-xl p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-[#1E2E4E] shadow-lg space-y-3"
+          className="bg-white/95 dark:bg-[#0E172A]/95 md:backdrop-blur-md p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-[#1E2E4E] shadow-lg space-y-3"
         >
           {/* Hàng 1: Ô Tìm Kiếm Asset Trực Tiếp và Nút CTA */}
           <div className="flex flex-col lg:flex-row items-center gap-3">

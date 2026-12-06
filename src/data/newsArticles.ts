@@ -46,7 +46,7 @@ export const NEWS_ARTICLES: NewsArticle[] = [
     author: {
       name: "Nguyễn Trọng Khang",
       role: "Lead Developer @ TKSHOP.VN",
-      avatar: "/tkshop-logo-animated-sm.webp"
+      avatar: "/tkshop-logo.png"
     },
     imageUrl: "/news/studio-beginner.jpg",
     tags: ["Roblox Studio", "Newbie", "Hướng dẫn", "Lộ trình", "Game Dev"],
@@ -122,7 +122,7 @@ export const NEWS_ARTICLES: NewsArticle[] = [
     author: {
       name: "Nguyễn Trọng Khang",
       role: "Lead Developer @ TKSHOP.VN",
-      avatar: "/tkshop-logo-animated-sm.webp"
+      avatar: "/tkshop-logo.png"
     },
     imageUrl: "/news/studio-scripting.jpg",
     tags: ["Luau Scripting", "Học Code", "Kinh Nghiệm", "Roblox Studio", "Gamedev"],
@@ -184,7 +184,7 @@ export const NEWS_ARTICLES: NewsArticle[] = [
     author: {
       name: "Nguyễn Trọng Khang",
       role: "Lead Developer @ TKSHOP.VN",
-      avatar: "/tkshop-logo-animated-sm.webp"
+      avatar: "/tkshop-logo.png"
     },
     imageUrl: "/news/studio-basics.jpg",
     tags: ["Kiến Thức Cốt Lõi", "Client Server", "Anchor", "Tối Ưu 60 FPS", "Roblox Luau"],
@@ -251,7 +251,7 @@ export const NEWS_ARTICLES: NewsArticle[] = [
     author: {
       name: "Nguyễn Trọng Khang",
       role: "Lead Developer @ TKSHOP.VN",
-      avatar: "/tkshop-logo-animated-sm.webp"
+      avatar: "/tkshop-logo.png"
     },
     imageUrl: "/news/payment-guide.jpg",
     tags: ["Nạp Tiền", "VietQR", "Khuyến Mãi +20%", "Thẻ Cào", "TKSHOP"],

@@ -55,20 +55,21 @@ export default function AtmosphericBackground() {
           {/* 01. Lớp Nền Đen Sâu Gaming Cyberpunk */}
           <div className="absolute inset-0 bg-[#060A14] transition-colors duration-700" />
 
-          {/* 02. Ảnh Nền với ánh sáng mờ huyền ảo */}
+          {/* 02. Ảnh Nền với ánh sáng dịu */}
           <div className="absolute inset-0 z-0">
             <img
               src="/tkshop-bg-anime.jpg"
               alt="TKSHOP.VN Background Dark"
+              decoding="async"
               style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover" }}
-              className="w-full h-full object-cover object-top opacity-20 filter blur-[1px] saturate-150 brightness-75 transition-opacity duration-700"
+              className="w-full h-full object-cover object-top opacity-20 brightness-75 transition-opacity duration-700"
             />
           </div>
 
-          {/* 03. Lớp phủ Gradient Tối Huyền Bí & Ánh Sáng Tỏa Cực Đẹp */}
+          {/* 03. Lớp phủ Gradient & Radial Glow nhẹ (tránh Gaussian blur offscreen trên iOS WebKit) */}
           <div className="absolute inset-0 bg-gradient-to-b from-[#090F1E]/90 via-[#060A14]/85 to-[#03060C]/95" />
-          <div className="absolute top-0 left-1/4 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute top-1/3 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute top-0 left-1/4 w-96 h-96 bg-[radial-gradient(circle,rgba(56,189,248,0.12)_0%,transparent_70%)] pointer-events-none" />
+          <div className="hidden md:block absolute top-1/3 right-1/4 w-96 h-96 bg-[radial-gradient(circle,rgba(168,85,247,0.12)_0%,transparent_70%)] pointer-events-none" />
         </>
       ) : (
         <>
@@ -80,13 +81,14 @@ export default function AtmosphericBackground() {
             <img
               src="/tkshop-bg-anime.jpg"
               alt="TKSHOP.VN Background Light"
+              decoding="async"
               style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover" }}
-              className="w-full h-full object-cover object-top opacity-35 filter blur-[0.6px] saturate-90 transition-opacity duration-700"
+              className="w-full h-full object-cover object-top opacity-35 transition-opacity duration-700"
             />
           </div>
 
-          {/* 03. Lớp Kính Mờ & Gradient Trắng/Xanh Nhẹ Tỏa Khắp Màn Hình */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/75 via-slate-50/45 to-[#F1F5F9]/85 backdrop-blur-[1px]" />
+          {/* 03. Gradient Trắng/Xanh Nhẹ Tỏa Khắp Màn Hình */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/75 via-slate-50/45 to-[#F1F5F9]/85" />
         </>
       )}
     </div>

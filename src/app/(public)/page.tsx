@@ -74,7 +74,19 @@ export default async function HomePage() {
       {bundles.length > 0 && <BundleShowcase bundles={bundles} />}
 
       {/* 01D. VÒNG QUAY MAY MẮN & MỞ PACK MODEL */}
-      <GachaTeaserSection wheel={gacha.wheel} packs={gacha.packs.packs} />
+      <GachaTeaserSection
+        wheel={{
+          enabled: gacha.wheel.enabled,
+          freeTicketOnCheckin: gacha.wheel.freeTicketOnCheckin,
+        }}
+        packs={gacha.packs.packs.map((pk) => ({
+          id: pk.id,
+          name: pk.name,
+          price: pk.price,
+          isActive: pk.isActive,
+          itemCount: pk.items.length,
+        }))}
+      />
 
       {/* 02. ASYMMETRIC CURATED BENTO SHOWCASE */}
       <EditorialShowcase products={featuredProducts as any} categories={categories as any} />

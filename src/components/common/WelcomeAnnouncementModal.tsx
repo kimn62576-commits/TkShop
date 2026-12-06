@@ -8,11 +8,19 @@ interface WelcomeAnnouncementModalProps {
 }
 
 export default function WelcomeAnnouncementModal({ onOpenDeposit }: WelcomeAnnouncementModalProps) {
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const seen = sessionStorage.getItem("tkshop_welcome_seen");
+      if (!seen) {
+        setIsOpen(true);
+      }
+    } catch {
+      setIsOpen(true);
+    }
     // Lắng nghe sự kiện để có thể mở lại bảng thông báo bất kỳ lúc nào từ thanh Menu
     const handleOpen = () => setIsOpen(true);
     window.addEventListener("openAnnouncementModal", handleOpen);
@@ -21,6 +29,11 @@ export default function WelcomeAnnouncementModal({ onOpenDeposit }: WelcomeAnnou
 
   const handleClose = () => {
     setIsOpen(false);
+    try {
+      sessionStorage.setItem("tkshop_welcome_seen", "1");
+    } catch {
+      // ignore storage errors
+    }
   };
 
   if (!mounted || !isOpen) return null;
@@ -35,10 +48,9 @@ export default function WelcomeAnnouncementModal({ onOpenDeposit }: WelcomeAnnou
         alignItems: "center",
         justifyContent: "center",
         padding: "16px",
-        backgroundColor: "rgba(0,0,0,0.65)",
-        backdropFilter: "blur(6px)",
+        backgroundColor: "rgba(0,0,0,0.72)",
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-in fade-in duration-200 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 md:backdrop-blur-sm animate-in fade-in duration-200 select-none"
       onClick={handleClose}
     >
       {/* Bảng Popup Thông Báo Gọn Gàng, Đúng Chuẩn Tỉ Lệ, Không AI Slop */}
