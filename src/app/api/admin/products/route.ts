@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
       include: {
         category: true,
         images: { orderBy: { sortOrder: "asc" } },
-        files: true,
+        files: { orderBy: [{ isLatest: "desc" }, { createdAt: "desc" }] },
         versions: true,
         seller: {
           select: {
@@ -77,7 +78,12 @@ export async function POST(req: NextRequest) {
       features,
       installationGuide,
       price,
+      extendedPrice,
       originalPrice,
+      flashSalePrice,
+      flashSaleEndsAt,
+      demoGameUrl,
+      previewVideoUrl,
       isFree,
       isFeatured,
       isTrending,
@@ -89,6 +95,8 @@ export async function POST(req: NextRequest) {
       thumbnailUrl,
       fileName,
       fileSize,
+      downloadUrl,
+      externalUrl,
       initialVersion,
       changelog,
     } = body;
@@ -113,7 +121,18 @@ export async function POST(req: NextRequest) {
           features: Array.isArray(features) ? JSON.stringify(features) : features || "[]",
           installationGuide: installationGuide || null,
           price: isFree ? 0 : Number(price || 0),
+          extendedPrice:
+            !isFree && extendedPrice !== undefined && extendedPrice !== null && extendedPrice !== ""
+              ? Number(extendedPrice)
+              : null,
           originalPrice: originalPrice ? Number(originalPrice) : null,
+          flashSalePrice:
+            !isFree && flashSalePrice !== undefined && flashSalePrice !== null && flashSalePrice !== ""
+              ? Number(flashSalePrice)
+              : null,
+          flashSaleEndsAt: flashSaleEndsAt ? new Date(flashSaleEndsAt) : null,
+          demoGameUrl: demoGameUrl || null,
+          previewVideoUrl: previewVideoUrl || null,
           discountPercent: originalPrice && price ? Math.round(((originalPrice - price) / originalPrice) * 100) : 0,
           isFree: !!isFree,
           isFeatured: !!isFeatured,
@@ -145,14 +164,21 @@ export async function POST(req: NextRequest) {
       }
 
       // Add File
-      const safeFileName = fileName || `${slug}.rbxm`;
+      const safeFileName = (fileName && String(fileName).trim()) || `${slug}${fileFormat || ".rbxm"}`;
+      const rawExternalUrl =
+        typeof downloadUrl === "string"
+          ? downloadUrl.trim()
+          : typeof externalUrl === "string"
+            ? externalUrl.trim()
+            : "";
       await tx.productFile.create({
         data: {
           productId: p.id,
           fileName: safeFileName,
-          fileSize: fileSize || "5.0 MB",
+          fileSize: (fileSize && String(fileSize).trim()) || "5.0 MB",
           fileFormat: fileFormat || ".rbxm",
           storagePath: `/storage/protected/products/${p.slug}/${safeFileName}`,
+          externalUrl: rawExternalUrl || null,
           version: initialVersion || "1.0.0",
           isLatest: true,
         },
@@ -179,6 +205,11 @@ export async function POST(req: NextRequest) {
       details: { title: product.title, price: product.price, slug: product.slug },
       ipAddress: req.headers.get("x-forwarded-for"),
     });
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/marketplace");
+    } catch {}
 
     return NextResponse.json({ success: true, product });
   } catch (error: any) {
@@ -208,6 +239,13 @@ export async function PUT(req: NextRequest) {
       flashSaleEndsAt,
       demoGameUrl,
       previewVideoUrl,
+      installationGuide,
+      fileFormat,
+      robloxVersion,
+      fileName,
+      fileSize,
+      downloadUrl,
+      externalUrl,
       isFree,
       isFeatured,
       isTrending,
@@ -338,6 +376,9 @@ export async function PUT(req: NextRequest) {
         }),
         ...(demoGameUrl !== undefined && { demoGameUrl: demoGameUrl || null }),
         ...(previewVideoUrl !== undefined && { previewVideoUrl: previewVideoUrl || null }),
+        ...(installationGuide !== undefined && { installationGuide: installationGuide || null }),
+        ...(fileFormat && { fileFormat }),
+        ...(robloxVersion && { robloxVersion }),
         ...(isFree !== undefined && { isFree }),
         ...(isFeatured !== undefined && { isFeatured }),
         ...(isTrending !== undefined && { isTrending }),
@@ -376,6 +417,65 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    // Cập nhật / bổ sung file tải về sản phẩm
+    const incomingUrl =
+      downloadUrl !== undefined
+        ? downloadUrl === null
+          ? null
+          : String(downloadUrl).trim() || null
+        : externalUrl !== undefined
+          ? externalUrl === null
+            ? null
+            : String(externalUrl).trim() || null
+          : undefined;
+
+    if (
+      incomingUrl !== undefined ||
+      fileName !== undefined ||
+      fileSize !== undefined ||
+      fileFormat !== undefined
+    ) {
+      const latestFile = await prisma.productFile.findFirst({
+        where: { productId: id },
+        orderBy: [{ isLatest: "desc" }, { createdAt: "desc" }],
+      });
+
+      const resolvedFormat = fileFormat || updated.fileFormat || ".rbxm";
+      const resolvedFileName =
+        (typeof fileName === "string" && fileName.trim()) ||
+        latestFile?.fileName ||
+        `${updated.slug}${resolvedFormat}`;
+      const resolvedFileSize =
+        (typeof fileSize === "string" && fileSize.trim()) ||
+        latestFile?.fileSize ||
+        "5.0 MB";
+
+      if (latestFile) {
+        await prisma.productFile.update({
+          where: { id: latestFile.id },
+          data: {
+            fileName: resolvedFileName,
+            fileSize: resolvedFileSize,
+            fileFormat: resolvedFormat,
+            ...(incomingUrl !== undefined ? { externalUrl: incomingUrl } : {}),
+          },
+        });
+      } else {
+        await prisma.productFile.create({
+          data: {
+            productId: id,
+            fileName: resolvedFileName,
+            fileSize: resolvedFileSize,
+            fileFormat: resolvedFormat,
+            storagePath: `/storage/protected/products/${updated.slug}/${resolvedFileName}`,
+            externalUrl: incomingUrl ?? null,
+            version: "1.0.0",
+            isLatest: true,
+          },
+        });
+      }
+    }
+
     await recordAdminLog({
       adminId: session.id,
       action: "UPDATE_PRODUCT",
@@ -384,6 +484,12 @@ export async function PUT(req: NextRequest) {
       details: { title: updated.title, price: updated.price, status: updated.status },
       ipAddress: req.headers.get("x-forwarded-for"),
     });
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/marketplace");
+      revalidatePath(`/product/${updated.slug}`);
+    } catch {}
 
     return NextResponse.json({ success: true, product: updated });
   } catch (error: any) {

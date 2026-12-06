@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { formatVND } from "@/lib/utils";
 import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
+import ProductFileUploader from "@/components/marketplace/ProductFileUploader";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
@@ -49,6 +50,10 @@ export default function AdminProductsPage() {
   const [isBestSeller, setIsBestSeller] = useState(false);
   const [fileFormat, setFileFormat] = useState(".rbxm");
   const [robloxVersion, setRobloxVersion] = useState("Studio v0.640+");
+  const [downloadUrl, setDownloadUrl] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [fileSize, setFileSize] = useState("");
+  const [installationGuide, setInstallationGuide] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
@@ -120,6 +125,10 @@ export default function AdminProductsPage() {
     setIsBestSeller(false);
     setFileFormat(".rbxm");
     setRobloxVersion("Studio v0.640+");
+    setDownloadUrl("");
+    setFileName("");
+    setFileSize("");
+    setInstallationGuide("");
     setImages(["https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800"]);
     setDescription("Mô tả chi tiết và tính năng sản phẩm Roblox Studio...");
     setModalOpen(true);
@@ -143,8 +152,13 @@ export default function AdminProductsPage() {
     setIsFeatured(p.isFeatured);
     setIsTrending(p.isTrending);
     setIsBestSeller(p.isBestSeller);
+    const latestFile = p.files?.[0];
     setFileFormat(p.fileFormat);
     setRobloxVersion(p.robloxVersion || "Studio v0.640+");
+    setDownloadUrl(latestFile?.externalUrl || "");
+    setFileName(latestFile?.fileName || "");
+    setFileSize(latestFile?.fileSize || "");
+    setInstallationGuide(p.installationGuide || "");
     setImages(
       Array.isArray(p.images) && p.images.length > 0
         ? p.images.map((img: any) => img.imageUrl).filter(Boolean)
@@ -159,6 +173,11 @@ export default function AdminProductsPage() {
     setSaving(true);
 
     try {
+      const normalizedFileName =
+        fileName.trim() ||
+        `${title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_") || "asset"}${fileFormat}`;
+      const normalizedFileSize = fileSize.trim() || "5.0 MB";
+
       if (editingProduct) {
         const res = await fetch("/api/admin/products", {
           method: "PUT",
@@ -175,6 +194,12 @@ export default function AdminProductsPage() {
             flashSaleEndsAt: flashSaleEndsAt ? new Date(flashSaleEndsAt).toISOString() : null,
             demoGameUrl: demoGameUrl.trim() || null,
             previewVideoUrl: previewVideoUrl.trim() || null,
+            installationGuide: installationGuide.trim() || null,
+            fileFormat,
+            robloxVersion,
+            fileName: normalizedFileName,
+            fileSize: normalizedFileSize,
+            downloadUrl: downloadUrl.trim() || null,
             isFree,
             isFeatured,
             isTrending,
@@ -195,7 +220,13 @@ export default function AdminProductsPage() {
             subtitle,
             categoryId,
             price,
+            extendedPrice: extendedPrice === "" ? null : Number(extendedPrice),
             originalPrice,
+            flashSalePrice: flashSalePrice === "" ? null : Number(flashSalePrice),
+            flashSaleEndsAt: flashSaleEndsAt ? new Date(flashSaleEndsAt).toISOString() : null,
+            demoGameUrl: demoGameUrl.trim() || null,
+            previewVideoUrl: previewVideoUrl.trim() || null,
+            installationGuide: installationGuide.trim() || null,
             isFree,
             isFeatured,
             isTrending,
@@ -205,8 +236,9 @@ export default function AdminProductsPage() {
             thumbnailUrl: images[0] || "",
             images,
             description,
-            fileName: `${title.toLowerCase().replace(/[^a-z0-9]/g, "_")}${fileFormat}`,
-            fileSize: "12.5 MB",
+            fileName: normalizedFileName,
+            fileSize: normalizedFileSize,
+            downloadUrl: downloadUrl.trim() || null,
             initialVersion: "1.0.0",
           }),
         });
@@ -215,7 +247,9 @@ export default function AdminProductsPage() {
       }
 
       setModalOpen(false);
-      await fetchProducts();
+      await fetchProducts(true);
+      emitRealtimeEvent("products");
+      emitRealtimeEvent("marketplace");
       alert("Lưu sản phẩm thành công!");
     } catch (err: any) {
       alert("Lỗi: " + err.message);
@@ -394,9 +428,28 @@ export default function AdminProductsPage() {
                         />
                         <div className="min-w-0 max-w-xs">
                           <p className="font-bold text-white truncate">{p.title}</p>
-                          <span className="text-[10px] text-dark-muted font-mono">
-                            {p.fileFormat} · {p.slug}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span className="text-[10px] text-dark-muted font-mono">
+                              {p.fileFormat} · {p.slug}
+                            </span>
+                            {p.files?.[0]?.externalUrl ? (
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                                  p.files[0].externalUrl.startsWith("data:")
+                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                    : "bg-sky-500/15 text-sky-300 border-sky-500/30"
+                                }`}
+                              >
+                                {p.files[0].externalUrl.startsWith("data:")
+                                  ? `✓ File ${p.files[0].fileSize || ""}`
+                                  : "🔗 Link tải"}
+                              </span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/25">
+                                Chưa up file
+                              </span>
+                            )}
+                          </div>
                           {p.reviewNote && (
                             <p className="text-[10px] text-amber-300 font-mono truncate">
                               Note: {p.reviewNote}
@@ -576,6 +629,7 @@ export default function AdminProductsPage() {
                     className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded-xl text-white font-mono"
                   >
                     <option value=".rbxm">.rbxm (Roblox Model)</option>
+                    <option value=".rbxmx">.rbxmx (Roblox XML Model)</option>
                     <option value=".rbxl">.rbxl (Roblox Place)</option>
                     <option value=".luau">.luau (Luau Module)</option>
                     <option value=".zip">.zip (Full Source Pack)</option>
@@ -740,7 +794,35 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
+                <ProductFileUploader
+                  downloadUrl={downloadUrl}
+                  fileName={fileName}
+                  fileSize={fileSize}
+                  fileFormat={fileFormat}
+                  onChange={(patch) => {
+                    if (patch.downloadUrl !== undefined) setDownloadUrl(patch.downloadUrl);
+                    if (patch.fileName !== undefined) setFileName(patch.fileName);
+                    if (patch.fileSize !== undefined) setFileSize(patch.fileSize);
+                    if (patch.fileFormat !== undefined) setFileFormat(patch.fileFormat);
+                  }}
+                />
+              </div>
+
+              <div>
                 <MultiImageUploader images={images} onChange={setImages} maxImages={8} />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-dark-text mb-1">
+                  HƯỚNG DẪN CÀI ĐẶT VÀO STUDIO (TÙY CHỌN)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="VD: Bật Allow HTTP Requests trong Game Settings -> Security rồi đặt script vào ServerScriptService..."
+                  value={installationGuide}
+                  onChange={(e) => setInstallationGuide(e.target.value)}
+                  className="w-full p-2.5 bg-dark-bg border border-dark-border rounded-xl text-white"
+                />
               </div>
 
               <div>
