@@ -18,7 +18,9 @@ import {
 import { formatVND } from "@/lib/utils";
 import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
 import ProductFileUploader from "@/components/marketplace/ProductFileUploader";
-import InstallVideoUploader from "@/components/marketplace/InstallVideoUploader";
+import InstallVideoUploader, {
+  DEFAULT_INSTALL_VIDEO_URL,
+} from "@/components/marketplace/InstallVideoUploader";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
@@ -131,7 +133,7 @@ export default function AdminProductsPage() {
     setFileName("");
     setFileSize("");
     setInstallationGuide("");
-    setInstallVideoUrl("");
+    setInstallVideoUrl(DEFAULT_INSTALL_VIDEO_URL);
     setImages(["https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800"]);
     setDescription("Mô tả chi tiết và tính năng sản phẩm Roblox Studio...");
     setModalOpen(true);

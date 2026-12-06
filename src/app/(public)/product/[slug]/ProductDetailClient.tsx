@@ -474,13 +474,13 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
             )}
 
             {(product.demoGameUrl || product.previewVideoUrl || product.installVideoUrl) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {product.demoGameUrl && (
                   <a
                     href={product.demoGameUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2.5 px-3 rounded border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                   >
                     <Gamepad2 className="w-4 h-4" />
                     <span>Vào Game Roblox Test Thử</span>
@@ -491,7 +491,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                     href={product.previewVideoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2.5 px-3 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Xem Video Demo Showcase</span>
@@ -506,7 +506,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                         .getElementById("tech-tabs-install")
                         ?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
-                    className="py-2.5 px-3 rounded border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="flex-1 min-w-[180px] py-2.5 px-3 rounded border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Xem Video Hướng Dẫn Cài Đặt</span>
@@ -686,7 +686,10 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
       </section>
 
       {/* 05. TABS XEM MÃ NGUỒN VÀ HƯỚNG DẪN CÀI ĐẶT */}
-      <section className="bg-white/95 border border-slate-200 rounded-lg p-4 sm:p-6 space-y-5">
+      <section
+        id="tech-tabs-install"
+        className="bg-white/95 border border-slate-200 rounded-lg p-4 sm:p-6 space-y-5 scroll-mt-24"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div className="flex gap-3 sm:gap-4 text-xs font-medium overflow-x-auto no-scrollbar whitespace-nowrap max-w-full">
             <button
@@ -744,7 +747,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
         )}
 
         {activeTechTab === "install" && (
-          <div id="tech-tabs-install" className="space-y-4 text-xs text-slate-600 max-w-3xl leading-relaxed scroll-mt-24">
+          <div className="space-y-4 text-xs text-slate-600 max-w-3xl leading-relaxed">
             {product.installVideoUrl && (
               <InstallVideoPlayer
                 url={product.installVideoUrl}

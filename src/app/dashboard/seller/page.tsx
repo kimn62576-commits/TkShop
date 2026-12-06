@@ -27,7 +27,9 @@ import {
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
-import InstallVideoUploader from "@/components/marketplace/InstallVideoUploader";
+import InstallVideoUploader, {
+  DEFAULT_INSTALL_VIDEO_URL,
+} from "@/components/marketplace/InstallVideoUploader";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
@@ -223,7 +225,7 @@ export default function SellerPortalPage() {
     setDemoGameUrl("");
     setPreviewVideoUrl("");
     setInstallationGuide("");
-    setInstallVideoUrl("");
+    setInstallVideoUrl(DEFAULT_INSTALL_VIDEO_URL);
     setImages([]);
     setDescription("");
     setDownloadUrl("");
