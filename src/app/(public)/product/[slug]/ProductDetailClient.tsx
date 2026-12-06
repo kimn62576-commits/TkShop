@@ -367,7 +367,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                 className={`p-3 rounded border text-left transition-all ${
                   licenseType === "STANDARD"
                     ? "border-[#38BDF8] bg-white/95 dark:bg-[#0D1528] text-slate-900 dark:text-white ring-2 ring-[#38BDF8]/30"
-                    : "border-slate-200 dark:border-[#263554] bg-slate-100/90 dark:bg-[#090E1A] text-slate-600 dark:text-slate-400 hover:border-blue-400"
+                    : "border-slate-200 dark:border-[#263554] bg-slate-100/90 dark:bg-[#090E1A] text-slate-600 dark:text-slate-200 hover:border-blue-400"
                 }`}
               >
                 <div className="text-xs font-medium">Bản Quyền Tiêu Chuẩn</div>
@@ -382,7 +382,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                 className={`p-3 rounded border text-left transition-all ${
                   licenseType === "EXTENDED"
                     ? "border-amber-500 bg-white/95 dark:bg-[#0D1528] text-slate-900 dark:text-white ring-2 ring-amber-400/30"
-                    : "border-slate-200 dark:border-[#263554] bg-slate-100/90 dark:bg-[#090E1A] text-slate-600 dark:text-slate-400 hover:border-amber-400"
+                    : "border-slate-200 dark:border-[#263554] bg-slate-100/90 dark:bg-[#090E1A] text-slate-600 dark:text-slate-200 hover:border-amber-400"
                 }`}
               >
                 <div className="text-xs font-medium">Bản Quyền Studio</div>
@@ -405,7 +405,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
           <div className="space-y-3 pt-2">
             {isPurchased ? (
               <div className="space-y-2">
-                <div className="p-3 rounded bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 flex items-center gap-2">
+                <div className="p-3 rounded bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
                   <CheckCheck className="w-4 h-4 flex-shrink-0" />
                   <span>Bạn đã sở hữu tài nguyên này. Bản quyền vĩnh viễn đang hoạt động.</span>
                 </div>
