@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { getActiveBasePrice, isFlashSaleActive } from "@/lib/license";
 import { getActiveBundles } from "@/lib/bundle-service";
+import { getInstallVideoUrl } from "@/lib/install-video-service";
 import ProductDetailClient from "./ProductDetailClient";
 
 export async function generateMetadata({
@@ -121,8 +122,8 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
     isPurchased = !!orderItem;
   }
 
-  // Fetch related products & bundles containing this product
-  const [relatedProducts, bundles] = await Promise.all([
+  // Fetch related products, bundles & install tutorial video
+  const [relatedProducts, bundles, installVideoUrl] = await Promise.all([
     prisma.product.findMany({
       where: {
         categoryId: product.categoryId,
@@ -136,11 +137,12 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
       },
     }),
     getActiveBundles(product.id),
+    getInstallVideoUrl(product.id),
   ]);
 
   return (
     <ProductDetailClient
-      product={product}
+      product={{ ...product, installVideoUrl }}
       isPurchased={isPurchased}
       currentUser={session}
       relatedProducts={relatedProducts}

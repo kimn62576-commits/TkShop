@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-security";
 import { recordAdminLog } from "@/lib/admin-logger";
 import { deleteProductPermanently } from "@/lib/product-delete";
+import { getInstallVideoMap, setInstallVideoUrl } from "@/lib/install-video-service";
 import { sendDiscordNotification } from "@/lib/discord";
 import { slugify } from "@/lib/utils";
 
@@ -52,8 +53,13 @@ export async function GET(req: NextRequest) {
     }),
   ]);
 
+  const videoMap = await getInstallVideoMap(products.map((p) => p.id));
+
   return NextResponse.json({
-    products,
+    products: products.map((p) => ({
+      ...p,
+      installVideoUrl: videoMap.get(p.id) || null,
+    })),
     pendingCount,
     pagination: {
       page,
@@ -196,6 +202,9 @@ export async function POST(req: NextRequest) {
       return p;
     });
 
+    // Lưu video hướng dẫn cài đặt (nếu có)
+    const savedVideoUrl = await setInstallVideoUrl(product.id, body?.installVideoUrl);
+
     // Record Admin Log
     await recordAdminLog({
       adminId: session.id,
@@ -209,9 +218,13 @@ export async function POST(req: NextRequest) {
     try {
       revalidatePath("/");
       revalidatePath("/marketplace");
+      revalidatePath(`/product/${product.slug}`);
     } catch {}
 
-    return NextResponse.json({ success: true, product });
+    return NextResponse.json({
+      success: true,
+      product: { ...product, installVideoUrl: savedVideoUrl },
+    });
   } catch (error: any) {
     console.error("Create product error:", error);
     return NextResponse.json({ error: error.message || "Failed to create product" }, { status: 500 });
@@ -476,6 +489,11 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    let savedVideoUrl: string | null | undefined = undefined;
+    if (body?.installVideoUrl !== undefined) {
+      savedVideoUrl = await setInstallVideoUrl(id, body.installVideoUrl);
+    }
+
     await recordAdminLog({
       adminId: session.id,
       action: "UPDATE_PRODUCT",
@@ -491,7 +509,13 @@ export async function PUT(req: NextRequest) {
       revalidatePath(`/product/${updated.slug}`);
     } catch {}
 
-    return NextResponse.json({ success: true, product: updated });
+    return NextResponse.json({
+      success: true,
+      product:
+        savedVideoUrl !== undefined
+          ? { ...updated, installVideoUrl: savedVideoUrl }
+          : updated,
+    });
   } catch (error: any) {
     console.error("Update product error:", error);
     return NextResponse.json({ error: error.message || "Failed to update product" }, { status: 500 });

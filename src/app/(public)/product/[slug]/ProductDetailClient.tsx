@@ -22,6 +22,7 @@ import DepositModal from "@/components/wallet/DepositModal";
 import ProductFlashBanner from "@/components/marketplace/ProductFlashBanner";
 import ProductQASection from "@/components/marketplace/ProductQASection";
 import BundleShowcase from "@/components/home/BundleShowcase";
+import InstallVideoPlayer from "@/components/marketplace/InstallVideoPlayer";
 import { AutoFitGalleryImage } from "@/components/ui/AutoFitImage";
 
 interface ProductDetailClientProps {
@@ -472,7 +473,7 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
               </div>
             )}
 
-            {(product.demoGameUrl || product.previewVideoUrl) && (
+            {(product.demoGameUrl || product.previewVideoUrl || product.installVideoUrl) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {product.demoGameUrl && (
                   <a
@@ -495,6 +496,21 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
                     <Play className="w-4 h-4 fill-current" />
                     <span>Xem Video Demo Showcase</span>
                   </a>
+                )}
+                {product.installVideoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTechTab("install");
+                      document
+                        .getElementById("tech-tabs-install")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className="py-2.5 px-3 rounded border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Xem Video Hướng Dẫn Cài Đặt</span>
+                  </button>
                 )}
               </div>
             )}
@@ -685,13 +701,18 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
             </button>
             <button
               onClick={() => setActiveTechTab("install")}
-              className={`pb-1 transition-colors ${
+              className={`pb-1 transition-colors flex items-center gap-1.5 ${
                 activeTechTab === "install"
                   ? "text-slate-900 border-b-2 border-[#38BDF8]"
                   : "text-slate-600 hover:text-white"
               }`}
             >
-              Hướng Dẫn Cài Đặt Vào Studio
+              <span>Hướng Dẫn Cài Đặt Vào Studio</span>
+              {product.installVideoUrl && (
+                <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 border border-indigo-400/30 text-[10px] font-bold">
+                  Video
+                </span>
+              )}
             </button>
             <button
               onClick={() => setActiveTechTab("changelog")}
@@ -723,7 +744,13 @@ return ${product.slug.replace(/[^a-zA-Z0-9]/g, "_")}`;
         )}
 
         {activeTechTab === "install" && (
-          <div className="space-y-4 text-xs text-slate-600 max-w-3xl leading-relaxed">
+          <div id="tech-tabs-install" className="space-y-4 text-xs text-slate-600 max-w-3xl leading-relaxed scroll-mt-24">
+            {product.installVideoUrl && (
+              <InstallVideoPlayer
+                url={product.installVideoUrl}
+                title={`Video Hướng Dẫn Cài Đặt: ${product.title}`}
+              />
+            )}
             <h4 className="text-sm font-semibold text-slate-900">Quy Trình Cài Đặt Từng Bước:</h4>
             {product.installationGuide ? (
               <div

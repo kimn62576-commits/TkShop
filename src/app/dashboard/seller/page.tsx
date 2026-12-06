@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { formatVND, formatDate } from "@/lib/utils";
 import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
+import InstallVideoUploader from "@/components/marketplace/InstallVideoUploader";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
@@ -132,6 +133,7 @@ export default function SellerPortalPage() {
   const [demoGameUrl, setDemoGameUrl] = useState("");
   const [previewVideoUrl, setPreviewVideoUrl] = useState("");
   const [installationGuide, setInstallationGuide] = useState("");
+  const [installVideoUrl, setInstallVideoUrl] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [description, setDescription] = useState("");
   const [downloadUrl, setDownloadUrl] = useState("");
@@ -221,6 +223,7 @@ export default function SellerPortalPage() {
     setDemoGameUrl("");
     setPreviewVideoUrl("");
     setInstallationGuide("");
+    setInstallVideoUrl("");
     setImages([]);
     setDescription("");
     setDownloadUrl("");
@@ -245,6 +248,7 @@ export default function SellerPortalPage() {
     setDemoGameUrl(p.demoGameUrl || "");
     setPreviewVideoUrl(p.previewVideoUrl || "");
     setInstallationGuide(p.installationGuide || "");
+    setInstallVideoUrl(p.installVideoUrl || "");
     setImages((p.images || []).map((img: any) => img.imageUrl).filter(Boolean));
     setDescription(p.description || "");
     setDownloadUrl(p.files?.[0]?.externalUrl || "");
@@ -295,6 +299,7 @@ export default function SellerPortalPage() {
         demoGameUrl: demoGameUrl.trim() || null,
         previewVideoUrl: previewVideoUrl.trim() || null,
         installationGuide: installationGuide.trim() || null,
+        installVideoUrl: installVideoUrl.trim() || null,
         thumbnailUrl: images[0],
         images,
         description:
@@ -1124,6 +1129,13 @@ export default function SellerPortalPage() {
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Mô tả tính năng nổi bật..."
                   className="w-full p-3 rounded bg-[#162036] border border-[#263554] text-[#F1F3F6]"
+                />
+              </div>
+
+              <div>
+                <InstallVideoUploader
+                  value={installVideoUrl}
+                  onChange={setInstallVideoUrl}
                 />
               </div>
 

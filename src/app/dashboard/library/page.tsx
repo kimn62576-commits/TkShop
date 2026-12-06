@@ -16,9 +16,11 @@ import {
   Plus,
   Trash2,
   Code2,
+  Video,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import InstallVideoPlayer from "@/components/marketplace/InstallVideoPlayer";
 
 export default function MyLibraryPage() {
   const [purchasedProducts, setPurchasedProducts] = useState<any[]>([]);
@@ -293,8 +295,12 @@ export default function MyLibraryPage() {
                     onClick={() => setActiveGuideProduct(item)}
                     className="flex items-center gap-1 px-2.5 py-1.5 bg-[#0B111E] hover:bg-[#1E2B48] text-[#F1F3F6] text-[11px] font-medium rounded transition-colors border border-[#263554]"
                   >
-                    <BookOpen className="w-3.5 h-3.5 text-[#38BDF8]" />
-                    <span>Hướng Dẫn</span>
+                    {item.installVideoUrl ? (
+                      <Video className="w-3.5 h-3.5 text-indigo-400" />
+                    ) : (
+                      <BookOpen className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    )}
+                    <span>{item.installVideoUrl ? "Video & Hướng Dẫn" : "Hướng Dẫn"}</span>
                   </button>
 
                   {lic && (
@@ -454,11 +460,11 @@ export default function MyLibraryPage() {
       {/* Modal Hướng Dẫn Cài Đặt */}
       {activeGuideProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="relative w-full max-w-lg bg-[#162036] border border-[#263554] rounded-lg p-6 shadow-dropdown space-y-4">
+          <div className="relative w-full max-w-2xl bg-[#162036] border border-[#263554] rounded-xl p-6 shadow-dropdown space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#263554] pb-3">
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#38BDF8]" />
-                <h3 className="text-sm font-semibold text-[#F1F3F6] truncate max-w-xs">
+                <h3 className="text-sm font-semibold text-[#F1F3F6] truncate max-w-md">
                   Hướng Dẫn: {activeGuideProduct.title}
                 </h3>
               </div>
@@ -470,7 +476,14 @@ export default function MyLibraryPage() {
               </button>
             </div>
 
-            <div className="p-4 rounded bg-[#0B111E] border border-[#263554] text-xs leading-relaxed text-[#929BAA] max-h-96 overflow-y-auto space-y-2">
+            {activeGuideProduct.installVideoUrl && (
+              <InstallVideoPlayer
+                url={activeGuideProduct.installVideoUrl}
+                title={`Video Hướng Dẫn Cài Đặt: ${activeGuideProduct.title}`}
+              />
+            )}
+
+            <div className="p-4 rounded bg-[#0B111E] border border-[#263554] text-xs leading-relaxed text-[#929BAA] max-h-80 overflow-y-auto space-y-2">
               {activeGuideProduct.installationGuide ? (
                 <div
                   dangerouslySetInnerHTML={{

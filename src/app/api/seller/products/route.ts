@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/auth";
 import { deleteProductPermanently } from "@/lib/product-delete";
+import { getInstallVideoMap, setInstallVideoUrl } from "@/lib/install-video-service";
 import { sendDiscordNotification } from "@/lib/discord";
 import { slugify } from "@/lib/utils";
 import { SessionUser } from "@/types";
@@ -27,6 +28,7 @@ const sellerProductSchema = z.object({
   robloxVersion: z.string().trim().max(50).optional(),
   demoGameUrl: z.string().trim().max(500).optional().nullable(),
   previewVideoUrl: z.string().trim().max(500).optional().nullable(),
+  installVideoUrl: z.string().trim().max(2000).optional().nullable(),
   installationGuide: z.string().trim().max(15000).optional().nullable(),
   thumbnailUrl: z.string().trim().max(1500000).optional(),
   images: z.array(z.string().trim().max(1500000)).max(8).optional(),
@@ -122,6 +124,8 @@ export async function GET(req: NextRequest) {
     const grossRevenue = soldItems.reduce((sum, item) => sum + (item.price || 0), 0);
     const netRevenue = Math.round((grossRevenue * sharePercent) / 100);
 
+    const sellerVideoMap = await getInstallVideoMap(products.map((p) => p.id));
+
     return NextResponse.json({
       seller: {
         id: session.id,
@@ -144,7 +148,10 @@ export async function GET(req: NextRequest) {
         grossRevenue,
         totalRevenue: netRevenue,
       },
-      products,
+      products: products.map((p) => ({
+        ...p,
+        installVideoUrl: sellerVideoMap.get(p.id) || null,
+      })),
     });
   } catch (error) {
     console.error("Seller products GET error:", error);
@@ -303,6 +310,10 @@ export async function POST(req: NextRequest) {
       return product;
     });
 
+    if (data.installVideoUrl !== undefined) {
+      await setInstallVideoUrl(created.id, data.installVideoUrl);
+    }
+
     await sendDiscordNotification({
       title: "📦 Seller Đăng Sản Phẩm Chờ Kiểm Duyệt",
       description: `**${created.title}** đang chờ Admin kiểm duyệt lên sàn.`,
@@ -459,6 +470,10 @@ export async function PUT(req: NextRequest) {
 
       return p;
     });
+
+    if (data.installVideoUrl !== undefined) {
+      await setInstallVideoUrl(updated.id, data.installVideoUrl);
+    }
 
     await sendDiscordNotification({
       title: "✏️ Seller Gửi Duyệt Lại Sản Phẩm",

@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth";
 import { getRequestMeta, recordUserSecurityLog } from "@/lib/admin-security";
 import { maskSerial } from "@/lib/card-service";
+import { getInstallVideoMap } from "@/lib/install-video-service";
 import { UserRole } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -119,16 +120,36 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  // Che bớt PIN/Serial khi trả về trong profile
+  // Che bớt PIN/Serial khi trả về trong profile & gắn Video hướng dẫn cho từng Asset đã mua
   const sanitizedCards = (user.cardDeposits || []).map((c) => ({
     ...c,
     pin: "••••••••" + c.pin.slice(-4),
     serial: maskSerial(c.serial),
   }));
 
+  const purchasedIds = (user.orders || []).flatMap((o) =>
+    (o.items || []).map((it) => it.product?.id).filter((id): id is string => Boolean(id))
+  );
+  const installVideoMap = await getInstallVideoMap(purchasedIds);
+  const ordersWithVideos = (user.orders || []).map((o) => ({
+    ...o,
+    items: (o.items || []).map((it) =>
+      it.product
+        ? {
+            ...it,
+            product: {
+              ...it.product,
+              installVideoUrl: installVideoMap.get(it.product.id) || null,
+            },
+          }
+        : it
+    ),
+  }));
+
   return NextResponse.json({
     user: {
       ...user,
+      orders: ordersWithVideos,
       cardDeposits: sanitizedCards,
     },
   });

@@ -18,6 +18,7 @@ import {
 import { formatVND } from "@/lib/utils";
 import MultiImageUploader from "@/components/marketplace/MultiImageUploader";
 import ProductFileUploader from "@/components/marketplace/ProductFileUploader";
+import InstallVideoUploader from "@/components/marketplace/InstallVideoUploader";
 import { emitRealtimeEvent, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { RealtimeLiveBadge } from "@/components/common/RealtimeLiveBadge";
 
@@ -54,6 +55,7 @@ export default function AdminProductsPage() {
   const [fileName, setFileName] = useState("");
   const [fileSize, setFileSize] = useState("");
   const [installationGuide, setInstallationGuide] = useState("");
+  const [installVideoUrl, setInstallVideoUrl] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
@@ -129,6 +131,7 @@ export default function AdminProductsPage() {
     setFileName("");
     setFileSize("");
     setInstallationGuide("");
+    setInstallVideoUrl("");
     setImages(["https://images.unsplash.com/photo-1542751371-adc38448a05e?w=800"]);
     setDescription("Mô tả chi tiết và tính năng sản phẩm Roblox Studio...");
     setModalOpen(true);
@@ -159,6 +162,7 @@ export default function AdminProductsPage() {
     setFileName(latestFile?.fileName || "");
     setFileSize(latestFile?.fileSize || "");
     setInstallationGuide(p.installationGuide || "");
+    setInstallVideoUrl(p.installVideoUrl || "");
     setImages(
       Array.isArray(p.images) && p.images.length > 0
         ? p.images.map((img: any) => img.imageUrl).filter(Boolean)
@@ -195,6 +199,7 @@ export default function AdminProductsPage() {
             demoGameUrl: demoGameUrl.trim() || null,
             previewVideoUrl: previewVideoUrl.trim() || null,
             installationGuide: installationGuide.trim() || null,
+            installVideoUrl: installVideoUrl.trim() || null,
             fileFormat,
             robloxVersion,
             fileName: normalizedFileName,
@@ -227,6 +232,7 @@ export default function AdminProductsPage() {
             demoGameUrl: demoGameUrl.trim() || null,
             previewVideoUrl: previewVideoUrl.trim() || null,
             installationGuide: installationGuide.trim() || null,
+            installVideoUrl: installVideoUrl.trim() || null,
             isFree,
             isFeatured,
             isTrending,
@@ -447,6 +453,11 @@ export default function AdminProductsPage() {
                             ) : (
                               <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/25">
                                 Chưa up file
+                              </span>
+                            )}
+                            {p.installVideoUrl && (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                                🎥 Video HD
                               </span>
                             )}
                           </div>
@@ -810,6 +821,13 @@ export default function AdminProductsPage() {
 
               <div>
                 <MultiImageUploader images={images} onChange={setImages} maxImages={8} />
+              </div>
+
+              <div>
+                <InstallVideoUploader
+                  value={installVideoUrl}
+                  onChange={setInstallVideoUrl}
+                />
               </div>
 
               <div>

@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "./prisma";
+import { makeInstallVideoKey } from "./install-video-service";
 
 export interface DeletedProductSummary {
   id: string;
@@ -36,6 +37,9 @@ export async function deleteProductPermanently(
     await tx.productFile.deleteMany({ where: { productId } });
     await tx.productVersion.deleteMany({ where: { productId } });
     await tx.productTag.deleteMany({ where: { productId } });
+    await tx.websiteSetting.deleteMany({
+      where: { key: makeInstallVideoKey(productId) },
+    });
     await tx.product.delete({ where: { id: productId } });
   });
 
