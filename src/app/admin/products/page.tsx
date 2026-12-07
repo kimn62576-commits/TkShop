@@ -456,11 +456,11 @@ export default function AdminProductsPage() {
             onChange={(e) => setOwnerFilter(e.target.value)}
             className="px-3 py-2 bg-dark-card border border-dark-border rounded-xl text-xs text-white focus:outline-none focus:border-brand-primary"
           >
-            <option value="ALL">Mọi chủ sở hữu</option>
+            <option value="ALL">Mọi Seller / Chủ sở hữu</option>
             <option value="ADMIN_SHOP">Admin Shop (TKSHOP)</option>
             {owners.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.displayName} [{o.role}] — {o.email}
+                Seller: {o.displayName} — {o.email}
               </option>
             ))}
           </select>
@@ -564,13 +564,13 @@ export default function AdminProductsPage() {
                           >
                             <option value="">🏪 Admin Shop (TKSHOP)</option>
                             {p.seller && !owners.some((o) => o.id === p.seller.id) && (
-                              <option value={p.seller.id}>
-                                👤 {p.seller.profile?.displayName || p.seller.email} (Hiện tại)
+                              <option value={p.seller.id} disabled>
+                                {p.seller.profile?.displayName || p.seller.email} ({p.seller.role} — Hiện tại)
                               </option>
                             )}
                             {owners.map((o) => (
                               <option key={o.id} value={o.id}>
-                                👤 {o.displayName} [{o.role}] — {o.email}
+                                🏪 {o.displayName} — {o.email}
                               </option>
                             ))}
                           </select>
@@ -758,7 +758,7 @@ export default function AdminProductsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-semibold text-sky-300 mb-1">
-                      CHỦ SỞ HỮU MODEL (MODEL CỦA AI)
+                      CHỦ SỞ HỮU MODEL (ADMIN SHOP / SELLER)
                     </label>
                     <select
                       value={sellerId}
@@ -773,13 +773,13 @@ export default function AdminProductsPage() {
                       <option value="">🏪 Admin Shop (TKSHOP.VN — không chia hoa hồng)</option>
                       {editingProduct?.seller &&
                         !owners.some((o) => o.id === editingProduct.seller.id) && (
-                          <option value={editingProduct.seller.id}>
-                            👤 {editingProduct.seller.profile?.displayName || editingProduct.seller.email} (Hiện tại)
+                          <option value={editingProduct.seller.id} disabled>
+                            {editingProduct.seller.profile?.displayName || editingProduct.seller.email} ({editingProduct.seller.role} — Hiện tại)
                           </option>
                         )}
                       {owners.map((o) => (
                         <option key={o.id} value={o.id}>
-                          👤 {o.displayName} [{o.role}] — {o.email}
+                          🏪 {o.displayName} — {o.email}
                         </option>
                       ))}
                     </select>
@@ -799,7 +799,7 @@ export default function AdminProductsPage() {
                   </div>
                 </div>
                 <p className="text-[11px] text-dark-muted">
-                  Khi chọn tài khoản chủ sở hữu, doanh thu bán model sẽ tự động chia về ví của tài khoản đó và hiển thị trên trang shop riêng của họ.
+                  Chỉ được phép gán model cho tài khoản có quyền Seller. Doanh thu bán model sẽ tự động chia về ví của Seller đó và hiển thị trên trang shop riêng của họ.
                 </p>
               </div>
 

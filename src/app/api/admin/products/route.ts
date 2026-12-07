@@ -44,13 +44,13 @@ async function resolveProductOwner(
   });
 
   if (!owner) {
-    return { ok: false, status: 404, error: "Không tìm thấy tài khoản chủ sở hữu được chọn." };
+    return { ok: false, status: 404, error: "Không tìm thấy tài khoản Seller được chọn." };
   }
   if (owner.isBanned) {
-    return { ok: false, status: 400, error: "Không thể gán sản phẩm cho tài khoản đang bị khóa." };
+    return { ok: false, status: 400, error: "Không thể gán sản phẩm cho Seller đang bị khóa." };
   }
-  if (owner.role === "DEMO_TESTER") {
-    return { ok: false, status: 400, error: "Không thể gán sản phẩm thật cho tài khoản Demo Tester." };
+  if (owner.role !== "SELLER") {
+    return { ok: false, status: 400, error: "Chỉ được phép gán model cho tài khoản có quyền Seller." };
   }
 
   return {
@@ -116,7 +116,7 @@ export async function GET(req: NextRequest) {
     prisma.user.findMany({
       where: {
         isBanned: false,
-        role: { not: "DEMO_TESTER" },
+        role: "SELLER",
         email: { not: { endsWith: "@robloxmarket.dev" } },
       },
       orderBy: { createdAt: "desc" },
@@ -129,12 +129,6 @@ export async function GET(req: NextRequest) {
     }),
   ]);
 
-  const rolePriority: Record<string, number> = {
-    SELLER: 0,
-    SUPER_ADMIN: 1,
-    ADMIN: 2,
-    USER: 3,
-  };
   const owners = rawOwners
     .map((u) => ({
       id: u.id,
@@ -142,12 +136,7 @@ export async function GET(req: NextRequest) {
       role: u.role,
       displayName: u.profile?.displayName || u.email.split("@")[0],
     }))
-    .sort((a, b) => {
-      const pa = rolePriority[a.role] ?? 9;
-      const pb = rolePriority[b.role] ?? 9;
-      if (pa !== pb) return pa - pb;
-      return a.displayName.localeCompare(b.displayName, "vi");
-    });
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, "vi"));
 
   const videoMap = await getInstallVideoMap(products.map((p) => p.id));
 
